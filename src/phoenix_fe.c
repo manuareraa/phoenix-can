@@ -2,7 +2,8 @@
  * Phoenix CAN front end: a resource manager at /dev/canN/rx0 and /dev/canN/tx0 that answers
  * the standard <sys/can_dcmd.h> devctls, so stock canctl works. It never touches hardware:
  * frames go through the shared-memory rings to the back end, which may die and come back
- * without clients noticing.
+ * without clients noticing. Its own state (receive queue, mailbox IDs) is in shared memory
+ * too, so a restarted front end loses no queued frame; its clients see one error and reopen.
  * SPDX-License-Identifier: Apache-2.0
  */
 #include <stdio.h>
@@ -22,14 +23,11 @@ struct ocb;
 #include "phoenix_shm.h"
 #include "phoenix_fe.h"
 
-#define HIST 4096u                   /* received frames kept for readers, power of two */
 #define MAX_WAITERS 64
 
 struct ocb {
     iofunc_ocb_t hdr;                /* must be first */
     int          is_rx;
-    uint64_t     cursor;             /* next history entry this reader gets */
-    uint32_t     mid;
 };
 
 struct waiter { int rcvid; struct ocb *ocb; };
@@ -39,20 +37,21 @@ static struct {
     unsigned           unit;
     pthread_mutex_t    lock;
     iofunc_attr_t      rx_attr, tx_attr;
-    struct ctu_frame   hist[HIST];
-    uint64_t           hist_head;
     struct waiter      w[MAX_WAITERS];
     int                nw;
-    uint64_t           sw_overflows, rx_irq_wakes;
+    uint64_t           rx_irq_wakes;
 } fe = { .lock = PTHREAD_MUTEX_INITIALIZER };
 
-/* ---- CAN_MSG <-> ctu_frame (canctl: standard IDs live in bits 18..28 of mid) ---- */
+/* ---- CAN_MSG <-> ctu_frame ----
+ * In a CAN_MSG the ID type comes from ext.is_extended_mid, so a standard ID is the plain
+ * 11-bit value (canctl -w 0x123,0 prints mid = 0x123). The bits-18..28 form in the QNX docs
+ * is for the mailbox MID (GET/SET_MID) only. */
 
 static void msg_to_frame(const CAN_MSG *m, struct ctu_frame *f)
 {
     memset(f, 0, sizeof(*f));
     f->ide = m->ext.is_extended_mid != 0;
-    f->id  = f->ide ? (m->mid & 0x1FFFFFFFu) : ((m->mid >> 18) & 0x7FFu);
+    f->id  = f->ide ? (m->mid & 0x1FFFFFFFu) : (m->mid & 0x7FFu);
     f->len = m->len > 64 ? 64 : m->len;
     f->fdf = f->len > 8;
     f->brs = f->fdf;
@@ -63,7 +62,7 @@ static void msg_to_frame(const CAN_MSG *m, struct ctu_frame *f)
 static void frame_to_msg(const struct ctu_frame *f, CAN_MSG *m)
 {
     memset(m, 0, sizeof(*m));
-    m->mid = f->ide ? f->id : (f->id << 18);
+    m->mid = f->id;
     m->len = f->len;
     memcpy(m->dat, f->data, f->len);
     m->ext.is_extended_mid = f->ide;
@@ -79,7 +78,6 @@ static struct ocb *ocb_calloc(resmgr_context_t *ctp, iofunc_attr_t *attr)
     struct ocb *o = calloc(1, sizeof(*o));
     if (o) {
         o->is_rx = attr == &fe.rx_attr;
-        o->cursor = fe.hist_head;                 /* a new reader sees frames from now on */
     }
     return o;
 }
@@ -96,22 +94,32 @@ static iofunc_mount_t mountpoint = { .funcs = &ocb_funcs };
 
 /* ---- receive path ---- */
 
-static int take(struct ocb *o, CAN_MSG *m)
-{
-    if (fe.hist_head - o->cursor > HIST) { fe.sw_overflows += fe.hist_head - o->cursor - HIST; o->cursor = fe.hist_head - HIST; }
-    if (o->cursor == fe.hist_head) return 0;
-    frame_to_msg(&fe.hist[o->cursor % HIST], m);
-    o->cursor++;
-    return 1;
-}
-
-static void reply_msg(int rcvid, const CAN_MSG *m)
+/* One receive queue per mailbox, shared by its readers, as the dev-can-* drivers do
+ * (CAN_DEVCTL_READ_CANMSG_EXT: "EAGAIN: there are no messages in the queue"). Frames that
+ * arrive while no client has the device open wait in the queue, so a one-shot reader such
+ * as `canctl -r` gets them. If nobody reads, the oldest frames are dropped and counted. */
+static int reply_msg(int rcvid, const CAN_MSG *m)
 {
     struct { struct _io_devctl_reply o; CAN_MSG m; } r;
     memset(&r.o, 0, sizeof(r.o));
     r.o.nbytes = sizeof(CAN_MSG);
     r.m = *m;
-    MsgReply(rcvid, EOK, &r, sizeof(r));
+    return MsgReply(rcvid, EOK, &r, sizeof(r));
+}
+
+/* Hand the oldest queued frame to a waiting client. Reply first, then commit: a front end that
+ * dies between the two can hand that one frame out twice, never lose it. If the reply fails
+ * (the client went away), the frame stays for the next reader. 0 = queue empty. */
+static int deliver(int rcvid)
+{
+    struct ph_shm *s = fe.s;
+    uint64_t t = atomic_load_explicit(&s->q_tail, memory_order_relaxed);
+    if (t == atomic_load_explicit(&s->q_head, memory_order_relaxed)) return 0;
+    CAN_MSG m;
+    frame_to_msg(&s->q[t % PH_FEQ].f, &m);
+    if (reply_msg(rcvid, &m) == -1) return -1;
+    atomic_store_explicit(&s->q_tail, t + 1, memory_order_release);
+    return 1;
 }
 
 static void pump_once(void)
@@ -119,12 +127,23 @@ static void pump_once(void)
     struct ph_shm *s = fe.s;
     uint64_t tail = atomic_load_explicit(&s->rx_tail, memory_order_relaxed);
     uint64_t head = atomic_load_explicit(&s->rx_head, memory_order_acquire);
-    for (; tail != head; tail++) fe.hist[fe.hist_head++ % HIST] = s->rx[tail % PH_RING].f;
-    atomic_store_explicit(&s->rx_tail, tail, memory_order_release);
+    for (; tail != head; tail++) {
+        uint64_t qh = atomic_load_explicit(&s->q_head, memory_order_relaxed);
+        if (qh - atomic_load_explicit(&s->q_tail, memory_order_relaxed) >= PH_FEQ) {   /* nobody reads: drop oldest */
+            atomic_fetch_add(&s->q_tail, 1);
+            atomic_fetch_add(&s->q_overflows, 1);
+        }
+        struct ph_slot *q = &s->q[qh % PH_FEQ];
+        q->seq = tail;
+        q->f = s->rx[tail % PH_RING].f;
+        atomic_store_explicit(&s->q_head, qh + 1, memory_order_release);   /* queued */
+        atomic_store_explicit(&s->rx_tail, tail + 1, memory_order_release);
+    }
 
     for (int i = 0; i < fe.nw; i++) {
-        CAN_MSG m;
-        if (take(fe.w[i].ocb, &m)) { reply_msg(fe.w[i].rcvid, &m); fe.w[i--] = fe.w[--fe.nw]; }
+        int r = deliver(fe.w[i].rcvid);
+        if (r == 0) break;
+        fe.w[i--] = fe.w[--fe.nw];                  /* delivered, or that client is gone */
     }
 }
 
@@ -165,6 +184,9 @@ static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, struct ocb *o)
 
     void *data = _DEVCTL_DATA(msg->i);
     unsigned in = msg->i.nbytes;
+    /* Trust what arrived, not what the client says it sent. */
+    unsigned got = ctp->info.msglen > (_Ssize64t)sizeof(msg->i) ? (unsigned)(ctp->info.msglen - (_Ssize64t)sizeof(msg->i)) : 0;
+    if (in > got) in = got;
     int nbytes = 0;
     struct ph_shm *s = fe.s;
 
@@ -179,24 +201,24 @@ static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, struct ocb *o)
     case CAN_DEVCTL_RX_FRAME_RAW_BLOCK:
     case CAN_DEVCTL_RX_FRAME_RAW_NOBLOCK: {
         if (!o->is_rx) return EINVAL;
-        CAN_MSG m;
         pump_once();
-        if (take(o, &m)) { *(CAN_MSG *)data = m; nbytes = sizeof(m); break; }
+        if (deliver(ctp->rcvid) != 0) return _RESMGR_NOREPLY;
         if (msg->i.dcmd == CAN_DEVCTL_RX_FRAME_RAW_NOBLOCK || (o->hdr.ioflag & O_NONBLOCK)) return EAGAIN;
         if (fe.nw == MAX_WAITERS) return EAGAIN;
         fe.w[fe.nw++] = (struct waiter){ ctp->rcvid, o };
         return _RESMGR_NOREPLY;
     }
 
-    case CAN_DEVCTL_GET_MID: *(uint32_t *)data = o->mid; nbytes = sizeof(uint32_t); break;
-    case CAN_DEVCTL_SET_MID: if (in < sizeof(uint32_t)) return EINVAL; o->mid = *(uint32_t *)data; break;
+    case CAN_DEVCTL_GET_MID: *(uint32_t *)data = s->mbox_mid[o->is_rx]; nbytes = sizeof(uint32_t); break;
+    case CAN_DEVCTL_SET_MID: if (in < sizeof(uint32_t)) return EINVAL; s->mbox_mid[o->is_rx] = *(uint32_t *)data; break;
 
     case CAN_DEVCTL_GET_INFO: {
         CAN_DEVCTL_INFO *i = data;
         memset(i, 0, sizeof(*i));
-        snprintf(i->description, sizeof(i->description), "Phoenix CAN on CTU CAN FD (backend gen %u, %s)",
-                 atomic_load(&s->generation), atomic_load(&s->be_state) == PH_BE_SERVING ? "serving" : "down");
-        i->msgq_size = HIST;
+        snprintf(i->description, sizeof(i->description), "Phoenix CTU CAN FD be%u %s fe%u",
+                 atomic_load(&s->generation), atomic_load(&s->be_state) == PH_BE_SERVING ? "serving" : "down",
+                 atomic_load(&s->fe_generation));
+        i->msgq_size = PH_FEQ;
         i->waitq_size = MAX_WAITERS;
         i->num_tx_mboxes = 1;
         i->num_rx_mboxes = 1;
@@ -209,7 +231,7 @@ static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, struct ocb *o)
         t->transmitted_frames   = (uint32_t)atomic_load(&s->c_tx);
         t->received_frames      = (uint32_t)atomic_load(&s->c_rx);
         t->hw_receive_overflows = (uint32_t)atomic_load(&s->c_overrun);
-        t->sw_receive_q_full    = (uint32_t)fe.sw_overflows;
+        t->sw_receive_q_full    = (uint32_t)atomic_load(&s->q_overflows);
         t->rx_interrupts        = (uint32_t)atomic_load(&s->c_irqs);
         t->total_interrupts     = t->rx_interrupts;
         nbytes = sizeof(*t);
@@ -248,6 +270,15 @@ int fe_run(struct ph_shm *s, unsigned unit, int quiet)
     fe.s = s;
     fe.unit = unit;
 
+    /* A restarted front end: if it died after queueing a frame but before advancing rx_tail,
+     * the frame is already in q; skip it in the ring so it is not queued twice. */
+    uint64_t qh = atomic_load(&s->q_head);
+    if (qh) {
+        uint64_t next = s->q[(qh - 1) % PH_FEQ].seq + 1;
+        if (next > atomic_load(&s->rx_tail)) atomic_store(&s->rx_tail, next);
+    }
+    unsigned fgen = atomic_fetch_add(&s->fe_generation, 1) + 1;
+
     dispatch_t *dpp = dispatch_create();
     if (!dpp) { perror("phoenix-fe: dispatch_create"); return 1; }
 
@@ -275,7 +306,10 @@ int fe_run(struct ph_shm *s, unsigned unit, int quiet)
 
     pthread_t pt;
     if (pthread_create(&pt, NULL, pump_thread, NULL) != 0) { fprintf(stderr, "phoenix-fe: pump thread failed\n"); return 1; }
-    if (!quiet) fprintf(stderr, "phoenix-fe[%d]: serving /dev/can%u/rx0 and /dev/can%u/tx0\n", getpid(), unit, unit);
+    atomic_store(&s->fe_pid, getpid());           /* serving: tests may now kill us */
+    if (!quiet || fgen > 1)
+        fprintf(stderr, "phoenix-fe[%d] gen %u: serving /dev/can%u/rx0 and /dev/can%u/tx0 (%llu frame(s) queued)\n", getpid(), fgen, unit, unit,
+                (unsigned long long)(atomic_load(&s->q_head) - atomic_load(&s->q_tail)));
 
     dispatch_context_t *ctp = dispatch_context_alloc(dpp);
     for (;;) {

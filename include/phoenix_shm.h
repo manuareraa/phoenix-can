@@ -14,8 +14,9 @@
 #include "ctucan_hw.h"
 
 #define PH_MAGIC     0x50484E58u     /* "PHNX" */
-#define PH_VERSION   1u
+#define PH_VERSION   2u
 #define PH_RING      1024u           /* entries per ring, power of two */
+#define PH_FEQ       4096u           /* front-end client receive queue (frames), power of two */
 #define PH_STAGE_MAX 20u             /* words in the largest frame: 4 header + 16 data */
 
 enum { PH_BE_NONE = 0, PH_BE_RECOVERING = 1, PH_BE_SERVING = 2 };
@@ -59,6 +60,15 @@ struct ph_shm {
     /* counters */
     _Atomic uint64_t c_tx, c_rx, c_overrun, c_rx_lost, c_rx_resumed, c_tx_recovered_tok,
                      c_tx_resent, c_tx_errors, c_irqs, c_core_resets;
+
+    /* Front-end state, kept here so a restarted front end has it. q is the one receive queue
+     * of the RX mailbox (dev-can style); each entry keeps its rx-ring seq, so a front end that
+     * died between "queued" and "rx_tail advanced" does not queue the frame twice. */
+    _Atomic uint32_t fe_generation;  /* +1 at every front-end start */
+    _Atomic int32_t  fe_pid;
+    _Atomic uint64_t q_head, q_tail, q_overflows;
+    uint32_t         mbox_mid[2];    /* SET/GET_MID per mailbox [tx, rx] */
+    struct ph_slot   q[PH_FEQ];
 };
 
 static inline uint64_t ph_now_ns(void)
@@ -77,8 +87,10 @@ static inline void ph_shm_init(struct ph_shm *s)
     sem_init(&s->tx_sem, 1, 0);
 }
 
-/* Front end: create (or reuse) /phoenix-canN. Back end: open it. NULL on error. */
+/* ph_shm_create: new, empty /phoenix-canN (clean start). ph_shm_attach: reuse a valid one
+ * (front-end restart), else create; *reused says which. ph_shm_open: back end. NULL on error. */
 struct ph_shm *ph_shm_create(unsigned unit);
+struct ph_shm *ph_shm_attach(unsigned unit, int *reused);
 struct ph_shm *ph_shm_open(unsigned unit);
 
 #endif

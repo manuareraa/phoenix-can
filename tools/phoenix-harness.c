@@ -2,7 +2,8 @@
  * phoenix-harness: kill -9 the driver's hardware process under load and count what clients see.
  *
  *   sudo phoenix-harness -m phoenix|mono [-u unit] [-n frames] [-r rate_hz] [-k kills]
- *                        [-K kill_every_ms] [-W warmup_ms] [-f]
+ *                        [-K kill_every_ms] [-W warmup_ms] [-f] [-T be|fe]
+ *   -T fe: kill the front end (phoenix-fe) instead of the back end; needs a supervisor for it.
  *
  * The driver stack must already be running on core 0 (scripts/compare.sh starts it).
  * This program plays both sides:
@@ -13,6 +14,7 @@
  *   - the killer: SIGKILL to the hardware process every K ms (phoenix: phoenix-be's pid from
  *     shared memory; mono: the ctucan-mono process).
  * Every frame carries its sequence number, so loss, duplication and corruption are exact.
+ * Frames are released on a fixed schedule, so per-frame latency (arrival - release) is exact too.
  * SPDX-License-Identifier: Apache-2.0
  */
 #include <stdio.h>
@@ -38,12 +40,12 @@
 #define MAX_KILLS 256
 
 static struct {
-    int        mono, fd64;
+    int        mono, fd64, kill_fe;
     unsigned   unit, n, rate, kills, kill_every_ms, warmup_ms;
     uint64_t   t0;
     volatile int stop, peer_done, tx_finished;
     /* RX direction: peer -> client */
-    uint32_t  *rx_count; uint64_t *rx_first_ns; unsigned rx_corrupt; unsigned rx_errors;
+    uint32_t  *rx_count; uint64_t *rx_first_ns, *rx_sent_ns; unsigned rx_corrupt; unsigned rx_errors;
     /* TX direction: client -> peer */
     uint32_t  *tx_count; uint64_t *tx_first_ns; unsigned tx_corrupt; unsigned tx_errors;
     unsigned   tx_written;
@@ -115,7 +117,8 @@ static void *peer_thread(void *arg)
         memset(&f, 0, sizeof(f));
         f.id = H.id_rx; f.len = frame_len(); f.fdf = H.fd64; f.brs = H.fd64;
         fill_payload(f.data, f.len, i);
-        if (ctu_send(core, &f) == 0) H.rx_sent = ++i;
+        uint64_t ts = ph_now_ns();
+        if (ctu_send(core, &f) == 0) { H.rx_sent_ns[i] = ts; H.rx_sent = ++i; }
     }
     H.peer_done = 1;
     while (!H.stop) { peer_drain(core); usleep(100); }
@@ -152,7 +155,7 @@ static void *client_rx_thread(void *arg)
             continue;
         }
         uint32_t seq;
-        uint32_t id = (m.mid >> 18) & 0x7FF;
+        uint32_t id = m.mid & 0x7FF;
         if ((id & ~ID_RUNMASK) == ID_RXBASE && id != H.id_rx) { H.rx_stale++; continue; }
         if (id != H.id_rx) continue;
         if (!check_payload(m.dat, m.len, &seq) || seq >= H.n) { H.rx_corrupt++; continue; }
@@ -174,7 +177,7 @@ static void *client_tx_thread(void *arg)
         sleep_until(H.t0 + (uint64_t)i * p);
         CAN_MSG m;
         memset(&m, 0, sizeof(m));
-        m.mid = H.id_tx << 18;
+        m.mid = H.id_tx;
         m.len = frame_len();
         fill_payload(m.dat, m.len, i);
         int r = devctl(fd, CAN_DEVCTL_WRITE_CANMSG_EXT, &m, sizeof(m), NULL);
@@ -216,6 +219,10 @@ static int find_pid(const char *name)
 static int victim(void)
 {
     if (H.mono) return find_pid("ctucan-mono");
+    if (H.kill_fe) {   /* -T fe: the front end; wait until a new one (not the one we killed) serves */
+        int pid = atomic_load(&H.shm->fe_pid);
+        return (pid > 0 && (H.nkills == 0 || pid != H.kill_pid[H.nkills - 1])) ? pid : -1;
+    }
     if (atomic_load(&H.shm->be_state) != PH_BE_SERVING) return -1;
     return atomic_load(&H.shm->be_pid);
 }
@@ -237,6 +244,49 @@ static void *killer_thread(void *arg)
 }
 
 /* ---- report ---- */
+
+static int cmp_u64(const void *a, const void *b)
+{
+    uint64_t x = *(const uint64_t *)a, y = *(const uint64_t *)b;
+    return x < y ? -1 : x > y;
+}
+
+/* Latency = first arrival - release time: the response time a client sees, retries and queueing
+ * included. TX release = the frame's slot in the schedule (the client writes it then). RX release
+ * = the moment the peer handed it to its controller (the peer can fall behind schedule on a busy
+ * bus; that backlog is the peer's, not the driver's). "after_kill" = released < 50 ms after a kill. */
+#define KILL_WINDOW_NS 50000000ull
+static void lat_line(const char *dir, const char *cls, uint64_t *v, unsigned n)
+{
+    if (!n) { printf("LATENCY %s %s n=0\n", dir, cls); return; }
+    qsort(v, n, sizeof(*v), cmp_u64);
+    double sum = 0, sq = 0;
+    for (unsigned i = 0; i < n; i++) { double x = (double)v[i] / 1e3; sum += x; sq += x * x; }
+    double mean = sum / n, sd = sq / n - mean * mean; { double r = sd > 1 ? sd : 1; if (sd > 0) for (int it = 0; it < 60; it++) r = 0.5 * (r + sd / r); sd = sd > 0 ? r : 0; }
+    #define PCT(q) ((double)v[(unsigned)((double)(n - 1) * (q))] / 1e3)
+    printf("LATENCY %s %s n=%u min_us=%.1f p50_us=%.1f p99_us=%.1f p999_us=%.1f max_us=%.1f mean_us=%.1f sd_us=%.1f\n",
+           dir, cls, n, (double)v[0] / 1e3, PCT(0.5), PCT(0.99), PCT(0.999), (double)v[n - 1] / 1e3, mean, sd);
+    #undef PCT
+}
+
+static void latency(const char *dir, const uint32_t *count, const uint64_t *first, const uint64_t *released, unsigned sent)
+{
+    uint64_t *q = malloc(sent * sizeof(uint64_t)), *k = malloc(sent * sizeof(uint64_t));
+    unsigned nq = 0, nk = 0;
+    if (!q || !k) return;
+    for (unsigned i = 0; i < sent; i++) {
+        if (!count[i]) continue;
+        uint64_t rel = released ? released[i] : H.t0 + (uint64_t)i * period_ns();
+        uint64_t l = first[i] > rel ? first[i] - rel : 0;
+        int near = 0;
+        for (unsigned j = 0; j < H.nkills && !near; j++)
+            near = rel >= H.kill_ns[j] && rel < H.kill_ns[j] + KILL_WINDOW_NS;
+        if (near) k[nk++] = l; else q[nq++] = l;
+    }
+    lat_line(dir, "normal", q, nq);
+    if (H.nkills) lat_line(dir, "after_kill", k, nk);
+    free(q); free(k);
+}
 
 static void tally(const char *dir, const uint32_t *count, const uint64_t *first, unsigned sent,
                   unsigned corrupt, unsigned errors)
@@ -268,7 +318,7 @@ int main(int argc, char **argv)
 {
     H.unit = 0; H.n = 20000; H.rate = 2000; H.kills = 10; H.kill_every_ms = 800; H.warmup_ms = 1000;
     int opt; const char *mode = NULL;
-    while ((opt = getopt(argc, argv, "m:u:n:r:k:K:W:f")) != -1) {
+    while ((opt = getopt(argc, argv, "m:u:n:r:k:K:W:fT:")) != -1) {
         switch (opt) {
         case 'm': mode = optarg; break;
         case 'u': H.unit = (unsigned)strtoul(optarg, NULL, 0); break;
@@ -278,11 +328,12 @@ int main(int argc, char **argv)
         case 'K': H.kill_every_ms = (unsigned)strtoul(optarg, NULL, 0); break;
         case 'W': H.warmup_ms = (unsigned)strtoul(optarg, NULL, 0); break;
         case 'f': H.fd64 = 1; break;
+        case 'T': H.kill_fe = strcmp(optarg, "fe") == 0; if (!H.kill_fe && strcmp(optarg, "be")) mode = NULL, optind = argc; break;
         default: mode = NULL; optind = argc; break;
         }
     }
     if (!mode || (strcmp(mode, "phoenix") && strcmp(mode, "mono")) || H.n == 0 || H.rate == 0) {
-        fprintf(stderr, "usage: %s -m phoenix|mono [-u unit] [-n frames] [-r rate_hz] [-k kills] [-K ms] [-W ms] [-f]\n", argv[0]);
+        fprintf(stderr, "usage: %s -m phoenix|mono [-u unit] [-n frames] [-r rate_hz] [-k kills] [-K ms] [-W ms] [-f] [-T be|fe]\n", argv[0]);
         return 2;
     }
     H.mono = strcmp(mode, "mono") == 0;
@@ -298,9 +349,9 @@ int main(int argc, char **argv)
         H.nonce = (uint32_t)(ph_now_ns() ^ (r * 0x9E3779B1u)) | 1u;
     }
 
-    H.rx_count = calloc(H.n, sizeof(uint32_t)); H.rx_first_ns = calloc(H.n, sizeof(uint64_t));
+    H.rx_count = calloc(H.n, sizeof(uint32_t)); H.rx_first_ns = calloc(H.n, sizeof(uint64_t)); H.rx_sent_ns = calloc(H.n, sizeof(uint64_t));
     H.tx_count = calloc(H.n, sizeof(uint32_t)); H.tx_first_ns = calloc(H.n, sizeof(uint64_t));
-    if (!H.rx_count || !H.rx_first_ns || !H.tx_count || !H.tx_first_ns) { printf("FAIL: out of memory\n"); return 1; }
+    if (!H.rx_count || !H.rx_first_ns || !H.rx_sent_ns || !H.tx_count || !H.tx_first_ns) { printf("FAIL: out of memory\n"); return 1; }
 
     struct ctu_dev d;
     if (ctu_open_flags(&d, pci_attachFlags_e_OWNER | pci_attachFlags_e_MULTI) != 0 || d.ncores < 2) { printf("FAIL: need core 1\n"); return 1; }
@@ -336,6 +387,8 @@ int main(int argc, char **argv)
     if (ctu_rd(peer, CTU_STATUS) & CTU_ST_DOR) H.peer_overruns++;
     printf("peer: sent %u of %u RX-test frames; peer RX overruns %u%s\n", H.rx_sent, H.n, H.peer_overruns,
            H.peer_overruns ? " (peer dropped frames: TX loss numbers are an upper bound)" : "");
+    if (H.shm) printf("frontend: generation %u, queue overflows %llu\n", atomic_load(&H.shm->fe_generation),
+               (unsigned long long)atomic_load(&H.shm->q_overflows));
     if (H.shm)
         printf("backend: restarts during run %u, generation %u, rx_lost %llu, rx_resumed %llu, tx_recovered_tok %llu, tx_resent %llu, overruns %llu, core_resets %llu, last recovery %.3f ms\n",
                atomic_load(&H.shm->generation) - gen0, atomic_load(&H.shm->generation), (unsigned long long)atomic_load(&H.shm->c_rx_lost),
@@ -345,6 +398,8 @@ int main(int argc, char **argv)
                (double)(atomic_load(&H.shm->be_ready_ns) - atomic_load(&H.shm->be_start_ns)) / 1e6);
     tally("rx", H.rx_count, H.rx_first_ns, H.rx_sent, H.rx_corrupt, H.rx_errors);
     tally("tx", H.tx_count, H.tx_first_ns, H.n, H.tx_corrupt, H.tx_errors);
+    latency("rx", H.rx_count, H.rx_first_ns, H.rx_sent_ns, H.rx_sent);
+    latency("tx", H.tx_count, H.tx_first_ns, NULL, H.n);
     fflush(stdout);
     _exit(0);                                           /* the RX client may be blocked in devctl */
 }

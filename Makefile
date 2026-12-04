@@ -5,7 +5,7 @@ CFLAGS  = -Vgcc_nto$(ARCH) -Wall -Wextra -O2 -g -Iinclude $(EXTRA)
 OUT    ?= build/$(ARCH)
 HW      = src/ctucan_hw.c include/ctucan_hw.h include/ctucan_regs.h
 
-all: $(OUT)/phoenix-fe $(OUT)/phoenix-be $(OUT)/ctucan-mono $(OUT)/phoenix-sup $(OUT)/phoenix-ham $(OUT)/phoenix-harness $(OUT)/ctucan-probe $(OUT)/ctucan-loopback $(OUT)/ctucan-diag $(OUT)/ctucan-stress $(OUT)/ctucan-rxptr
+all: $(OUT)/phoenix-fe $(OUT)/phoenix-be $(OUT)/ctucan-mono $(OUT)/phoenix-sup $(OUT)/phoenix-ham $(OUT)/phoenix-harness $(OUT)/phoenix-fuzz $(OUT)/ctucan-probe $(OUT)/ctucan-loopback $(OUT)/ctucan-diag $(OUT)/ctucan-stress $(OUT)/ctucan-rxptr
 
 $(OUT)/ctucan-probe: tools/ctucan-probe.c
 	@mkdir -p $(OUT)
@@ -57,3 +57,7 @@ $(OUT)/phoenix-harness: tools/phoenix-harness.c $(PH)
 $(OUT)/phoenix-ham: tools/phoenix-ham.c
 	@mkdir -p $(OUT)
 	$(CC) $(CFLAGS) -o $@ tools/phoenix-ham.c -Bstatic -lham -Bdynamic
+
+$(OUT)/phoenix-fuzz: tools/phoenix-fuzz.c src/phoenix_shm.c include/phoenix_shm.h
+	@mkdir -p $(OUT)
+	$(CC) $(CFLAGS) -o $@ tools/phoenix-fuzz.c src/phoenix_shm.c

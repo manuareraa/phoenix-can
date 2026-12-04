@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Stock canctl (QNX 8.0 SDP, unmodified binary) against phoenix-fe: two Phoenix stacks, unit 0 on
+# core 0 and unit 1 on core 1 of the same QEMU CAN bus. Logs to logs/canctl-<time>.log.
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"; mkdir -p "$ROOT/logs"
+LOG="$ROOT/logs/canctl-$(date +%Y%m%d-%H%M%S).log"; exec > >(tee -a "$LOG") 2>&1
+VM_IP="${VM_IP:-192.168.122.146}"; V="qnxuser@$VM_IP"
+vm(){ ssh -o BatchMode=yes "$V" "$@" 2>&1 | grep -v -i 'zoxide\|configuration issue\|filing an issue\|_ZO_DOCTOR\|github.com/ajeet'; }
+step(){ echo "=== [$(date '+%F %T')] $*"; }
+step "log $LOG"
+source ~/qnx800/qnxsdp-env.sh >/dev/null && make -C "$ROOT" >/dev/null || exit 1
+scp -q "$ROOT"/build/x86_64/{phoenix-fe,phoenix-be,phoenix-sup} ~/qnx800/target/qnx/x86_64/bin/canctl "$V:/tmp/stage/" && vm "cd /tmp/stage && for f in *; do mv -f \$f /tmp/\$f; done"
+vm "sudo slay -f -9 phoenix-harness phoenix-sup phoenix-be phoenix-fe ctucan-mono >/dev/null 2>&1; true"; sleep 0.5
+step "start two stacks"
+vm "cd /tmp; sudo sh -c './phoenix-fe -c -u0 >/tmp/fe0.log 2>&1 & ./phoenix-fe -c -u1 >/tmp/fe1.log 2>&1 &'; sleep 0.5; sudo sh -c './phoenix-sup -- /tmp/phoenix-be -u0 -c0 >/tmp/be0.log 2>&1 & ./phoenix-sup -- /tmp/phoenix-be -u1 -c1 >/tmp/be1.log 2>&1 &'; sleep 1; ls -l /dev/can0 /dev/can1"
+step "canctl help"; vm "/tmp/canctl -h 2>&1 | head -40"
+step "info / stats / message ID"
+vm "/tmp/canctl -u0 -i; /tmp/canctl -u1 -i; /tmp/canctl -u0,rx0 -M; /tmp/canctl -u0,rx0 -m 0x48C0000; echo \"GET_MID from a new canctl (must be 0x48C0000, standard 0x123 in bits 18-28):\"; /tmp/canctl -u0,rx0 -M; /tmp/canctl -u0 -s"
+step "write on unit 0 (WRITE_CANMSG_EXT), read on unit 1"
+vm "/tmp/canctl -u0 -w 0x123,0,hello; /tmp/canctl -u0 -w 0x1abcdef,1,ext29; sleep 0.2; /tmp/canctl -u1 -n -r; /tmp/canctl -u1 -n -r; /tmp/canctl -u1 -n -r"
+step "raw write on unit 1 (TX_FRAME_RAW), read on unit 0"
+vm "/tmp/canctl -u1 -y 0x7ff,0,raw01; sleep 0.2; /tmp/canctl -u0 -n -r"
+step "kill -9 the unit-0 back end between a write and the read; canctl must still work"
+KILL0='sudo kill -9 $(sudo pidin ar | grep -E "^ *[0-9]+ /tmp/phoenix-be -u0" | awk "{print \$1}" | head -1)'   # only the unit-0 back end, not its supervisor
+vm "/tmp/canctl -u1 -w 0x111,0,before; $KILL0; /tmp/canctl -u1 -w 0x222,0,during; sleep 0.3; /tmp/canctl -u0 -n -r; /tmp/canctl -u0 -n -r; /tmp/canctl -u0 -w 0x333,0,after; sleep 0.2; /tmp/canctl -u1 -n -r; /tmp/canctl -u1 -n -r; /tmp/canctl -u1 -n -r"
+step "empty queue: a nonblocking read must print nothing (no stale or repeated frame)"; vm "/tmp/canctl -u0 -n -r; echo exit=\$?"
+step "front-end restart: frames queued for nobody, and the mailbox ID, must survive kill -9 of phoenix-fe"
+KILLFE0='sudo kill -9 $(sudo pidin ar | grep -E "^ *[0-9]+ \./phoenix-fe -c -u0" | awk "{print \$1}" | head -1)'
+vm "cd /tmp; /tmp/canctl -u0,rx0 -m 0x2220000; /tmp/canctl -u1 -w 0x101,0,q1; /tmp/canctl -u1 -w 0x102,0,q2; /tmp/canctl -u1 -w 0x103,0,q3; sleep 0.3; $KILLFE0; sleep 0.2; echo 'front end down:'; ls /dev/can0 2>&1; /tmp/canctl -u1 -w 0x104,0,q4_while_fe_down; sleep 0.3; sudo sh -c './phoenix-fe -u0 >>/tmp/fe0.log 2>&1 &'; sleep 0.7; tail -2 /tmp/fe0.log; echo 'GET_MID after restart (must be 0x2220000):'; /tmp/canctl -u0,rx0 -M; echo 'reads (must be q1 q2 q3 q4_while_fe_down, then nothing):'; for i in 1 2 3 4 5; do /tmp/canctl -u0 -n -r; done; /tmp/canctl -u0 -i"
+step "back-end logs"; vm "cat /tmp/be0.log /tmp/be1.log | tail -20"
+step "stats after"; vm "/tmp/canctl -u0 -s; /tmp/canctl -u0 -e"
+vm "sudo slay -f -9 phoenix-sup phoenix-be phoenix-fe >/dev/null 2>&1; true"
+step done

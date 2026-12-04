@@ -16,11 +16,11 @@ How (details and limits in [docs/DESIGN.md](docs/DESIGN.md)):
 - `phoenix-be`: owns the CTU CAN FD core and its interrupt; it keeps every bit of state in shared memory. A new back end does **not** reset an enabled core. It reads what the hardware kept: frames waiting in the RX FIFO, and the TX buffer state that says whether the in-flight frame already left.
 - TX exactly once: one frame in flight, a journal, and TX_STATUS decide "done" or "send again".
 - RX exactly once: each FIFO word goes straight into shared memory with one x86 `MOVS` (read + store in one instruction, so a kill cannot fall between them). At restart the controller's read pointer says how far the cut frame got.
-- Supervisor: QNX **HAM** (`phoenix-ham` attaches a death condition with a restart action) or the tiny `phoenix-sup`. Back end restart to serving: 2.4–4.8 ms.
+- Supervisor: QNX **HAM** (`phoenix-ham` attaches a death condition with a restart action) or the tiny `phoenix-sup`. Back end restart to serving: 1.6–6.2 ms across all runs (median about 2.5 ms).
 
-**Planned, not built yet:** a Microchip MCP2518FD back end (Raspberry Pi 5 + CAN FD HAT).
+**Planned, not built yet:** a Microchip MCP2518FD back end (Raspberry Pi 5 + CAN FD HAT). Waiting for hardware; the recovery design (SPI, UINC, transmit event FIFO) is in [docs/MCP2518FD.md](docs/MCP2518FD.md), untested.
 
-Prior art: QNX's NXP i.MX8M Plus BSP ships `devcan-flexcan` with CAN FD support, and QNX 8.0 has HAM (High Availability Manager) for restarting processes. Phoenix targets the CTU CAN FD (QEMU) and MCP2518FD controllers, and the state that a plain restart loses.
+Prior art: restartable drivers are an old idea (MINIX 3's reincarnation server, Nooks and shadow drivers on Linux); nothing here is new as an idea. QNX's NXP i.MX8M Plus BSP ships `devcan-flexcan` with CAN FD support, and QNX 8.0 has HAM (High Availability Manager) for restarting processes. Phoenix targets the CTU CAN FD (QEMU) and MCP2518FD controllers, and the state that a plain restart loses, measured frame by frame.
 
 Not yet handled for real silicon: bit-timing setup (BTR/BTR_FD) and waiting for bus integration. QEMU ignores both. Also, with more than one frame queued, the core picks buffers by priority, so send order is not guaranteed yet.
 
@@ -69,11 +69,24 @@ A random `kill -9` rarely lands in the few instructions where recovery is hard. 
 
 6000 frames each way at 1500/s per point; recovery 2.4–4.8 ms; no core resets. Crashing during recovery itself (every 2–7 passes, 300 frames each way at 50/s): 855 crashes, 0 lost, 0 duplicated.
 
-**Negative control:** `MUTANT=1` builds the back end with recovery compiled out. The same tests then fail: `rx_after_pop` loses 687 RX frames, `rx_before_commit` loses 28, `tx_after_send` sends 28 TX frames twice.
+A random campaign (`scripts/campaign.sh`, seed 4242: 30 random points and periods, 836 crashes) also gave 0 lost, 0 duplicated, 0 corrupt.
+
+**Negative control:** `MUTANT=1` builds the back end with recovery compiled out. The same tests then fail: `rx_after_pop` loses 687 RX frames (666 in a later rerun), `rx_before_commit` loses 28, `tx_after_send` sends 28 TX frames twice.
 
 Limit: if the back end crashes every frame or two, each restart (8–10 ms on this VM) delivers about one frame. At 250 frames/s the 8 KiB RX FIFO then overflows and frames are lost in the controller itself (counted as overruns); at 50 frames/s it does not.
 
-Code layout for Phoenix: `include/phoenix_shm.h` (shared memory), `src/phoenix_be.c`, `src/phoenix_fe.c`, `tools/phoenix-*.c` (`phoenix-ham.c` attaches HAM), `tools/ctucan-mono.c`, `scripts/compare.sh`, `scripts/crashpoints.sh`.
+## Front-end restart, latency, fuzzing
+
+**Front-end crash.** The front end keeps its delivery queue (4096 frames), the message ID and its own generation in the same shared memory, so a restarted `phoenix-fe` picks up where the old one stopped. `scripts/fe-crash.sh` kills the front end 20 times under load: RX 0 lost / 0 dup, TX 0 lost / 1 dup, back end never restarted. But clients **do** see each front-end crash (an error and a reopen: 20+20 here), and a TX frame whose reply was lost can be resent by the client, hence the 1 dup. `scripts/canctl-test.sh` checks with stock `canctl` that frames queued while nobody reads, and one written while the front end is dead, all come out in order after the restart, with the message ID kept.
+
+**Latency** (`phoenix-harness`, RX timed from the peer's hand-off to the client's read): with no kills the split costs nothing measurable (RX median about 391 µs, TX about 1.2 ms, same as the one-process driver). Around a kill, the one-process driver loses the in-flight frames and is quick for the rest (after-kill RX median 0.84 ms, 629 RX lost in a 129-kill busy-bus run); Phoenix keeps every frame but hands the backlog over late (after-kill RX median 7.7 ms, 0 lost). QEMU ignores bit timing, so these are software-path numbers on a VM, not real-bus numbers.
+
+**Fuzzing** (`scripts/fuzz.sh`): about 90000 random devctls (known and unknown codes, wrong sizes, cut blocking reads, open/close churn) against an unsupervised front end: no crash, no restart, exact traffic afterwards. Review while writing it found the front end trusted the client's declared size over the received length; fixed.
+
+## Not claimed
+Real-bus timing (QEMU); a front-end crash invisible to clients; bus-off and other bus faults; protection from a "poison" frame or bad controller state that crashes every new back end (needs an N-restarts-then-reset policy, not built); whole-SoC or power faults; any safety certification. Details in [docs/DESIGN.md](docs/DESIGN.md#not-claimed).
+
+Code layout for Phoenix: `include/phoenix_shm.h` (shared memory), `src/phoenix_be.c`, `src/phoenix_fe.c`, `tools/phoenix-*.c` (`phoenix-ham.c` attaches HAM), `tools/ctucan-mono.c`, `tools/phoenix-fuzz.c`, `scripts/compare.sh`, `scripts/crashpoints.sh`, `scripts/campaign.sh` (random crash points), `scripts/fe-crash.sh`, `scripts/canctl-test.sh`, `scripts/fuzz.sh`.
 
 ## Licence
 Apache-2.0. Written from register facts (offsets, bit positions) read from QEMU's CTU CAN FD device model. No code, structs or comments were copied from its GPL-2.0+ headers.

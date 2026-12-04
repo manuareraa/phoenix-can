@@ -31,8 +31,11 @@ HAM (or any supervisor) can restart it after a crash, but the restart is visible
 - **Front end (`phoenix-fe`)**: a resource manager at `/dev/canN/rx0` and `/dev/canN/tx0`
   answering the standard CAN devctls (READ/WRITE_CANMSG_EXT, RX_FRAME_RAW_(NO)BLOCK,
   TX_FRAME_RAW, GET/SET_MID, GET_INFO, GET_STATS, ERROR). Stock `canctl` is the
-  compatibility test. It keeps a history ring of received frames; each open RX file
-  descriptor has its own read cursor, so clients never see the back end die.
+  compatibility test. Like the dev-can-* drivers it has one shared receive queue per
+  mailbox: every frame goes to exactly one reader. Clients never see the back end die.
+  Its own state (that queue, the mailbox IDs) is in shared memory too, so it can be
+  restarted as well; its clients then see one error and reopen (see
+  [Front-end restart](#front-end-restart)).
 - **Back end (`phoenix-be`)**: maps one CTU core, waits on its interrupt, copies RX
   frames into the RX ring and sends frames from the TX ring. It holds no state that is
   not in shared memory or in the controller itself.
@@ -42,7 +45,8 @@ HAM (or any supervisor) can restart it after a crash, but the restart is visible
 
 ## Shared memory
 
-One object per unit, created by the front end. All indices are 64-bit, only increase,
+One object per unit, created by the front end (`phoenix-fe -c`) and reused when a front end
+restarts (plain `phoenix-fe`; a missing or mismatched object is created fresh). All indices are 64-bit, only increase,
 and are published with C11 release/acquire atomics. Each ring has exactly one producer
 and one consumer.
 
@@ -55,6 +59,9 @@ and one consumer.
 | TX journal `{seq, buf}` | back end | which frame sits in which TX buffer |
 | RX staging `{start_ptr, nwords, words[]}` | back end | frame being read from the FIFO |
 | counters | both | sent, received, overruns, recovered, lost |
+| `fe_generation`, `fe_pid` | front end | +1 at every front-end start; who is serving |
+| client queue `q_head` / `q_tail` / `q[4096]` | front end | frames waiting for a client, each tagged with its RX-ring seq |
+| `mbox_mid[2]` | front end | SET/GET_MID per mailbox |
 
 Wake-ups use two process-shared semaphores in the same object (`rx_sem`, `tx_sem`).
 
@@ -114,6 +121,39 @@ duplicated. Frames that arrive while no back end runs wait in the
 FIFO (8 KiB: about 100 FD-64 frames or 500 classic-8 frames). If the restart takes longer
 than the FIFO lasts, the controller's overrun flag is counted as `hw_receive_overflows`.
 
+## Front-end restart
+
+The front end is small and never touches hardware, but it can still crash. A restarted
+front end (`phoenix-sup -- phoenix-fe -uN`, or HAM) reuses the shared memory:
+
+- RX ring to client queue: the pump writes the slot (seq + frame), publishes `q_head`, then
+  advances the RX ring's `rx_tail`. At start, if the last queued frame's seq + 1 is past
+  `rx_tail`, the front end died between those two stores, and `rx_tail` is moved on, so the
+  frame is not queued twice.
+- client queue to client: reply first, then advance `q_tail`. If the reply fails (the client
+  is gone) the frame stays queued for the next reader.
+
+**Frames queued for clients, and frames that arrive while no front end runs, survive a
+front-end crash; so do the mailbox IDs.** What it cannot hide: QNX has no transparent
+reconnect from a client to a new resource manager, so every open fd breaks (one error per
+client per crash) and clients must reopen, as with any restarted driver. A crash between a
+reply and its commit can hand one RX frame out twice, and a TX write whose reply was lost
+is retried by the client and can be sent twice.
+
+Measured (`scripts/fe-crash.sh`, classic 8 B, 1000/s, 10000 each way, 20 front-end kills every
+400 ms, both processes under `phoenix-sup`): RX 0 lost / 0 duplicated, TX 0 lost / 1
+duplicated, 20 + 20 client errors, 0 back-end restarts. `scripts/canctl-test.sh` with stock
+`canctl`: 3 frames queued with no reader, front end killed, a 4th frame sent while it was
+down, front end restarted: all 4 read back in order, then an empty read; GET_MID kept.
+
+## Message IDs
+
+`CAN_MSG.mid` carries the plain ID (11-bit, or 29-bit with `ext.is_extended_mid`). The QNX
+docs describe the bits 18–28 form only for the mailbox message ID (GET/SET_MID, `canctl -m`).
+That reading is ours, checked with stock `canctl` against Phoenix, not against a QNX driver on
+real hardware [I]. SET_MID is stored per mailbox and returned by GET_MID, but not used as an
+acceptance filter: the single RX mailbox receives every ID.
+
 ## The comparison we measure
 
 Same load, same kill schedule (`kill -9` on the hardware process), three set-ups:
@@ -147,12 +187,45 @@ In "phoenix" the same supervisor restarts only `phoenix-be`.
 | | restart | phoenix-sup | 654 | 122 | 0 | 40 |
 | | **phoenix** | **phoenix-sup** | **0** | **0** | **0** | **0** |
 
-Phoenix back-end restart to serving: 2.7–3.2 ms in these runs, no core reset, FIFO contents
+Phoenix back-end restart to serving: 2.7–3.2 ms in these runs (1.6–6.2 ms across all later
+runs, 129-kill rerun min/median/max 1.89/2.54/5.19 ms), no core reset, FIFO contents
 delivered. Every kill in "restart" costs each client an error and a reconnect, and the core
 reset throws away the FIFO. The longest client-visible gap around a kill was about 8–11 ms in
 every set-up that recovers (that is the restart time of a process on this VM), except one TX
 gap of 108 ms in the phoenix-sup FD run, with no loss; the same run under HAM had 0.7 ms. Not
 investigated; it did not repeat in the other runs [?].
+
+## Latency (`phoenix-harness`, same VM, 2026-12-04)
+
+Per frame: RX latency is from the peer handing the frame to its CTU core to our client's read
+returning; TX is from the scheduled send time to the peer reading it. (A first version timed RX
+from the schedule slot too; on a busy bus the peer falls behind its schedule, which showed up
+as about 3 s of fake latency in every set-up. Fixed by timestamping the real hand-off.)
+
+| run | set-up | RX p50 / p99 | TX p50 / p99 | lost |
+|---|---|---|---|---|
+| no kills, light load | mono | ~391 µs / – | ~1199 µs / – | 0 |
+| no kills, light load | phoenix | ~391 µs / – | ~1199 µs / – | 0 |
+| 20 kills | phoenix | after a kill: p99 6.8 ms | – | 0 |
+| FD 64 B busy bus, 129 kills (HAM) | restart | after a kill: p50 0.84 ms | – | 629 RX / 38 TX |
+| FD 64 B busy bus, 129 kills (HAM) | phoenix | after a kill: p50 7.7 ms | normal p99 15.8 ms | 0 |
+
+The split adds no measurable cost when nothing crashes (same medians). Around a kill the honest
+reading is: **restart loses the frames that were in flight and is fast for the ones that
+survive; Phoenix keeps every frame but delivers the backlog late** (it waits for the new back
+end, about one process start). The 15.8 ms TX p99 on the busy bus is backlog drain near the
+VM's capacity, not steady-state cost. QEMU ignores bit timing, so none of this is a real-bus
+number.
+
+## Fuzzing the front end (`scripts/fuzz.sh`, `tools/phoenix-fuzz.c`)
+
+Random known and unknown devctl codes with random sizes and contents (including lengths larger
+than the message actually sent), blocking reads cut by timers, and open/close churn, against a
+front end with no supervisor (so any crash shows). Seed 20261204: 89786 devctls (EOK 21447,
+ENOTTY 52530, EINVAL 10172, EAGAIN 4668, EINTR 969); front end and back end alive, no
+generation change, and a 3000-frame exact-delivery run afterwards had 0 lost / 0 dup. Reviewing
+the devctl path while writing the fuzzer found one real bug: the front end trusted the client's declared `nbytes` over the length of
+the message it actually received; it now clamps to `msglen`.
 
 ## Crash-point tests (`scripts/crashpoints.sh`)
 
@@ -188,11 +261,18 @@ after 2–7 passes, often before it finishes the previous recovery), 300 frames 
 50/s: rx_after_pop:7 257 crashes, rx_before_commit:2 299, tx_after_journal:3 149 (149
 resends), tx_after_send:2 150 (150 TOK recoveries); all 0 lost, 0 dup, 0 overruns.
 
+**Random campaign** (`scripts/campaign.sh`, seed 4242): 30 rounds, each a random point with a
+random n in 2–401 (list in the log), 2000 frames each way at 1000/s: 836 crashes, all 0 lost /
+0 dup / 0 corrupt / 0 client errors, rx_resumed 716, tx_recovered_tok 62, tx_resent 23,
+recovery 2.2–4.6 ms (last recovery per round), no core resets, no overruns.
+
 **Negative control.** `MUTANT=1` builds `phoenix-be` with `-DPH_MUTANT_NO_RECOVERY` (no
 tx_recover/rx_recover; staging is just cleared). Same settings:
 rx_after_pop:401 lost 687 RX (and 6 TX duplicates), rx_before_commit:211 lost 28 RX,
-tx_after_send:211 sent 28 TX frames twice (and lost 123 RX). So the harness does catch the
-failures recovery exists to prevent.
+tx_after_send:211 sent 28 TX frames twice (and lost 123 RX). A rerun after the front-end
+changes (2000 frames each way) gave rx_after_pop:401 666 RX lost and tx_after_send:211 28 TX
+dup, while the real build had 0 at every point. So the harness does catch the failures
+recovery exists to prevent.
 
 **Throughput limit.** When the back end dies every frame or two, each restart (8–10 ms on this
 VM, mostly process start) delivers about one frame, so traffic must stay below roughly one
@@ -212,7 +292,20 @@ frame per restart. At 250/s with a crash every 2 passes the 8 KiB RX FIFO overfl
 
 ## Not claimed
 
-- Real-silicon timing; QEMU sends instantly and ignores bit timing.
-- Survival of a front-end crash (it is small and has no hardware access; HAM can restart it,
-  but clients reconnect in that case).
+- Real-silicon timing; QEMU sends instantly and ignores bit timing. Latency numbers here are
+  the software path on a VM.
+- A front-end crash invisible to clients (see [Front-end restart](#front-end-restart)).
 - Bus-level faults (bus-off, error passive) beyond counting them.
+- That keeping the controller's state is always right. If a crash came from a bad
+  controller state (a stuck buffer, a bus-off), keeping that state carries the fault into the
+  new back end. A real driver needs a policy: after N restarts in a short time, reset the
+  core and accept the loss. Not built yet.
+- Protection from a frame that crashes the back end every time it is read ("poison frame"):
+  it would crash-loop. Same policy needed.
+- Upgrades across a shared-memory layout change. A front end that finds a /phoenix-canN of
+  another version starts clean (`ph_shm_attach` falls back to create); a back end still running
+  from the old build must be restarted too. Restart both when upgrading.
+- Whole-SoC or power faults, or any safety certification (ISO 26262 or other). Nothing here
+  is first or new as an idea: restartable drivers go back to MINIX 3, Nooks/shadow drivers
+  and others; what Phoenix adds is doing it for a QNX CAN FD driver while keeping the
+  controller's own state, measured frame by frame.

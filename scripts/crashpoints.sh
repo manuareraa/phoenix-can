@@ -35,10 +35,10 @@ POINTS="${POINTS:-rx_after_pop:401 rx_after_count:401 rx_before_commit:211 rx_af
 for pn in $POINTS; do
     step "crash point $pn"
     stop_all
-    vm "cd /tmp && sudo sh -c './phoenix-fe -u0 >/tmp/fe.log 2>&1 &'; sleep 0.5; sudo sh -c 'PHOENIX_CRASH=$pn ./phoenix-sup -- /tmp/phoenix-be -u0 -c0 >/tmp/drv.log 2>&1 &'"; sleep 1.5
+    vm "cd /tmp && sudo sh -c './phoenix-fe -c -u0 >/tmp/fe.log 2>&1 &'; sleep 0.5; sudo sh -c 'PHOENIX_CRASH=$pn ./phoenix-sup -- /tmp/phoenix-be -u0 -c0 >/tmp/drv.log 2>&1 &'"; sleep 1.5
     vm "cd /tmp && sudo ./phoenix-harness -m phoenix $ARGS" | sed "s/^RESULT /RESULT ${MUTANT:+mutant=$MUTANT }point=$pn /;s/^backend: /BACKEND point=$pn /"
     step "back-end log for $pn (recovery lines):"
     vm "grep -c 'died' /tmp/drv.log | sed 's/^/deaths seen by phoenix-sup: /'; grep -Ev 'phoenix-sup|serving|TEST crash' /tmp/drv.log | sed 's/^phoenix-be.[0-9]*. gen [0-9]*: //; s/[0-9][0-9]*/N/g' | sort | uniq -c | sort -rn | head -8; grep -E 'unclear|lost' /tmp/drv.log | head -5"
 done
 stop_all
-step "summary"; grep '^RESULT point=\|^BACKEND point=' "$LOG"
+step "summary"; grep -E '^RESULT (mutant=1 )?point=|^BACKEND point=' "$LOG"

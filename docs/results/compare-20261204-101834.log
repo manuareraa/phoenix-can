@@ -1,0 +1,59 @@
+=== [2026-12-04 10:18:34] log: /home/manuareraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/phoenix-core/logs/compare-20261204-101834.log  vm: 192.168.122.146  supervisor: sup  harness args: -n 10000 -r 1000 -k 0
+=== [2026-12-04 10:18:34] build
+=== [2026-12-04 10:18:34] stop old copies, copy binaries
+=== [2026-12-04 10:18:36] set-up: none
+phoenix-harness: mode mono, 10000 frames each way at 1000/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x127/0x227; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 10000 of 10000 RX-test frames; peer RX overruns 0
+RESULT setup=none sup=sup rx mode=mono sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT setup=none sup=sup tx mode=mono sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+LATENCY setup=none sup=sup rx normal n=10000 min_us=272.6 p50_us=393.3 p99_us=753.7 p999_us=5959.1 max_us=7834.9 mean_us=430.2 sd_us=337.3
+LATENCY setup=none sup=sup tx normal n=10000 min_us=232.8 p50_us=1194.1 p99_us=2494.2 p999_us=18276.6 max_us=26871.9 mean_us=1154.6 sd_us=928.6
+=== [2026-12-04 10:18:51] driver log for none:
+phoenix-fe[67899423]: serving /dev/can0/rx0 and /dev/can0/tx0
+phoenix-be[67899423] gen 1: core reset and enabled
+phoenix-be[67899423] gen 1: serving (recovery took 2.146 ms)
+=== [2026-12-04 10:18:51] set-up: restart
+phoenix-harness: mode mono, 10000 frames each way at 1000/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x128/0x228; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 10000 of 10000 RX-test frames; peer RX overruns 0
+RESULT setup=restart sup=sup rx mode=mono sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT setup=restart sup=sup tx mode=mono sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+LATENCY setup=restart sup=sup rx normal n=10000 min_us=245.3 p50_us=365.2 p99_us=517.7 p999_us=674.6 max_us=1705.4 mean_us=370.8 sd_us=51.1
+LATENCY setup=restart sup=sup tx normal n=10000 min_us=264.1 p50_us=1183.4 p99_us=1397.0 p999_us=1502.1 max_us=2227.2 mean_us=834.0 sd_us=442.6
+=== [2026-12-04 10:19:05] driver log for restart:
+phoenix-sup: started /tmp/ctucan-mono pid 68173851 (start 0)
+phoenix-fe[68173851]: serving /dev/can0/rx0 and /dev/can0/tx0
+phoenix-be[68173851] gen 1: core reset and enabled
+phoenix-be[68173851] gen 1: serving (recovery took 1.739 ms)
+=== [2026-12-04 10:19:05] set-up: phoenix
+phoenix-harness: mode phoenix, 10000 frames each way at 1000/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x129/0x229; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 10000 of 10000 RX-test frames; peer RX overruns 0
+backend: restarts during run 0, generation 1, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 0, last recovery 2.601 ms
+RESULT setup=phoenix sup=sup rx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT setup=phoenix sup=sup tx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+LATENCY setup=phoenix sup=sup rx normal n=10000 min_us=248.0 p50_us=391.4 p99_us=1756.3 p999_us=6008.6 max_us=6996.9 mean_us=436.8 sd_us=382.5
+LATENCY setup=phoenix sup=sup tx normal n=10000 min_us=226.1 p50_us=1198.8 p99_us=3075.2 p999_us=7322.4 max_us=11316.1 mean_us=1122.5 sd_us=543.1
+=== [2026-12-04 10:19:21] driver log for phoenix:
+phoenix-sup: started /tmp/phoenix-be pid 68464667 (start 0)
+phoenix-be[68464667] gen 1: core already enabled: recovering without reset (FIFO holds 0 frame(s))
+phoenix-be[68464667] gen 1: serving (recovery took 2.601 ms)
+=== [2026-12-04 10:19:22] summary
+RESULT setup=none sup=sup rx mode=mono sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT setup=none sup=sup tx mode=mono sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+LATENCY setup=none sup=sup rx normal n=10000 min_us=272.6 p50_us=393.3 p99_us=753.7 p999_us=5959.1 max_us=7834.9 mean_us=430.2 sd_us=337.3
+LATENCY setup=none sup=sup tx normal n=10000 min_us=232.8 p50_us=1194.1 p99_us=2494.2 p999_us=18276.6 max_us=26871.9 mean_us=1154.6 sd_us=928.6
+RESULT setup=restart sup=sup rx mode=mono sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT setup=restart sup=sup tx mode=mono sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+LATENCY setup=restart sup=sup rx normal n=10000 min_us=245.3 p50_us=365.2 p99_us=517.7 p999_us=674.6 max_us=1705.4 mean_us=370.8 sd_us=51.1
+LATENCY setup=restart sup=sup tx normal n=10000 min_us=264.1 p50_us=1183.4 p99_us=1397.0 p999_us=1502.1 max_us=2227.2 mean_us=834.0 sd_us=442.6
+RESULT setup=phoenix sup=sup rx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT setup=phoenix sup=sup tx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+LATENCY setup=phoenix sup=sup rx normal n=10000 min_us=248.0 p50_us=391.4 p99_us=1756.3 p999_us=6008.6 max_us=6996.9 mean_us=436.8 sd_us=382.5
+LATENCY setup=phoenix sup=sup tx normal n=10000 min_us=226.1 p50_us=1198.8 p99_us=3075.2 p999_us=7322.4 max_us=11316.1 mean_us=1122.5 sd_us=543.1
+=== [2026-12-04 10:19:22] back-end recovery times (start to serving)
+recoveries=3 min_ms=1.739 median_ms=2.146 max_ms=2.601

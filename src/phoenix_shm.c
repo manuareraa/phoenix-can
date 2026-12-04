@@ -6,6 +6,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include "phoenix_shm.h"
 
 static void name_of(unsigned unit, char *buf, size_t n) { snprintf(buf, n, "/phoenix-can%u", unit); }
@@ -40,4 +41,22 @@ struct ph_shm *ph_shm_open(unsigned unit)
         return NULL;
     }
     return s;
+}
+
+struct ph_shm *ph_shm_attach(unsigned unit, int *reused)
+{
+    char name[32];
+    name_of(unit, name, sizeof(name));
+    *reused = 0;
+    int fd = shm_open(name, O_RDWR, 0);
+    if (fd != -1) {
+        struct stat st;
+        int ok = fstat(fd, &st) == 0 && st.st_size == (off_t)sizeof(struct ph_shm);
+        struct ph_shm *s = ok ? mmap(NULL, sizeof(*s), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0) : MAP_FAILED;
+        close(fd);
+        if (s != MAP_FAILED && s->magic == PH_MAGIC && s->version == PH_VERSION) { *reused = 1; return s; }
+        if (s != MAP_FAILED) munmap(s, sizeof(*s));
+        fprintf(stderr, "phoenix: %s exists but does not match this build; starting clean\n", name);
+    }
+    return ph_shm_create(unit);
 }
