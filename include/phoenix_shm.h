@@ -14,7 +14,9 @@
 #include "ctucan_hw.h"
 
 #define PH_MAGIC     0x50484E58u     /* "PHNX" */
-#define PH_VERSION   4u
+#ifndef PH_VERSION
+#define PH_VERSION   5u              /* layout version: bump on any change to struct ph_shm */
+#endif
 #define PH_RING      1024u           /* entries per ring, power of two */
 #define PH_FEQ       4096u           /* front-end client receive queue (frames), power of two */
 #define PH_STAGE_MAX 20u             /* words in the largest frame: 4 header + 16 data */
@@ -28,6 +30,8 @@ struct ph_slot {
 
 struct ph_shm {
     uint32_t magic, version;
+    uint32_t layout_size;            /* sizeof(struct ph_shm) of the build that made it */
+    _Atomic uint32_t be_sw_version;  /* software version of the running back end (live-update proof) */
 
     /* back-end identity */
     _Atomic uint32_t generation;     /* +1 at every back-end start */
@@ -59,7 +63,8 @@ struct ph_shm {
 
     /* counters */
     _Atomic uint64_t c_tx, c_rx, c_overrun, c_rx_lost, c_rx_resumed, c_tx_recovered_tok,
-                     c_tx_resent, c_tx_errors, c_irqs, c_core_resets;
+                     c_tx_resent, c_tx_errors, c_irqs, c_core_resets,
+                     c_hb_fail;      /* QPLMS heartbeat calls that failed */
 
     /* Front-end state, kept here so a restarted front end has it. q is the one receive queue
      * of the RX mailbox (dev-can style); each entry keeps its rx-ring seq, so a front end that
@@ -96,6 +101,7 @@ static inline void ph_shm_init(struct ph_shm *s)
     memset(s, 0, sizeof(*s));
     s->magic = PH_MAGIC;
     s->version = PH_VERSION;
+    s->layout_size = (uint32_t)sizeof(*s);
     sem_init(&s->rx_sem, 1, 0);
     sem_init(&s->tx_sem, 1, 0);
 }
@@ -105,5 +111,8 @@ static inline void ph_shm_init(struct ph_shm *s)
 struct ph_shm *ph_shm_create(unsigned unit);
 struct ph_shm *ph_shm_attach(unsigned unit, int *reused);
 struct ph_shm *ph_shm_open(unsigned unit);
+/* ph_shm_check: is /phoenix-canN usable by this build? 0 yes; -1 missing; -2 incompatible
+ * (a message saying why is printed). Touches nothing. Used before a live update. */
+int ph_shm_check(unsigned unit, int verbose);
 
 #endif

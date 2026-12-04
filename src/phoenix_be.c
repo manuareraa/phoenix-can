@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <signal.h>
 #include <sys/neutrino.h>
+#include <fsp/plms.h>
 #include "ctucan_regs.h"
 #include "phoenix_shm.h"
 #include "phoenix_be.h"
@@ -30,50 +31,64 @@ struct be {
     volatile uint8_t  *core;
     int                iid;
     const struct be_opts *o;
+    _Atomic uint64_t   tx_alive;     /* +1 each time the TX thread goes round one of its loops */
 };
 
 static void logf_(const struct be *b, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 static void logf_(const struct be *b, const char *fmt, ...)
 {
     if (b->o->quiet) return;
+    char line[256];                  /* one fputs per line: RX and TX threads both log */
+    int n = snprintf(line, sizeof line, "phoenix-be[%d] gen %u: ", getpid(), atomic_load(&b->s->generation));
     va_list ap;
     va_start(ap, fmt);
-    fprintf(stderr, "phoenix-be[%d] gen %u: ", getpid(), atomic_load(&b->s->generation));
-    vfprintf(stderr, fmt, ap);
-    fputc('\n', stderr);
+    if (n > 0 && n < (int)sizeof line) vsnprintf(line + n, sizeof line - (size_t)n, fmt, ap);
     va_end(ap);
+    size_t l = strnlen(line, sizeof line - 2);
+    line[l] = '\n'; line[l + 1] = 0;
+    fputs(line, stderr);
 }
 
 /* ---- Test-only crash points ----
  * PHOENIX_CRASH=<point>:<n> makes this process SIGKILL itself the n-th time it passes <point>,
  * so every crash window can be hit on purpose instead of waiting for a lucky kill -9. Each
  * restarted back end inherits the variable and dies again n passes later. Unset = no effect
- * (one predictable branch per point). See docs/DESIGN.md "Crash-point tests". */
+ * (one predictable branch per point). See docs/DESIGN.md "Crash-point tests".
+ * PHOENIX_HANG=<point>:<n> is the same, but the thread spins forever at that point instead of
+ * dying (a livelock model): nothing kills it, so only a watchdog (QPLMS) can recover it. */
 enum { CP_NONE, CP_RX_AFTER_POP, CP_RX_AFTER_COUNT, CP_RX_BEFORE_COMMIT, CP_RX_AFTER_COMMIT,
        CP_TX_AFTER_FILL, CP_TX_AFTER_JOURNAL, CP_TX_AFTER_SEND, CP_RX_DROP_MID, CP_COUNT };
 static const char *const cp_names[CP_COUNT] = { "", "rx_after_pop", "rx_after_count", "rx_before_commit",
     "rx_after_commit", "tx_after_fill", "tx_after_journal", "tx_after_send", "rx_drop_mid" };
-static int cp_point;                 /* CP_NONE unless PHOENIX_CRASH names a point */
+static int cp_point;                 /* CP_NONE unless PHOENIX_CRASH or PHOENIX_HANG names a point */
+static int cp_hang;                  /* 1: spin at the point instead of dying */
 static _Atomic unsigned long cp_left;
 
 static void cp_init(void)
 {
     const char *e = getenv("PHOENIX_CRASH"), *c;
+    if (!e || !*e) { e = getenv("PHOENIX_HANG"); cp_hang = 1; }
     if (!e || !(c = strchr(e, ':'))) return;
     for (int i = 1; i < CP_COUNT; i++)
         if (strlen(cp_names[i]) == (size_t)(c - e) && strncmp(e, cp_names[i], (size_t)(c - e)) == 0) {
             unsigned long n = strtoul(c + 1, NULL, 0);
             if (n == 0) return;
             cp_left = n; cp_point = i;
-            fprintf(stderr, "phoenix-be[%d]: TEST crash point %s every %lu pass(es)\n", getpid(), cp_names[i], n);
+            fprintf(stderr, "phoenix-be[%d]: TEST %s point %s every %lu pass(es)\n", getpid(),
+                    cp_hang ? "hang" : "crash", cp_names[i], n);
             return;
         }
-    fprintf(stderr, "phoenix-be: unknown PHOENIX_CRASH '%s' (ignored)\n", e);
+    fprintf(stderr, "phoenix-be: unknown crash/hang point '%s' (ignored)\n", e);
 }
 
 static inline void cp(int point)
 {
     if (__builtin_expect(cp_point == point, 0) && atomic_fetch_sub(&cp_left, 1) == 1) {
+        if (cp_hang) {
+            fprintf(stderr, "phoenix-be[%d]: TEST hanging at %s (t=%.3f ms)\n", getpid(), cp_names[point],
+                    (double)ph_now_ns() / 1e6);
+            for (;;) __asm__ volatile("pause");   /* busy forever, like a livelocked driver */
+        }
         kill(getpid(), SIGKILL);     /* same as an outside kill -9, at an exact place */
         for (;;) pause();            /* kill() can return before the process is torn down: stop this
                                         thread here so it never runs past the crash point */
@@ -288,6 +303,7 @@ static unsigned tx_wait(struct be *b)
     unsigned st;
     for (int i = 0; ; i++) {
         st = tx_state(b);
+        atomic_fetch_add_explicit(&b->tx_alive, 1, memory_order_relaxed);
         if (st != CTU_TXS_RDY && st != CTU_TXS_TRAN && st != CTU_TXS_ABTP) return st;
         if (i > 100) usleep(100);
     }
@@ -299,6 +315,7 @@ static void tx_one(struct be *b, uint64_t seq, const struct ctu_frame *f)
     atomic_store_explicit(&s->tx_touch_gen, atomic_load_explicit(&s->generation, memory_order_relaxed), memory_order_relaxed);
     poison_check(f);
     for (;;) {
+        atomic_fetch_add_explicit(&b->tx_alive, 1, memory_order_relaxed);
         unsigned st = tx_state(b);
         if (st != CTU_TXS_ETY) ctu_wr(b->core, CTU_TX_COMMAND, CTU_TXC_TXCE | CTU_TXC_TXB(TXBUF));
         if (ctu_fill(b->core, TXBUF, f) != 0) { usleep(1000); continue; }
@@ -343,6 +360,7 @@ static void *tx_thread(void *arg)
                            bus) must not hold up RX service while we wait for it */
 #endif
     for (;;) {
+        atomic_fetch_add_explicit(&b->tx_alive, 1, memory_order_relaxed);
         uint64_t done = atomic_load_explicit(&s->tx_done, memory_order_relaxed);
         if (done == atomic_load_explicit(&s->tx_head, memory_order_acquire)) {
             struct timespec to;
@@ -467,6 +485,34 @@ static void loop_guard(struct be *b)
     snap_take(b);
 }
 
+/* QPLMS watchdog heartbeat. Under plms with a monitor task, plms kills and restarts the back end
+ * when heartbeats stop (a hang), through the same recovery path as a crash. The heartbeat comes
+ * from the main (RX) loop, and only while the TX thread is also going round its loops (tx_alive
+ * moved since the last beat; it moves at least every 10 ms, the TX semaphore timeout): so a hang
+ * in either thread stops the beats. Not under plms (Connect fails): no heartbeats, nothing else
+ * changes. A false trip costs one lossless restart, which is why the watchdog can be aggressive. */
+static fsp_plms_HandleType *hb_hdl;
+static uint64_t hb_last_ns, hb_last_tx;
+
+static void hb_init(struct be *b)
+{
+    hb_hdl = fsp_plms_Connect(NULL, FSP_PLMS_SETUP_PROCESS_HB);
+    if (hb_hdl) logf_(b, "QPLMS watchdog: connected, heartbeat on");
+}
+
+static void hb_beat(struct be *b)
+{
+    if (!hb_hdl) return;
+    uint64_t now = ph_now_ns();
+    if (now - hb_last_ns < 20000000ull) return;           /* at most every 20 ms */
+    uint64_t tx = atomic_load_explicit(&b->tx_alive, memory_order_relaxed);
+    if (tx == hb_last_tx) return;                          /* TX thread has not moved: no beat */
+    hb_last_tx = tx;
+    hb_last_ns = now;
+    if (fsp_plms_WatchdogHeartbeat(hb_hdl) != FSP_PLMS_STATUS_EOK)
+        atomic_fetch_add(&b->s->c_hb_fail, 1);
+}
+
 int be_run(struct ph_shm *s, const struct be_opts *o)
 {
     struct be b = { .s = s, .iid = -1, .o = o };
@@ -475,6 +521,7 @@ int be_run(struct ph_shm *s, const struct be_opts *o)
     atomic_fetch_add(&s->generation, 1);
     atomic_store(&s->be_state, PH_BE_RECOVERING);
     atomic_store(&s->be_pid, getpid());
+    atomic_store(&s->be_sw_version, PH_BE_SW_VERSION);
     atomic_store(&s->be_start_ns, ph_now_ns());
 
     if (ctu_open_flags(&b.dev, pci_attachFlags_e_OWNER | pci_attachFlags_e_MULTI) != 0 || o->core >= b.dev.ncores) {
@@ -527,11 +574,15 @@ int be_run(struct ph_shm *s, const struct be_opts *o)
     /* Serving from here: the backlog drain below is ordinary service, not recovery. */
     atomic_store(&s->be_ready_ns, ph_now_ns());
     atomic_store(&s->be_state, PH_BE_SERVING);
-    logf_(&b, "serving (recovery took %.3f ms)",
-          (double)(atomic_load(&s->be_ready_ns) - atomic_load(&s->be_start_ns)) / 1e6);
+    logf_(&b, "serving, software v%u (recovery took %.3f ms; started t=%.3f ms, serving t=%.3f ms)",
+          (unsigned)PH_BE_SW_VERSION,
+          (double)(atomic_load(&s->be_ready_ns) - atomic_load(&s->be_start_ns)) / 1e6,
+          (double)atomic_load(&s->be_start_ns) / 1e6, (double)atomic_load(&s->be_ready_ns) / 1e6);
     rx_drain(&b);
+    hb_init(&b);
 
     for (;;) {
+        hb_beat(&b);
         if (b.iid != -1) {
             uint64_t t = 2000000;                           /* 2 ms safety net for lost edges */
             TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_INTR, NULL, &t, NULL);

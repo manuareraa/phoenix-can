@@ -1,0 +1,56 @@
+// Phoenix CAN under QNX's Process Launch and Monitor Service (QPLMS), the HAM replacement in QNX 8.0.
+// Format: QPLMS's own brace syntax (not JSON), // comments.
+// Docs: https://www.qnx.com/developers/docs/8.0/com.qnx.doc.plms/topic/config_plms.html
+//
+// Start (as root):  plms -v -m 10 -s all /tmp/phoenix.plms     (front end + back end)
+//                   plms -v -m 10 -s be  /tmp/phoenix.plms     (back end only; the test scripts
+//                                                                start the front end themselves)
+// -m 10: the watchdog thread checks heartbeats every 10 ms (default 100).
+//
+// What plms does for us:
+//  * back end dies (crash, kill -9, live update): restart it at once, forever. It recovers its
+//    state from /phoenix-can0 and the controller without a reset; clients see nothing.
+//  * back end hangs (alive but stuck): it stops calling fsp_plms_WatchdogHeartbeat(), plms kills it
+//    with SIGKILL after max_miss missed intervals and restarts it through the same path.
+//    A false trip only costs one lossless restart, so the watchdog can be aggressive.
+// No depend between fe and be: the back end already waits up to 5 s for the front end's shared
+// memory, and a front-end restart must not restart the back end (or the other way round).
+
+component "fe" {
+    task "main" {
+        command = "/tmp/phoenix-fe"
+        args = "-c -u0"
+        options = ["PATHNAME"]
+        stderr = "/tmp/fe0.log:a"
+        exec()
+    }
+    task "recovery" {
+        repair = "RESTART"          // the front end also restarts: clients reopen, state is in shm
+        max_tries = 2147483647
+        wait_time = 0
+    }
+}
+
+component "be" {
+    task "main" {
+        command = "/tmp/phoenix-be"
+        args = "-u0 -c0"
+        options = ["PATHNAME"]      // full path in argv[0], so 'pidin ar' shows /tmp/phoenix-be -u0
+        stderr = "/tmp/be0.log:a"
+        exec()
+    }
+    task "recovery" {
+        repair = "RESTART"
+        max_tries = 2147483647      // INT_MAX: never give up (the back end has its own crash-loop guard)
+        wait_time = 0               // ms; restart immediately
+    }
+    task "monitor" {
+        interval = 100              // ms, the documented minimum; the back end beats every 20 ms
+        max_miss = 2                // two missed intervals = hung
+        start_delay = 300           // ms after (re)start before checking; startup takes a few ms
+    }
+    task "stop" {
+        signal = 9                  // a hung driver will not handle SIGTERM: kill outright
+        term_timeout = 0
+    }
+}

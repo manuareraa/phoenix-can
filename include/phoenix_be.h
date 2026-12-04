@@ -5,6 +5,10 @@
 #define PHOENIX_BE_H
 #include "phoenix_shm.h"
 
+#ifndef PH_BE_SW_VERSION
+#define PH_BE_SW_VERSION 1u   /* back-end software version; make EXTRA=-DPH_BE_SW_VERSION=2 builds "v2" for the live-update test */
+#endif
+
 struct be_opts {
     int core;          /* CTU core index on the card */
     int reset_always;  /* 1 = behave like a conventional driver: reset the core at every start */

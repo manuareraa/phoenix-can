@@ -31,6 +31,13 @@ Prior art: restartable drivers are an old idea (MINIX 3's reincarnation server, 
 
 Not yet handled for real silicon: bit-timing setup (BTR/BTR_FD) and waiting for bus integration. QEMU ignores both. Phoenix keeps one TX frame in flight, so its send order holds; the raw test tools that queue several buffers at once rely on the core's buffer priority.
 
+## How Phoenix fits the QNX Driver Development Kit
+Phoenix is built on the DDK's CAN interface, not beside it:
+- The client side is the DDK's own contract: the device paths `/dev/canN/rx0` and `tx0` and the `<sys/can_dcmd.h>` devctls (`CAN_DEVCTL_READ_CANMSG_EXT`, `WRITE_CANMSG_EXT`, `GET_MID`/`SET_MID`, `GET_INFO`, `GET_STATS`, `RX_FRAME_RAW_*`, `TX_FRAME_RAW` and the rest). The SDP's unmodified `canctl` is our test client (`scripts/canctl-test.sh`), so any application written for a DDK CAN driver works with Phoenix unchanged.
+- What we did not use is `libcan.a`'s built-in resource manager (`can_resmgr_init`, `can_resmgr_create_device`, `can_drvr_funcs_t`). In libcan the driver's hardware code is a set of callbacks (`transmit`, `devctl`, `event_handler`) run inside the same process as the resource manager that holds the client sessions and message queues [V, `hw/libcan.h`]. So when the hardware code crashes, the open file descriptors and queued frames die with it. That is exactly the failure Phoenix exists to survive.
+- Phoenix therefore splits the DDK driver in two: `phoenix-fe` keeps the libcan-style client side (sessions, mailboxes, queues) in a process that never touches hardware, and `phoenix-be` is the hardware half, with all its state in shared memory. Same devctl contract, but a back-end crash, hang or upgrade is invisible to clients.
+- The planned MCP2518FD back end (Raspberry Pi 5, SPI) is the same kind of new-hardware driver work: the Pi 5 BSP lists no CAN driver [S].
+
 ## Requirements
 - **QNX SDP 8.0** (the free non-commercial licence works) installed on a Linux host; tested on Ubuntu 24.04 under WSL2 with the SDP in `~/qnx800`. Toolchain: `qcc` (`-Vgcc_ntox86_64`) from the SDP.
 - **Target: the QNX 8.0 x86_64 QEMU image** from the QNX Software Center package `com.qnx.qnx800.quickstart.qemu` (built and started with the SDP's `mkqnximage`), run headless in **QEMU 8.2.2** (Ubuntu 24.04's `qemu-system-x86`) with KVM. Add the two CTU CAN FD cores on one virtual bus, e.g. in `local/snippets/qemu_options.custom` of the image folder:

@@ -40,11 +40,11 @@ $(OUT)/phoenix-fe: tools/phoenix-fe.c $(PH)
 
 $(OUT)/phoenix-be: tools/phoenix-be.c $(PH)
 	@mkdir -p $(OUT)
-	$(CC) $(CFLAGS) -o $@ tools/phoenix-be.c src/phoenix_be.c src/phoenix_shm.c src/ctucan_hw.c -lpci
+	$(CC) $(CFLAGS) -o $@ tools/phoenix-be.c src/phoenix_be.c src/phoenix_shm.c src/ctucan_hw.c -lpci -Bstatic -lplms -Bdynamic
 
 $(OUT)/ctucan-mono: tools/ctucan-mono.c $(PH)
 	@mkdir -p $(OUT)
-	$(CC) $(CFLAGS) -o $@ tools/ctucan-mono.c src/phoenix_fe.c src/phoenix_be.c src/phoenix_shm.c src/ctucan_hw.c -lpci
+	$(CC) $(CFLAGS) -o $@ tools/ctucan-mono.c src/phoenix_fe.c src/phoenix_be.c src/phoenix_shm.c src/ctucan_hw.c -lpci -Bstatic -lplms -Bdynamic
 
 $(OUT)/phoenix-sup: tools/phoenix-sup.c
 	@mkdir -p $(OUT)
