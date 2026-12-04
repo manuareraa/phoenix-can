@@ -14,7 +14,7 @@
 #include "ctucan_hw.h"
 
 #define PH_MAGIC     0x50484E58u     /* "PHNX" */
-#define PH_VERSION   3u
+#define PH_VERSION   4u
 #define PH_RING      1024u           /* entries per ring, power of two */
 #define PH_FEQ       4096u           /* front-end client receive queue (frames), power of two */
 #define PH_STAGE_MAX 20u             /* words in the largest frame: 4 header + 16 data */
@@ -78,6 +78,8 @@ struct ph_shm {
     _Atomic uint32_t rx_touch_gen, tx_touch_gen;   /* last back-end generation that began handling an RX / TX frame */
     uint32_t         rx_streak, tx_streak;   /* starts in a row with that direction stuck */
     uint32_t         last_drop;              /* 1 RX, 2 TX: when both are stuck, alternate */
+    uint32_t         snap_gen;               /* generation of the back end that took the snapshot */
+    _Atomic uint32_t st_drop;                /* 1: the staged RX frame is being dropped, not published */
     _Atomic uint64_t c_poison_rx, c_poison_tx, c_poison_flush;   /* frames dropped / FIFO flushes by the guard */
 };
 

@@ -2,14 +2,16 @@
 
 A CAN FD driver stack for **QNX 8.0**, aimed at surviving its own crashes.
 
-**What works today (tested on QEMU 8.2.2's `ctucan_pci` model, QNX 8.0 guest):** a driver split into a stable front end and a crash-prone back end. You can `kill -9` the process that touches the hardware under load, and clients see no error, no lost frame and no duplicate. QNX's own HAM can be the supervisor.
+**What works today (tested on QEMU 8.2.2's `ctucan_pci` model, QNX 8.0 guest):** a driver split into a stable front end and a crash-prone back end. You can `kill -9` the process that touches the hardware under load, and clients see no error, no lost frame and no duplicate. (That is for back-end kills; a front-end kill is visible to clients, see below.) QNX's own HAM can be the supervisor.
 
 | kill -9 x40, CAN FD 64 B at 2500 frames/s each way, HAM as supervisor | RX lost | TX lost | client errors |
 |---|---|---|---|
 | one-process driver, restarted by HAM | 697 | 69 | 40 |
 | **Phoenix back end, restarted by HAM** | **0** | **0** | **0** |
 
-It also survives being killed at each of 7 exact crash windows in the RX and TX paths, 318 times at full load and 855 times at the very worst moments, with 0 lost, 0 duplicated and 0 corrupt frames. With recovery compiled out, the same tests lose and duplicate frames, so the tests can catch a broken driver (see [Crash-point tests](#crash-point-tests)).
+The baseline's losses vary run to run (other 20000-frame HAM runs lost 284 RX / 13 TX and 616 / 35; `phoenix-sup` runs lost 654/122 and 565/54); Phoenix lost 0 in every run. The baseline resets the core on each start, as a conventional driver does (`tools/ctucan-mono.c`, `reset_always = 1`).
+
+It also survives being killed at each of 7 exact crash windows in the RX and TX paths, 318 times at full load and 855 times at the very worst moments (1173 crashes in all), with 0 lost, 0 duplicated and 0 corrupt frames. With recovery compiled out, the same tests lose and duplicate frames, so the tests can catch a broken driver (see [Crash-point tests](#crash-point-tests)).
 
 ![Phoenix CAN architecture: clients, phoenix-fe resource manager, shared memory, phoenix-be restarted by HAM, CTU CAN FD controller not reset](docs/architecture.svg)
 
@@ -18,16 +20,16 @@ How (details and limits in [docs/DESIGN.md](docs/DESIGN.md)):
 - `phoenix-be`: owns the CTU CAN FD core and its interrupt; it keeps every bit of state in shared memory. A new back end does **not** reset an enabled core. It reads what the hardware kept: frames waiting in the RX FIFO, and the TX buffer state that says whether the in-flight frame already left.
 - TX exactly once: one frame in flight, a journal, and TX_STATUS decide "done" or "send again".
 - RX exactly once: each FIFO word goes straight into shared memory with one x86 `MOVS` (read + store in one instruction, so a kill cannot fall between them). At restart the controller's read pointer says how far the cut frame got. **x86 only:** Arm has no such instruction, so there a cut read is a counted loss; exactly once on Arm needs a controller with a non-destructive read or DMA ([details](docs/DESIGN.md#rx-exactly-once-on-other-cpus)).
-- Crash-loop guard: a "poison" frame that crashes every new back end is dropped (and counted) after 3 restarts in a row stuck on it, so the frames behind it keep flowing (`scripts/poison.sh`; [details](docs/DESIGN.md#poison-frames-the-crash-loop-guard)).
+- Crash-loop guard: a "poison" frame that crashes every new back end is dropped (and counted) after 3 restarts in a row stuck on it, so the frames behind it keep flowing; the drop itself survives being killed (`scripts/poison.sh`; [details](docs/DESIGN.md#poison-frames-the-crash-loop-guard)).
 - Supervisor: QNX **HAM** (`phoenix-ham` attaches a death condition with a restart action) or the tiny `phoenix-sup`. Back end restart to serving: 1.6–6.2 ms across all runs (median about 2.5 ms).
 
 **Planned, not built yet:** a Microchip MCP2518FD back end (Raspberry Pi 5 + CAN FD HAT). Waiting for hardware; the recovery design (SPI, UINC, transmit event FIFO) is in [docs/MCP2518FD.md](docs/MCP2518FD.md), untested.
 
-**Why it matters:** drivers are a large share of OS failures, real CAN drivers do get stuck under stress, and QNX's own docs say HAM restarts a driver but not that clients keep their data; a plain HAM restart lost 697 + 69 frames in our test. Sources and limits: [docs/IMPACT.md](docs/IMPACT.md).
+**Why it matters:** drivers are a large share of OS failures (85% of Windows XP failures in 2003 data), real CAN drivers do get stuck under stress, and QNX's own docs say HAM restarts a driver but not that clients keep their data; a plain HAM restart lost 697 + 69 frames in our test. Sources and limits: [docs/IMPACT.md](docs/IMPACT.md).
 
 Prior art: restartable drivers are an old idea (MINIX 3's reincarnation server, Nooks and shadow drivers on Linux); nothing here is new as an idea. QNX's NXP i.MX8M Plus BSP ships `devcan-flexcan` with CAN FD support, and QNX 8.0 has HAM (High Availability Manager) for restarting processes. Phoenix targets the CTU CAN FD (QEMU) and MCP2518FD controllers, and the state that a plain restart loses, measured frame by frame.
 
-Not yet handled for real silicon: bit-timing setup (BTR/BTR_FD) and waiting for bus integration. QEMU ignores both. Also, with more than one frame queued, the core picks buffers by priority, so send order is not guaranteed yet.
+Not yet handled for real silicon: bit-timing setup (BTR/BTR_FD) and waiting for bus integration. QEMU ignores both. Phoenix keeps one TX frame in flight, so its send order holds; the raw test tools that queue several buffers at once rely on the core's buffer priority.
 
 ## Requirements
 - **QNX SDP 8.0** (the free non-commercial licence works) installed on a Linux host; tested on Ubuntu 24.04 under WSL2 with the SDP in `~/qnx800`. Toolchain: `qcc` (`-Vgcc_ntox86_64`) from the SDP.
@@ -57,7 +59,8 @@ By hand on the target (after copying `build/x86_64/*` and the SDP's `canctl` to 
 ```
 sudo /tmp/phoenix-fe -c -u0 &                              # front end: /dev/can0/rx0, /dev/can0/tx0
 sudo /tmp/phoenix-sup -- /tmp/phoenix-be -u0 -c0 &        # back end on CTU core 0, restarted when it dies
-#   or with QNX HAM:  sudo ham & ; sudo /tmp/phoenix-ham phoenix-be '/tmp/phoenix-be -u0 -c0'
+#   or with QNX HAM (also copy the SDP's target/qnx/x86_64/usr/sbin/ham to /tmp):
+#   sudo /tmp/ham -t absolute & sleep 1; sudo /tmp/phoenix-ham phoenix-be '/tmp/phoenix-be -u0 -c0'
 /tmp/canctl -u0 -i                                         # stock canctl talks to the resource manager
 /tmp/canctl -u0 -w 0x123,0,hello                           # send (standard ID 0x123)
 /tmp/canctl -u0 -r                                         # blocking read
@@ -118,9 +121,20 @@ Limit: if the back end crashes every frame or two, each restart (8–10 ms on th
 
 **Front-end crash.** The front end keeps its delivery queue (4096 frames), the message ID and its own generation in the same shared memory, so a restarted `phoenix-fe` picks up where the old one stopped. `scripts/fe-crash.sh` kills the front end 20 times under load: RX 0 lost / 0 dup, TX 0 lost / 1 dup, back end never restarted. But clients **do** see each front-end crash (an error and a reopen: 20+20 here), and a TX frame whose reply was lost can be resent by the client, hence the 1 dup. `scripts/canctl-test.sh` checks with stock `canctl` that frames queued while nobody reads, and one written while the front end is dead, all come out in order after the restart, with the message ID kept.
 
-**Latency** (`phoenix-harness`, RX timed from the peer's hand-off to the client's read): with no kills the split costs nothing measurable (RX median about 391 µs, TX about 1.2 ms, same as the one-process driver). Around a kill, the one-process driver loses the in-flight frames and is quick for the rest (after-kill RX median 0.84 ms, 629 RX lost in a 129-kill busy-bus run); Phoenix keeps every frame but hands the backlog over late (after-kill RX median 7.7 ms, 0 lost). QEMU ignores bit timing, so these are software-path numbers on a VM, not real-bus numbers.
+**Latency** (`phoenix-harness`, RX timed from the peer's hand-off to the client's read): with no kills the medians match the one-process driver (RX 391 vs 393 µs, TX 1.20 vs 1.19 ms), but the tail is longer in that run (RX p99 1.76 vs 0.75 ms, TX p99 3.1 vs 2.5 ms; one 10000-frame run, not repeated). Around a kill, the one-process driver loses the in-flight frames and is quick for the rest (after-kill RX median 0.84 ms, 629 RX lost in a 129-kill busy-bus run); Phoenix keeps every frame but hands the backlog over late (after-kill RX median 7.7 ms, 0 lost). QEMU ignores bit timing, so these are software-path numbers on a VM, not real-bus numbers.
 
 **Fuzzing** (`scripts/fuzz.sh`): about 90000 random devctls (known and unknown codes, wrong sizes, cut blocking reads, open/close churn) against an unsupervised front end: no crash, no restart, exact traffic afterwards. Review while writing it found the front end trusted the client's declared size over the received length; fixed.
+
+## QNX evidence (files and functions)
+| QNX feature | where |
+|---|---|
+| Resource manager at `/dev/canN/rx0`, `tx0` (`resmgr_attach`, `iofunc`), stock `<sys/can_dcmd.h>` devctls | `src/phoenix_fe.c` (`io_devctl` line 180, `resmgr_attach` lines 303/305) |
+| Message passing: blocked readers kept and answered later with `MsgReply` | `src/phoenix_fe.c` line 107 |
+| HAM: `ham_attach`, `CONDDEATH` condition, `ham_action_restart` | `tools/phoenix-ham.c` lines 24–30 |
+| Interrupts: `InterruptAttachEvent`, `InterruptWait`, `InterruptUnmask` | `src/phoenix_be.c` lines 515–536 |
+| PCI server and MMIO: `pci_device_find/attach/read_ba/read_irq`, `mmap_device_memory` | `src/ctucan_hw.c` lines 36–66 |
+| POSIX shared memory (`shm_open`) holding all driver state | `src/phoenix_shm.c`, `include/phoenix_shm.h` |
+| Stock SDP `canctl` as the client | `scripts/canctl-test.sh`, `scripts/phoenix-demo.sh` |
 
 ## Not claimed
 Real-bus timing (QEMU); a front-end crash invisible to clients; bus-off and other bus faults; a bad controller state that crashes every new back end with no frame involved (needs an N-restarts-then-reset policy, not built; a poison *frame* is handled by the crash-loop guard); exactly-once RX on CPUs other than x86; whole-SoC or power faults; any safety certification. Details in [docs/DESIGN.md](docs/DESIGN.md#not-claimed).

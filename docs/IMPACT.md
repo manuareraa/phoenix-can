@@ -1,6 +1,6 @@
 # Why this matters, with sources
 
-Tags: [V] read in the linked source (the FTTI items in section 5 come from secondary sources); [I] our inference. We give no CAN-driver failure rate
+Tags: [V] read in the linked source; [S] seen only in a search summary (the FTTI items in section 5 come from secondary sources); [I] our inference. We give no CAN-driver failure rate
 because we found none. What is claimed and what is not is listed at the end.
 
 ## 1. Drivers are where operating systems fail
@@ -11,7 +11,7 @@ because we found none. What is claimed and what is not is listed at the end.
 - [V] Chou et al. (SOSP 2001), as summarised by Herder et al. in ;login:: about 70% of an OS is
   driver code, with error rates 3 to 7 times higher than other code.
   <https://files.usenix.org/s3fs-public/cdn/618-herder.pdf>
-- Counterpoint [V]: Palix et al. found the Linux driver fault rate per line has since fallen
+- Counterpoint [S, read in a search summary, not the paper]: Palix et al. found the Linux driver fault rate per line has since fallen
   below other kernel areas; drivers still hold the most faults because there is so much driver
   code. <https://arxiv.org/abs/1407.4346>. These are desktop/server studies from 2001–2011:
   motivation, not a 2026 CAN statistic.
@@ -24,7 +24,7 @@ because we found none. What is claimed and what is not is listed at the end.
 - [V] Linux `m_can` on Intel Elkhart Lake (Jan 2025 patch, "Control tx flow to avoid message
   stuck"): at 1 Mbit/s and ~40% load, messages "sometimes never reached the receiver during
   long test runs". <https://lkml.iu.edu/hypermail/linux/kernel/2501.1/11089.html>
-- [I] These are bugs found under stress and fixed, not field crash rates. They show the kind of
+- [I] These are bugs reported under stress (with patches proposed), not field crash rates. They show the kind of
   fault a driver process can hit in long runs.
 
 ## 3. Lost communication has safety consequences
@@ -56,8 +56,7 @@ because we found none. What is claimed and what is not is listed at the end.
 - [V, secondary sources: the standard is paywalled and we did not read it] ISO 26262 defines
   the fault tolerant time interval (FTTI) as the time from a fault to a
   possible hazard; detection plus reaction must fit inside it. There is no universal value: it
-  comes from each item's hazard analysis. Published illustrations use about 0.5 s for steering
-  and lane keeping. <https://www.jtekt.co.jp/e/engineering-journal/assets/1017/1017e_07.pdf>,
+  comes from each item's hazard analysis. Published illustrations use about 0.5 s for steering. <https://www.jtekt.co.jp/e/engineering-journal/assets/1017/1017e_07.pdf>,
   <https://saemobilus.sae.org/content/2019-01-0110>
 - [I] Phoenix's back end serves again 1.6–6.2 ms after a kill, with no frame lost or doubled.
   That leaves room inside sub-second budgets, but each item must be analysed; this is no
@@ -78,7 +77,7 @@ because we found none. What is claimed and what is not is listed at the end.
 
 Transparent driver restart is not new. [V] MINIX 3's reincarnation server (stateless drivers,
 same ;login: article); shadow drivers (Swift et al., OSDI 2004, recovery in seconds,
-<https://www.usenix.org/legacy/event/osdi04/tech/swift/swift_html/index.html>); CuriOS
+<https://www.usenix.org/legacy/event/osdi04/tech/swift/swift_html/index.html>); CuriOS [S]
 (OSDI 2008, client state kept outside the server,
 <https://usenix.org/event/osdi08/tech/full_papers/david/david.pdf>); seL4 Summit 2025
 (driver requests in shared memory kept across a driver restart,

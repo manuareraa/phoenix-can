@@ -20,3 +20,10 @@ step "front end still serving? back-end deaths?"; vm "sudo pidin ar | grep -c '[
 step "traffic after fuzzing (must be exact)"; vm "cd /tmp && sudo ./phoenix-harness -m phoenix -n 3000 -r 1000 -k 0" | grep -E '^RESULT|^frontend|^backend'
 vm "sudo slay -f -9 phoenix-sup phoenix-be phoenix-fe >/dev/null 2>&1; true"
 step "summary"; grep -E '^FUZZ|fuzz_exit|^RESULT|processes|deaths' "$LOG"
+# Verdict: front end still running, back end never died, exact traffic afterwards.
+PROCS=$(grep -oE '^phoenix-fe processes: [0-9]+' "$LOG" | grep -oE '[0-9]+$' | tail -1)
+BED=$(grep -oE '^back-end deaths: [0-9]+' "$LOG" | grep -oE '[0-9]+$' | tail -1)
+BAD=$(grep -E '^RESULT' "$LOG" | grep -cvE ' lost=0 duplicated=0 corrupt=0 ')
+RUNS=$(grep -cE '^RESULT' "$LOG")
+step "RESULT fuzz: front ends ${PROCS:-?}, back-end deaths ${BED:-?}, $BAD of $RUNS traffic line(s) inexact"
+[ "${PROCS:-0}" -eq 1 ] && [ "${BED:-1}" -eq 0 ] && [ "$RUNS" -gt 0 ] && [ "$BAD" -eq 0 ]

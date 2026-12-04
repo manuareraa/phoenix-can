@@ -39,3 +39,13 @@ for pn in $POINTS; do
 done
 stop_all
 step "summary"; grep -E '^RESULT (mutant=1 )?point=|^BACKEND point=' "$LOG"
+# Verdict (exit code): every RESULT line 0 lost / 0 dup / 0 corrupt, and no crash-loop guard
+# drop. With MUTANT=1 failures are the expected outcome, so the verdict is inverted.
+BAD=$(grep -E '^RESULT (mutant=1 )?point=' "$LOG" | grep -cvE ' lost=0 duplicated=0 corrupt=0 ')
+DROPS=$(grep -E '^guard:' "$LOG" | grep -cv 'drops rx 0 tx 0, fifo flushes 0')
+RUNS=$(grep -cE '^RESULT (mutant=1 )?point=' "$LOG")
+if [ -n "${MUTANT:-}" ]; then
+    step "RESULT crashpoints (mutant): $BAD of $RUNS result line(s) show loss/dup/corrupt (expected: some)"; exit $((BAD == 0))
+fi
+step "RESULT crashpoints: $RUNS result line(s), $BAD with loss/dup/corrupt, $DROPS run(s) with guard drops"
+[ "$RUNS" -gt 0 ] && [ "$BAD" -eq 0 ] && [ "$DROPS" -eq 0 ]

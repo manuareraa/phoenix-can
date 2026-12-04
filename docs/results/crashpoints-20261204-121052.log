@@ -1,0 +1,50 @@
+=== [2026-12-04 12:10:52] log: /home/manuareraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/phoenix-core/logs/crashpoints-20261204-121052.log  vm: 192.168.122.146  harness args: -n 6000 -r 1500 -k 0
+=== [2026-12-04 12:10:52] build
+=== [2026-12-04 12:10:52] MUTANT build: recovery disabled (these runs are expected to FAIL)
+src/phoenix_be.c:319:13: warning: 'tx_recover' defined but not used [-Wunused-function]
+  319 | static void tx_recover(struct be *b)
+      |             ^~~~~~~~~~
+src/phoenix_be.c:237:13: warning: 'rx_recover' defined but not used [-Wunused-function]
+  237 | static void rx_recover(struct be *b)
+      |             ^~~~~~~~~~
+=== [2026-12-04 12:10:53] stop old copies, copy binaries
+=== [2026-12-04 12:10:53] crash point rx_after_pop:401
+phoenix-harness: mode phoenix, 6000 frames each way at 1500/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x179/0x279; stale frames from earlier runs ignored: rx 11, tx 0
+peer: sent 6000 of 6000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+BACKEND point=rx_after_pop:401 restarts during run 91, generation 92, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 2.582 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+RESULT mutant=1 point=rx_after_pop:401 rx mode=phoenix sent=6000 delivered=4843 lost=1157 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT mutant=1 point=rx_after_pop:401 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=10 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+LATENCY rx normal n=4843 min_us=238.6 p50_us=400.0 p99_us=6024.4 p999_us=7836.1 max_us=8420.7 mean_us=569.4 sd_us=904.6
+LATENCY tx normal n=6000 min_us=305.9 p50_us=674.3 p99_us=7606.6 p999_us=8564.4 max_us=9305.9 mean_us=1391.3 sd_us=1736.4
+=== [2026-12-04 12:11:02] back-end log for rx_after_pop:401 (recovery lines):
+deaths seen by phoenix-sup: 91
+     91 core already enabled: recovering without reset (FIFO holds N frame(s))
+      1 core reset and enabled
+=== [2026-12-04 12:11:02] crash point tx_after_send:211
+phoenix-harness: mode phoenix, 6000 frames each way at 1500/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x17a/0x27a; stale frames from earlier runs ignored: rx 55, tx 0
+peer: sent 6000 of 6000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+BACKEND point=tx_after_send:211 restarts during run 28, generation 29, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 2.566 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+RESULT mutant=1 point=tx_after_send:211 rx mode=phoenix sent=6000 delivered=5919 lost=81 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT mutant=1 point=tx_after_send:211 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=28 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+LATENCY rx normal n=5919 min_us=250.2 p50_us=401.2 p99_us=6637.8 p999_us=8074.6 max_us=8654.0 mean_us=617.7 sd_us=1029.4
+LATENCY tx normal n=6000 min_us=260.7 p50_us=591.6 p99_us=6889.6 p999_us=8234.7 max_us=9154.5 mean_us=879.1 sd_us=1080.9
+=== [2026-12-04 12:11:12] back-end log for tx_after_send:211 (recovery lines):
+deaths seen by phoenix-sup: 28
+     28 core already enabled: recovering without reset (FIFO holds N frame(s))
+      1 core reset and enabled
+=== [2026-12-04 12:11:13] summary
+BACKEND point=rx_after_pop:401 restarts during run 91, generation 92, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 2.582 ms
+RESULT mutant=1 point=rx_after_pop:401 rx mode=phoenix sent=6000 delivered=4843 lost=1157 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT mutant=1 point=rx_after_pop:401 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=10 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+BACKEND point=tx_after_send:211 restarts during run 28, generation 29, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 2.566 ms
+RESULT mutant=1 point=tx_after_send:211 rx mode=phoenix sent=6000 delivered=5919 lost=81 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT mutant=1 point=tx_after_send:211 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=28 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+=== [2026-12-04 12:11:13] RESULT crashpoints (mutant): 8 of 8 result line(s) show loss/dup/corrupt (expected: some)

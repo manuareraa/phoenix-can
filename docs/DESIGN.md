@@ -1,6 +1,6 @@
 # Phoenix CAN: design
 
-Status: design for the `phoenix-core` branch, 2026-12-04 (results and crash-point tests updated the same day). Tested only on QEMU 8.2.2's
+Status: 2026-12-04 (results and crash-point tests updated the same day). Tested only on QEMU 8.2.2's
 `ctucan_pci` model. Words in **bold** are the guarantee we test, nothing more.
 
 ## The problem
@@ -82,7 +82,7 @@ its state. The new back end reads that state instead of destroying it.
 5. writes TX_COMMAND = ready;
 6. when TX_STATUS for `buf` says TOK, sets `done = seq + 1`.
 
-At start, if `journal.seq == done` (a frame was in flight):
+At start (in the TX thread, so a TX frame still waiting for the bus never holds up RX service), if `journal.seq == done` (a frame was in flight):
 
 | buffer state | meaning | action |
 |---|---|---|
@@ -160,15 +160,27 @@ crash loop possible, so it needs a guard.
 `-p 0` turns it off). Every back end that starts a recovery:
 
 1. takes a small snapshot in shared memory of where each direction stood: RX read pointer,
-   `rx_head`, staging state; TX `tx_done`;
+   `rx_head`, staging state; TX `tx_done`; plus the generation that took it (`snap_gen`);
 2. at the next restart, checks for each direction (RX and TX separately) whether the dead back
    end **started handling a frame in that direction** (a "touch generation" each path stamps
    before it touches a frame) and still made **no progress** past the snapshot;
 3. counts such restarts in a row per direction; at `n` in a row it **drops that one frame**:
-   - RX: skips the rest of the cut frame in the FIFO (or flushes the FIFO if the frame
-     boundary is unknown), counts it in `c_rx_lost` and `c_poison_rx` (or `c_poison_flush`);
-   - TX: aborts the TX buffer, clears the journal, moves `tx_done` past the frame, counts
-     `c_poison_tx`. The client's write already returned, so the loss shows only in the counter.
+   - RX: discards the rest of the cut frame through the same staging area as a normal read,
+     with a "drop" flag set, so a back end killed in the middle of a drop is resumed by the
+     next one and the drop finishes (tested: killed after every discarded word). If the frame
+     boundary is unknown it flushes the FIFO instead. Counts `c_rx_lost` and `c_poison_rx`
+     (or `c_poison_flush`);
+   - TX: if the buffer already shows TOK the frame went out, so it is marked done and nothing
+     is dropped; otherwise aborts the TX buffer, clears the journal, moves `tx_done` past the
+     frame, counts `c_poison_tx`. The client's write already returned, so the loss shows only
+     in the counter.
+
+"No progress" is measured against the generation that took the snapshot, not "the previous
+generation", so back ends that fail before they get that far (for example a failed start)
+are not mistaken for the culprit. When the shared memory is new (generation 1, `phoenix-fe -c`)
+the back end always resets the controller, because a controller left enabled by an earlier
+run holds frames that no snapshot describes. The shared-memory layout is version 4
+(`PH_VERSION`); an old segment is refused.
 
 Per direction, because a TX poison loop must be caught while RX traffic keeps flowing; the
 touch generation, because a crash during recovery must not count against an innocent
@@ -182,15 +194,21 @@ any frame with that ID, RX or TX:
 |---|---|
 | RX: peer sends f1..f5, poison, f6..f10; guard `-p 3` | f1..f10 delivered, poison dropped after 4 crashes |
 | TX: unit sends t1..t5, poison, t6..t10 while the peer sends r1..r10 to it | peer got t1..t10, unit got r1..r10, poison dropped after 4 crashes |
+| drop killed: RX case, poison hits mid-read (`PHOENIX_POISON_WHERE=read`) and the back end is also killed after every word it discards (`PHOENIX_CRASH=rx_drop_mid:1`) | f1..f10 delivered, exactly one frame dropped |
 | control: RX case with `-p 0` | 31 restarts (phoenix-sup capped at 30), only f1..f5 delivered |
 
-The regression tests (crash points, kill -9 comparison, front-end crash, stock `canctl`) print
-the guard counters and must show 0 drops: a normal kill always makes progress.
+Every case also checks that exactly one frame was dropped. The regression tests (crash
+points, kill -9 comparison, front-end crash, stock `canctl`, fuzz) print the guard counters,
+must show 0 drops (a normal kill always makes progress), and end with a `RESULT … PASS/FAIL`
+line and a nonzero exit code on failure.
 
 **Limits.** [I] The guard handles a frame that crashes the back end. It does not handle a
 **bad controller state** that crashes every new back end with no frame involved; that needs
 a "reset the core after N fast restarts" policy, not built. A frame that crashes the back
-end only some of the time is not dropped unless it fails `n` times in a row. Dropping is a
+end only some of the time is not dropped unless it fails `n` times in a row. One false
+positive is possible: if the front end stops draining and the RX ring fills, a back end can
+make no RX progress for a reason that is not the frame; `n` outside kills in a row at that
+moment would drop a good frame (counted). We have not seen it in tests. Dropping is a
 choice: one known-bad frame is lost (counted) so that the bus keeps working.
 
 ## Front-end restart
@@ -267,6 +285,16 @@ every set-up that recovers (that is the restart time of a process on this VM), e
 gap of 108 ms in the phoenix-sup FD run, with no loss; the same run under HAM had 0.7 ms. Not
 investigated; it did not repeat in the other runs [?].
 
+Run-to-run variance: the baseline's losses change between runs of the same command (FD/HAM:
+697/69, 284/13 and 616/35 (compare-20261204-121159, after the guard fixes); FD/phoenix-sup: 654/122 and 565/54); Phoenix lost 0 in every run. The
+baseline resets the core on every start (`tools/ctucan-mono.c`, `reset_always = 1`), which is
+what a conventional driver does and why its FIFO contents are lost.
+
+Raw logs that are not results: `compare-20261204-091506.log` is an early run from before the
+one-MOVS RX fix and with a harness bug that voided its TX column (TX lost 29898 in **both**
+modes); its RX column (Phoenix lost 45 over 40 kills) is the "before" number for that fix; `compare-20261204-101834.log` is the no-kill latency
+run (`-k 0`), so nothing is lost in any set-up.
+
 ## Latency (`phoenix-harness`, same VM, 2026-12-04)
 
 Per frame: RX latency is from the peer handing the frame to its CTU core to our client's read
@@ -276,13 +304,13 @@ as about 3 s of fake latency in every set-up. Fixed by timestamping the real han
 
 | run | set-up | RX p50 / p99 | TX p50 / p99 | lost |
 |---|---|---|---|---|
-| no kills, light load | mono | ~391 µs / – | ~1199 µs / – | 0 |
-| no kills, light load | phoenix | ~391 µs / – | ~1199 µs / – | 0 |
+| no kills, 1000/s | mono (none) | 393 µs / 754 µs | 1194 µs / 2494 µs | 0 |
+| no kills, 1000/s | phoenix | 391 µs / 1756 µs | 1199 µs / 3075 µs | 0 |
 | 20 kills | phoenix | after a kill: p99 6.8 ms | – | 0 |
 | FD 64 B busy bus, 129 kills (HAM) | restart | after a kill: p50 0.84 ms | – | 629 RX / 38 TX |
 | FD 64 B busy bus, 129 kills (HAM) | phoenix | after a kill: p50 7.7 ms | normal p99 15.8 ms | 0 |
 
-The split adds no measurable cost when nothing crashes (same medians). Around a kill the honest
+With no crashes the medians match; the tail was longer for Phoenix in this one run (raw log `docs/results/compare-20261204-101834.log`, run with `-k 0`, which is why nothing is lost in it). Not repeated, so treat the p99 gap as unexplained [?]. Around a kill the honest
 reading is: **restart loses the frames that were in flight and is fast for the ones that
 survive; Phoenix keeps every frame but delivers the backlog late** (it waits for the new back
 end, about one process start). The 15.8 ms TX p99 on the busy bus is backlog drain near the
@@ -315,6 +343,7 @@ variable and dies again n passes later. Unset, each point is one predictable bra
 | `tx_after_fill` | TX buffer filled and journal write | no journal: send the ring's frame normally |
 | `tx_after_journal` | journal write and TX_COMMAND | buffer not sent: send it again (`tx_resent`) |
 | `tx_after_send` | TX_STATUS = TOK and `tx_done` store | already on the bus: mark done, no resend (`tx_recovered_tok`) |
+| `rx_drop_mid` | each word discarded while the crash-loop guard drops a frame | resume the drop and finish it (used by `scripts/poison.sh`, not by this script) |
 
 Results, 6000 frames each way at 1500/s per point (`-k 0`, no outside kills):
 

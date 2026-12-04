@@ -1,0 +1,58 @@
+=== [2026-12-04 12:11:13] log: /home/manuareraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/phoenix-core/logs/fe-crash-20261204-121113.log  vm: 192.168.122.146  harness args: -n 10000 -r 1000 -k 20 -K 400
+=== [2026-12-04 12:11:13] build
+=== [2026-12-04 12:11:13] stop old copies, copy binaries
+=== [2026-12-04 12:11:14] clean start: remove /dev/shmem/phoenix-can0, front end under phoenix-sup, back end under phoenix-sup
+=== [2026-12-04 12:11:16] harness: kill the FRONT END
+phoenix-harness: mode phoenix, 10000 frames each way at 1000/s (classic 8 bytes), 20 kills every 400 ms after 1000 ms
+kills delivered: 20
+run ids 0x17b/0x27b; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 10000 of 10000 RX-test frames; peer RX overruns 0
+frontend: generation 21, queue overflows 0
+backend: restarts during run 0, generation 1, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 2.058 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+RESULT victim=fe rx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=20 gap_max_ms=7.77 gap_mean_ms=6.35
+RESULT victim=fe tx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=20 gap_max_ms=8.00 gap_mean_ms=5.79
+LATENCY rx normal n=9000 min_us=245.5 p50_us=370.8 p99_us=522.1 p999_us=5567.3 max_us=7077.0 mean_us=386.6 sd_us=246.8
+LATENCY rx after_kill n=1000 min_us=259.2 p50_us=381.5 p99_us=5025.6 p999_us=5817.4 max_us=6115.9 mean_us=643.4 sd_us=923.2
+LATENCY tx normal n=9000 min_us=256.8 p50_us=1189.6 p99_us=1424.6 p999_us=6604.5 max_us=7369.0 mean_us=866.4 sd_us=523.0
+LATENCY tx after_kill n=1000 min_us=284.7 p50_us=1231.3 p99_us=5426.5 p999_us=6348.6 max_us=6504.4 mean_us=1134.9 sd_us=1027.0
+=== [2026-12-04 12:11:28] front-end log (restarts, frames still queued at each restart):
+front-end deaths seen by phoenix-sup: 20
+phoenix-fe[139321375] gen 9: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[139325471] gen 10: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[139329567] gen 11: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[139333663] gen 12: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[139337759] gen 13: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[139341855] gen 14: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[139345951] gen 15: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[139350047] gen 16: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[139354143] gen 17: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[139358239] gen 18: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[139362335] gen 19: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[139366431] gen 20: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[139370527] gen 21: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+=== [2026-12-04 12:11:28] back-end log (must show no back-end restart):
+back-end deaths: 0
+=== [2026-12-04 12:11:29] summary
+frontend: generation 21, queue overflows 0
+RESULT victim=fe rx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=20 gap_max_ms=7.77 gap_mean_ms=6.35
+RESULT victim=fe tx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=20 gap_max_ms=8.00 gap_mean_ms=5.79
+LATENCY rx normal n=9000 min_us=245.5 p50_us=370.8 p99_us=522.1 p999_us=5567.3 max_us=7077.0 mean_us=386.6 sd_us=246.8
+LATENCY rx after_kill n=1000 min_us=259.2 p50_us=381.5 p99_us=5025.6 p999_us=5817.4 max_us=6115.9 mean_us=643.4 sd_us=923.2
+LATENCY tx normal n=9000 min_us=256.8 p50_us=1189.6 p99_us=1424.6 p999_us=6604.5 max_us=7369.0 mean_us=866.4 sd_us=523.0
+LATENCY tx after_kill n=1000 min_us=284.7 p50_us=1231.3 p99_us=5426.5 p999_us=6348.6 max_us=6504.4 mean_us=1134.9 sd_us=1027.0
+front-end deaths seen by phoenix-sup: 20
+back-end deaths: 0
+=== [2026-12-04 12:11:29] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0

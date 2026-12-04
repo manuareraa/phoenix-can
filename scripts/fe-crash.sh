@@ -33,3 +33,10 @@ step "back-end log (must show no back-end restart):"
 vm "grep -c 'died' /tmp/drv.log | sed 's/^/back-end deaths: /'"
 stop_all
 step "summary"; grep -E '^RESULT victim=fe|^LATENCY|^frontend:|deaths' "$LOG"
+# Verdict: no frame lost or corrupt, and the back end never restarted. (A TX duplicate is allowed
+# and expected now and then: a client resends a frame whose reply died with the front end.)
+BAD=$(grep -E '^RESULT victim=fe' "$LOG" | grep -cvE ' lost=0 duplicated=[0-9]+ corrupt=0 ')
+RUNS=$(grep -cE '^RESULT victim=fe' "$LOG")
+BED=$(grep -E '^back-end deaths: ' "$LOG" | tail -1 | grep -oE '[0-9]+$')
+step "RESULT fe-crash: $RUNS result line(s), $BAD with loss/corrupt, back-end deaths ${BED:-?}"
+[ "$RUNS" -gt 0 ] && [ "$BAD" -eq 0 ] && [ "${BED:-1}" -eq 0 ]
