@@ -30,4 +30,15 @@ vm "cd /tmp; /tmp/canctl -u0,rx0 -m 0x2220000; /tmp/canctl -u1 -w 0x101,0,q1; /t
 step "back-end logs"; vm "cat /tmp/be0.log /tmp/be1.log | tail -20"
 step "stats after"; vm "/tmp/canctl -u0 -s; /tmp/canctl -u0 -e"
 vm "sudo slay -f -9 phoenix-sup phoenix-be phoenix-fe >/dev/null 2>&1; true"
-step done
+# Verdict on the front-end restart part: the mailbox ID survived, and exactly the four queued frames
+# came back in order (0x101..0x104), then nothing.
+SEC=$(sed -n '/^reads (must be q1 q2 q3 q4_while_fe_down/,/^=== .*back-end logs/p' "$LOG")
+MIDS=$(echo "$SEC" | grep -oE 'mid = 0x[0-9A-Fa-f]+' | awk '{print $3}' | tr '\n' ' ')
+NREAD=$(echo "$SEC" | grep -c 'READ_CANMSG_EXT')
+step "RESULT canctl-test: GET_MID $(grep -c '^GET_MID = 0x2220000' "$LOG") match(es); reads after the front-end restart: $NREAD ($MIDS)"
+# Verdict on the back-end kill part: the frames written before, during and after the kill were each read
+# back exactly once, in order (0x111 0x222 0x333), across the back-end restart.
+KSEC=$(sed -n '/^=== .*kill -9 the unit-0 back end/,/^=== .*empty queue/p' "$LOG")
+KMIDS=$(echo "$KSEC" | grep -E '^   mid = ' | awk '{print $3}' | tr '\n' ' ')
+step "RESULT canctl-test back-end kill: frames read across the kill: $KMIDS(must be 0x111 0x222 0x333)"
+grep -q '^GET_MID = 0x2220000' "$LOG" && [ "$NREAD" -eq 4 ] && [ "$MIDS" = "0x101 0x102 0x103 0x104 " ] && [ "$KMIDS" = "0x111 0x222 0x333 " ]

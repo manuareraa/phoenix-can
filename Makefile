@@ -5,7 +5,7 @@ CFLAGS  = -Vgcc_nto$(ARCH) -Wall -Wextra -O2 -g -Iinclude $(EXTRA)
 OUT    ?= build/$(ARCH)
 HW      = src/ctucan_hw.c include/ctucan_hw.h include/ctucan_regs.h
 
-all: $(OUT)/phoenix-fe $(OUT)/phoenix-be $(OUT)/ctucan-mono $(OUT)/phoenix-sup $(OUT)/phoenix-ham $(OUT)/phoenix-harness $(OUT)/phoenix-fuzz $(OUT)/ctucan-probe $(OUT)/ctucan-loopback $(OUT)/ctucan-diag $(OUT)/ctucan-stress $(OUT)/ctucan-rxptr
+all: $(OUT)/phoenix-fe $(OUT)/phoenix-be $(OUT)/ctucan-mono $(OUT)/phoenix-sup $(OUT)/phoenix-ham $(OUT)/phoenix-harness $(OUT)/phoenix-fuzz $(OUT)/ctucan-probe $(OUT)/ctucan-loopback $(OUT)/ctucan-diag $(OUT)/ctucan-stress $(OUT)/ctucan-rxptr $(OUT)/phx-hog
 
 $(OUT)/ctucan-probe: tools/ctucan-probe.c
 	@mkdir -p $(OUT)
@@ -40,11 +40,11 @@ $(OUT)/phoenix-fe: tools/phoenix-fe.c $(PH)
 
 $(OUT)/phoenix-be: tools/phoenix-be.c $(PH)
 	@mkdir -p $(OUT)
-	$(CC) $(CFLAGS) -o $@ tools/phoenix-be.c src/phoenix_be.c src/phoenix_shm.c src/ctucan_hw.c -lpci -Bstatic -lplms -Bdynamic
+	$(CC) $(CFLAGS) -o $@ tools/phoenix-be.c src/phoenix_be.c src/phoenix_shm.c src/ctucan_hw.c -lpci -lsecpol -Bstatic -lplms -Bdynamic
 
 $(OUT)/ctucan-mono: tools/ctucan-mono.c $(PH)
 	@mkdir -p $(OUT)
-	$(CC) $(CFLAGS) -o $@ tools/ctucan-mono.c src/phoenix_fe.c src/phoenix_be.c src/phoenix_shm.c src/ctucan_hw.c -lpci -Bstatic -lplms -Bdynamic
+	$(CC) $(CFLAGS) -o $@ tools/ctucan-mono.c src/phoenix_fe.c src/phoenix_be.c src/phoenix_shm.c src/ctucan_hw.c -lpci -lsecpol -Bstatic -lplms -Bdynamic
 
 $(OUT)/phoenix-sup: tools/phoenix-sup.c
 	@mkdir -p $(OUT)
@@ -61,3 +61,7 @@ $(OUT)/phoenix-ham: tools/phoenix-ham.c
 $(OUT)/phoenix-fuzz: tools/phoenix-fuzz.c src/phoenix_shm.c include/phoenix_shm.h
 	@mkdir -p $(OUT)
 	$(CC) $(CFLAGS) -o $@ tools/phoenix-fuzz.c src/phoenix_shm.c
+
+$(OUT)/phx-hog: tools/phx-hog.c
+	@mkdir -p $(OUT)
+	$(CC) $(CFLAGS) -O0 -o $@ $<

@@ -69,7 +69,8 @@ for pn in $POINTS; do
                                                if (match($0, /serving t=[0-9.]+/)) r = substr($0, RSTART+10, RLENGTH-10);
                                                printf "%.3f %.3f\n", s - h, r - h; pend = 0 }' "$LOG.$pn.belog")
     NH=$(grep -c 'TEST hanging' "$LOG.$pn.belog"); NR=$(printf '%s\n' "$TIMES" | grep -c .)
-    echo "$TIMES" | sort -n -k2 | awk -v p="$pn" '{d[NR]=$1; o[NR]=$2} END { if (NR) printf "HANG point=%s recoveries=%d outage_ms min=%s median=%s max=%s (detect_ms of max: %s)\n", p, NR, o[1], o[int((NR+1)/2)], o[NR], d[NR] }'
+    [ -n "$TIMES" ] && echo "$TIMES" | sort -n -k2 | awk -v p="$pn" '{d[NR]=$1; o[NR]=$2} END { if (NR) printf "HANG point=%s recoveries=%d outage_ms min=%s median=%s max=%s (detect_ms of max: %s)\n", p, NR, o[1], o[int((NR+1)/2)], o[NR], d[NR] }'
+    check "$pn: the back end connected to the QPLMS watchdog" '[ "$(grep -c "QPLMS watchdog: connected" "$LOG.$pn.belog")" -ge 1 ]'
     # the last hang of a run may still be pending when the harness ends; every other must be recovered
     check "$pn: hung at least once ($NH) and every finished hang was followed by a restart ($NR)" '[ "$NH" -ge 1 ] && [ "$NR" -ge 1 ] && [ $((NH - NR)) -le 1 ]'
     for d in rx tx; do
@@ -77,7 +78,21 @@ for pn in $POINTS; do
         check "$pn $d: 0 lost, 0 duplicated, 0 corrupt, 0 client errors ($L)" "echo '$L' | grep -qE 'sent=[1-9][0-9]* .*lost=0 duplicated=0 corrupt=0 client_errors=0'"
     done
 done
-[ "$SUP" = plms ] && vm "sudo LD_LIBRARY_PATH=/tmp /tmp/plmsctrl listall"
+if [ "$SUP" = plms ]; then
+    # A hang during start-up, before the back end has sent a single heartbeat (it connects to the
+    # watchdog first thing, then PHOENIX_HANG=be_start:1 spins). Every new back end hangs the same
+    # way, so QPLMS must keep killing and restarting it: we expect several starts in a few seconds.
+    step "start-up hang (before the first heartbeat) under plms"
+    sup_stop
+    vm "cd /tmp; sudo sh -c './phoenix-fe -c -u0 >/tmp/fe0.log 2>&1 &'; sleep 0.5"
+    sup_start_be "PHOENIX_HANG=be_start:1"
+    sleep 4
+    vm "cat $BELOG" > "$LOG.be_start.belog"
+    grep -E 'TEST hanging|QPLMS' "$LOG.be_start.belog" | tail -6
+    NS=$(grep -c 'TEST hanging at be_start' "$LOG.be_start.belog")
+    check "start-up hang: QPLMS killed and restarted a back end that hung before its first heartbeat ($NS hung starts in 4 s)" '[ "$NS" -ge 3 ]'
+    vm "sudo LD_LIBRARY_PATH=/tmp /tmp/plmsctrl listall"
+fi
 sup_stop
 step "summary"; grep -E '^HANG point=|^(PASS|FAIL) ' "$LOG" | sort -u
 step "RESULT hang ($SUP): $FAILS failure(s)"

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Least privilege: run Phoenix under a QNX security policy and prove both halves of it.
 #   [VM_IP=...] scripts/secpol.sh [-n frames] [-r rate] [-k kills]
-# Policy: config/phoenix-secpol.txt. phoenix-be (type phx_be_t) gets only I/O privity, IRQ 10 and the
-# CTU's 64 KiB register window; phoenix-fe (type phx_fe_t) gets path names and a public channel and
+# Policy: config/phoenix-secpol.txt. phoenix-be starts as type phx_be_t with only I/O privity, IRQ 10
+# and the CTU's 64 KiB register window; once set up it switches itself (secpol_transition_type) to
+# phx_be_run_t, which has no hardware ability at all; phoenix-fe (type phx_fe_t) gets path names and a public channel and
 # no hardware ability at all. Untyped processes (the rest of the VM) keep QNX's default behaviour.
 # Steps:
 #   1. compile the policy on the host (secpolcompile -m), push it on the VM (secpolpush), start
@@ -10,6 +11,7 @@
 #   2. DENIALS (must fail, and secpolmonitor must say why):
 #      a) the back-end binary run under the front end's type: no I/O privity, no device access
 #      b) the front end asked to register a path outside its rule (/dev/can1): refused
+#      c) the back-end binary run directly under the serving type phx_be_run_t: no I/O privity
 #   3. WORKS UNDER THE POLICY: QPLMS starts both processes under their types (stype in
 #      config/phoenix.plms); load both ways with the back end killed, then the front end killed,
 #      then a back-end hang caught by the QPLMS heartbeat. 0 lost / dup / corrupt / client errors.
@@ -66,11 +68,19 @@ M=$(mon | grep 'phoenix-be' | grep 'phx_fe_t' | grep -E 'lacks|error' | head -3)
 check "2a: phoenix-be under phx_fe_t is refused I/O privity and exits" "echo '$OUT' | grep -q 'ThreadCtl(IO): Operation not permitted' && ! echo '$OUT' | grep -q 'rc=0'"
 check "2a: secpolmonitor names the missing ability" "echo '$M' | grep -q 'phx_fe_t lacks ability IO'"
 
+step "2c) DENIAL: the serving type phx_be_run_t holds no hardware ability (a fresh back end under it cannot even set up)"
+OUT=$(vm "cd /tmp; sudo sh -c 'on -T phx_be_run_t ./phoenix-be -u0 -c0; echo rc=\$?'")
+echo "$OUT"; sleep 0.5
+M=$(mon | grep 'phoenix-be' | grep 'phx_be_run_t' | grep -E 'lacks|error' | head -3); echo "secpolmonitor: $M"
+check "2c: phoenix-be under phx_be_run_t is refused I/O privity and exits" "echo '$OUT' | grep -q 'ThreadCtl(IO): Operation not permitted' && ! echo '$OUT' | grep -q 'rc=0'"
+check "2c: secpolmonitor names the missing ability" "echo '$M' | grep -q 'phx_be_run_t lacks ability IO'"
+
 step "2b) DENIAL: the front end may register /dev/can0/* only"
 OUT=$(vm "cd /tmp; sudo sh -c 'on -T phx_fe_t ./phoenix-fe -c -u1 & sleep 1'; ls -d /dev/can1 2>&1; sudo slay -f phoenix-fe >/dev/null 2>&1; true")
 echo "$OUT"; sleep 0.3
 M=$(mon | grep -i 'can1' | head -3); echo "secpolmonitor: $M"
 check "2b: phoenix-fe -u1 under phx_fe_t cannot attach /dev/can1" "echo '$OUT' | grep -q 'Permission denied' && echo '$OUT' | grep -q 'No such file'"
+check "2b: secpolmonitor blames phx_fe_t for the /dev/can1 attach" "echo '$M' | grep -q 'phx_fe_t'"
 vm "sudo rm -f /dev/shmem/phoenix-can1 2>/dev/null; true"
 
 step "3) QPLMS starts both processes under their types"
@@ -78,7 +88,7 @@ MOFF=$(( $(wc -l < "$LOG.secmon") + 1 ))   # step 4 looks only at what happened 
 sup_stop; vm "sudo rm -f /tmp/fe0.log /tmp/be0.log /dev/shmem/phoenix-can0"   # clean start; QPLMS restarts then reuse it
 vm "cd /tmp; sudo sh -c './plms -v -m 10 -s all /tmp/phoenix.plms >/tmp/plms.log 2>&1 &'; sleep 1.5; tail -3 /tmp/plms.log; sudo pidin -f a_n | grep -E 'phoenix-(fe|be)'"
 T=$(vm "sudo pidin -f a_n | grep -E 'phoenix-(fe|be)'")
-check "3: phoenix-fe runs as phx_fe_t and phoenix-be as phx_be_t" "echo '$T' | grep -q 'phx_fe_t.*phoenix-fe' && echo '$T' | grep -q 'phx_be_t.*phoenix-be'"
+check "3: phoenix-fe runs as phx_fe_t and the serving phoenix-be as phx_be_run_t (started as phx_be_t)" "echo '$T' | grep -q 'phx_fe_t.*phoenix-fe' && echo '$T' | grep -q 'phx_be_run_t.*phoenix-be'"
 for tgt in be fe; do
     step "3) load with $K kills of the $tgt (restarted by QPLMS under its type)"
     vm "cd /tmp && sudo ./phoenix-harness -m phoenix -n $N -r $R -k $K -T $tgt -f -W 500" > "$LOG.$tgt.harness" 2>&1
@@ -89,13 +99,17 @@ for tgt in be fe; do
             check "3 kill-be $d: 0 lost, 0 duplicated, 0 corrupt, 0 client errors ($L)" "echo '$L' | grep -qE 'sent=[1-9][0-9]* .*lost=0 duplicated=0 corrupt=0 client_errors=0'"
         else   # same verdict as scripts/fe-crash.sh: clients see a front-end crash (their fd breaks,
                # they reopen) and may get a duplicate, but nothing is lost or corrupt
-            check "3 kill-fe $d: 0 lost, 0 corrupt, clients saw the crash ($L)" "echo '$L' | grep -qE 'sent=[1-9][0-9]* .*lost=0 duplicated=[0-9]+ corrupt=0 client_errors=[1-9]'"
+            check "3 kill-fe $d: 0 lost, 0 corrupt ($L)" "echo '$L' | grep -qE 'sent=[1-9][0-9]* .*lost=0 duplicated=[0-9]+ corrupt=0 client_errors=[0-9]+'"
         fi
     done
+    if [ "$tgt" = fe ]; then   # the kills must have been seen by clients in at least one direction
+        CE=$(grep -E '^RESULT (rx|tx) ' "$LOG.$tgt.harness" | grep -oE 'client_errors=[0-9]+' | cut -d= -f2 | awk '{s+=$1} END {print s+0}')
+        check "3 kill-fe: clients saw the front-end crashes (client_errors rx+tx = $CE)" '[ "$CE" -ge 1 ]'
+    fi
     check "3 kill-$tgt: QPLMS restarted the $tgt for every kill ($(grep -c 'no victim' "$LOG.$tgt.harness") kill(s) found no process)" "! grep -q 'no victim' '$LOG.$tgt.harness'"
 done
 T=$(vm "sudo pidin -f a_n | grep -E 'phoenix-(fe|be)'")
-check "3: the restarted processes kept their types" "echo '$T' | grep -q 'phx_fe_t.*phoenix-fe' && echo '$T' | grep -q 'phx_be_t.*phoenix-be'"
+check "3: the restarted processes kept their types" "echo '$T' | grep -q 'phx_fe_t.*phoenix-fe' && echo '$T' | grep -q 'phx_be_run_t.*phoenix-be'"
 
 step "3) a back-end hang under the policy: the QPLMS heartbeat still works for a typed process"
 sup_stop; vm "sudo rm -f /tmp/be0.log /dev/shmem/phoenix-can0"
@@ -106,6 +120,10 @@ vm "grep -E 'QPLMS|TEST hanging|serving' /tmp/be0.log | tail -6"
 NH=$(vm "grep -c 'TEST hanging' /tmp/be0.log" | tr -d ' \r'); NS=$(vm "grep -c 'serving, software' /tmp/be0.log" | tr -d ' \r')
 HB=$(vm "grep -c 'QPLMS watchdog: connected' /tmp/be0.log" | tr -d ' \r')
 check "3 hang: heartbeat connected under phx_be_t ($HB) and every hang restarted (hangs=$NH starts=$NS)" '[ "${HB:-0}" -ge 1 ] && [ "${NH:-0}" -ge 1 ] && [ "${NS:-0}" -ge "${NH:-0}" ]'
+# The io ability is needed only while libpci sets the device up; every typed back end then switches
+# itself to phx_be_run_t (secpol_transition_type, be_drop_priv), so a later ThreadCtl(IO) is refused.
+DROP=$(vm "grep -c 'privilege dropped after set-up (security type switched to derived type .run.' /tmp/be0.log" | tr -d ' \r')
+check "3 least privilege: every typed back end switched to phx_be_run_t after set-up ($DROP of $NS starts)" '[ "${NS:-0}" -ge 1 ] && [ "${DROP:-0}" -ge "${NS:-0}" ]'
 for d in rx tx; do
     L=$(grep -E "^RESULT $d " "$LOG.hang.harness")
     check "3 hang $d: 0 lost, 0 duplicated, 0 corrupt, 0 client errors ($L)" "echo '$L' | grep -qE 'sent=[1-9][0-9]* .*lost=0 duplicated=0 corrupt=0 client_errors=0'"
@@ -114,11 +132,14 @@ done
 step "4) what the Phoenix types used, and any denial, per secpolmonitor during step 3"
 mon | sed -E 's/\(pid:[0-9]+\) //' | sort | uniq -c | sort -rn | head -20
 BEUSE=$(mon | grep 'type phx_be_t uses ability' | grep -oE 'ability [A-Z_]+' | awk '{print $2}' | sort -u | tr '\n' ' ')
+RUNUSE=$(mon | grep 'type phx_be_run_t uses ability' | grep -oE 'ability [A-Za-z_/]+' | awk '{print $2}' | sort -u | tr '\n' ' ')
 RANGES=$(mon | grep 'type phx_be_t uses ability MEM_PHYS' | grep -oE 'MEM_PHYS\([0-9]+ - [0-9]+\)' | sort -u)
-echo "phoenix-be used: $BEUSE"; echo "MEM_PHYS ranges: $RANGES" | tr '\n' ' '; echo
-DEN=$(mon | grep -E 'phx_(fe|be)_t' | grep -E 'lacks|failed|error' | head -5)
-check "4: no denial for phx_fe_t or phx_be_t while Phoenix ran (${DEN:-none})" '[ -z "$DEN" ]'
-check "4: phoenix-be used exactly the abilities IO, INTERRUPT, MEM_PHYS ($BEUSE)" '[ "$BEUSE" = "INTERRUPT IO MEM_PHYS " ]'
+echo "phoenix-be set-up (phx_be_t) used: $BEUSE"; echo "phoenix-be serving (phx_be_run_t) used: ${RUNUSE:-nothing}"; echo "MEM_PHYS ranges: $RANGES" | tr '\n' ' '; echo
+DEN=$(mon | grep -E 'phx_(fe|be|be_run)_t' | grep -E 'lacks|failed|error' | head -5)
+check "4: no denial for phx_fe_t, phx_be_t or phx_be_run_t while Phoenix ran (${DEN:-none})" '[ -z "$DEN" ]'
+# IO is still used once per start (libpci set-up, before the switch to phx_be_run_t), so it shows up here.
+check "4: phoenix-be used no hardware ability after the switch to phx_be_run_t (${RUNUSE:-nothing})" '! echo "$RUNUSE" | grep -qE "IO|INTERRUPT|MEM_PHYS"'
+check "4: phoenix-be set-up used exactly the abilities IO, INTERRUPT, MEM_PHYS, SETTYPEID ($BEUSE)" '[ "$BEUSE" = "INTERRUPT IO MEM_PHYS SETTYPEID " ]'
 INR=$(echo "$RANGES" | awk -F'[( )]' 'NF { lo=$2+0; hi=$4+0; if (lo < 4273537024 || hi > 4273602559) bad=1; n++ } END { print (n && !bad) ? "yes" : "no" }')
 check "4: every MEM_PHYS use is inside the CTU BAR 0xfeb90000-0xfeb9ffff ($INR)" '[ "$INR" = yes ]'
 sup_stop

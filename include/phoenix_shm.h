@@ -6,6 +6,8 @@
 #ifndef PHOENIX_SHM_H
 #define PHOENIX_SHM_H
 
+#include <sys/neutrino.h>
+#include <sys/trace.h>
 #include <stdint.h>
 #include <stdatomic.h>
 #include <semaphore.h>
@@ -87,6 +89,9 @@ struct ph_shm {
     _Atomic uint32_t st_drop;                /* 1: the staged RX frame is being dropped, not published */
     _Atomic uint32_t core_init;              /* 1 once a back end has reset the core for this shared memory */
     _Atomic uint64_t c_poison_rx, c_poison_tx, c_poison_flush;   /* frames dropped / FIFO flushes by the guard */
+#ifdef PH_TEST_PAD
+    uint8_t          test_pad[PH_TEST_PAD];  /* test builds only: same layout version, different size (live-update.sh) */
+#endif
 };
 
 static inline uint64_t ph_now_ns(void)
@@ -106,13 +111,23 @@ static inline void ph_shm_init(struct ph_shm *s)
     sem_init(&s->tx_sem, 1, 0);
 }
 
-/* ph_shm_create: new, empty /phoenix-canN (clean start). ph_shm_attach: reuse a valid one
- * (front-end restart), else create; *reused says which. ph_shm_open: back end. NULL on error. */
+/* ph_shm_create: new, empty /phoenix-canN (clean start). ph_shm_attach: reuse a compatible one
+ * (front-end restart), create it if absent, refuse (NULL) if it exists but is incompatible; *reused
+ * says which. ph_shm_open: back end. NULL on error. */
 struct ph_shm *ph_shm_create(unsigned unit);
 struct ph_shm *ph_shm_attach(unsigned unit, int *reused);
 struct ph_shm *ph_shm_open(unsigned unit);
 /* ph_shm_check: is /phoenix-canN usable by this build? 0 yes; -1 missing; -2 incompatible
  * (a message saying why is printed). Touches nothing. Used before a live update. */
 int ph_shm_check(unsigned unit, int verbose);
+
+
+/* Kernel-trace user events (trace_logf, class _NTO_TRACE_USER), seen by tracelogger/traceprinter
+ * next to the kernel's own process and scheduling events (scripts/trace.sh). Without a running
+ * tracelogger, or without the trace ability, the call does nothing useful and costs ~nothing. */
+#define PH_TRACE_BE_START   (_NTO_TRACE_USERFIRST + 1)   /* phoenix-be entered be_run */
+#define PH_TRACE_BE_SERVING (_NTO_TRACE_USERFIRST + 2)   /* phoenix-be serving again */
+#define PH_TRACE_BE_HANG    (_NTO_TRACE_USERFIRST + 3)   /* PHOENIX_HANG test point reached */
+#define PH_TRACE_KILL       (_NTO_TRACE_USERFIRST + 4)   /* phoenix-harness sends SIGKILL */
 
 #endif

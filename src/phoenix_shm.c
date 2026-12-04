@@ -78,14 +78,20 @@ struct ph_shm *ph_shm_attach(unsigned unit, int *reused)
     name_of(unit, name, sizeof(name));
     *reused = 0;
     int fd = shm_open(name, O_RDWR, 0);
-    if (fd != -1) {
-        struct stat st;
-        int ok = fstat(fd, &st) == 0 && st.st_size == (off_t)sizeof(struct ph_shm);
-        struct ph_shm *s = ok ? mmap(NULL, sizeof(*s), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0) : MAP_FAILED;
+    if (fd == -1) return ph_shm_create(unit);   /* nothing to reuse: first start */
+    struct stat st;
+    if (fstat(fd, &st) == 0 && st.st_size == 0) { close(fd); return ph_shm_create(unit); }   /* a create that died before ftruncate */
+    /* It exists. A restart must never silently wipe it: it holds the clients' queued frames and the
+     * back end's state. If it was made by an incompatible build (other layout version or size),
+     * refuse and say so; the operator decides (phoenix-fe -c starts clean on purpose). */
+    if (check_fd(fd, name, 0) != 0) {
         close(fd);
-        if (s != MAP_FAILED && s->magic == PH_MAGIC && s->version == PH_VERSION && s->layout_size == sizeof(*s)) { *reused = 1; return s; }
-        if (s != MAP_FAILED) munmap(s, sizeof(*s));
-        fprintf(stderr, "phoenix: %s exists but does not match this build; starting clean\n", name);
+        fprintf(stderr, "phoenix: refusing to reuse or wipe %s; run phoenix-fe -c for a deliberate clean start\n", name);
+        return NULL;
     }
-    return ph_shm_create(unit);
+    struct ph_shm *s = mmap(NULL, sizeof(*s), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    close(fd);
+    if (s == MAP_FAILED) { perror("phoenix: mmap"); return NULL; }
+    *reused = 1;
+    return s;
 }

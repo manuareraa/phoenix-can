@@ -238,6 +238,7 @@ static void *killer_thread(void *arg)
         if (pid <= 0) { printf("  kill %u: no victim to kill\n", k); continue; }
         H.kill_ns[H.nkills] = ph_now_ns();
         H.kill_pid[H.nkills] = pid;
+        trace_logf(PH_TRACE_KILL, "phx kill pid %d n %u", pid, H.nkills + 1);
         if (kill(pid, SIGKILL) == 0) H.nkills++;
     }
     return NULL;

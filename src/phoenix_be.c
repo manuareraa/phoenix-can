@@ -13,6 +13,9 @@
 #include <stdlib.h>
 #include <signal.h>
 #include <sys/neutrino.h>
+#include <stdint.h>
+#include <sys/procmgr.h>
+#include <secpol/secpol.h>
 #include <fsp/plms.h>
 #include "ctucan_regs.h"
 #include "phoenix_shm.h"
@@ -31,7 +34,7 @@ struct be {
     volatile uint8_t  *core;
     int                iid;
     const struct be_opts *o;
-    _Atomic uint64_t   tx_alive;     /* +1 each time the TX thread goes round one of its loops */
+    _Atomic uint64_t   tx_alive;     /* +1 when the TX thread makes progress (see tx_alive_hw) */
 };
 
 static void logf_(const struct be *b, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
@@ -57,9 +60,9 @@ static void logf_(const struct be *b, const char *fmt, ...)
  * PHOENIX_HANG=<point>:<n> is the same, but the thread spins forever at that point instead of
  * dying (a livelock model): nothing kills it, so only a watchdog (QPLMS) can recover it. */
 enum { CP_NONE, CP_RX_AFTER_POP, CP_RX_AFTER_COUNT, CP_RX_BEFORE_COMMIT, CP_RX_AFTER_COMMIT,
-       CP_TX_AFTER_FILL, CP_TX_AFTER_JOURNAL, CP_TX_AFTER_SEND, CP_RX_DROP_MID, CP_COUNT };
+       CP_TX_AFTER_FILL, CP_TX_AFTER_JOURNAL, CP_TX_AFTER_SEND, CP_RX_DROP_MID, CP_BE_START, CP_COUNT };
 static const char *const cp_names[CP_COUNT] = { "", "rx_after_pop", "rx_after_count", "rx_before_commit",
-    "rx_after_commit", "tx_after_fill", "tx_after_journal", "tx_after_send", "rx_drop_mid" };
+    "rx_after_commit", "tx_after_fill", "tx_after_journal", "tx_after_send", "rx_drop_mid", "be_start" };
 static int cp_point;                 /* CP_NONE unless PHOENIX_CRASH or PHOENIX_HANG names a point */
 static int cp_hang;                  /* 1: spin at the point instead of dying */
 static _Atomic unsigned long cp_left;
@@ -85,6 +88,7 @@ static inline void cp(int point)
 {
     if (__builtin_expect(cp_point == point, 0) && atomic_fetch_sub(&cp_left, 1) == 1) {
         if (cp_hang) {
+            trace_logf(PH_TRACE_BE_HANG, "phx be hang pid %d at %s", getpid(), cp_names[point]);
             fprintf(stderr, "phoenix-be[%d]: TEST hanging at %s (t=%.3f ms)\n", getpid(), cp_names[point],
                     (double)ph_now_ns() / 1e6);
             for (;;) __asm__ volatile("pause");   /* busy forever, like a livelocked driver */
@@ -230,6 +234,8 @@ static void read_words(struct be *b, unsigned from)
     publish(b, &f);
 }
 
+static void hb_beat(struct be *b);
+
 static void rx_drain(struct be *b)
 {
     struct ph_shm *s = b->s;
@@ -245,6 +251,8 @@ static void rx_drain(struct be *b)
         atomic_store_explicit(&s->st_drop, 0, memory_order_relaxed);
         atomic_store_explicit(&s->st_active, 1, memory_order_release);
         read_words(b, 0);
+        hb_beat(b);      /* a long drain (a burst, a backlog after an outage) is progress, not a hang:
+                            keep beating so the watchdog never kills a back end that is busy serving */
     }
 }
 
@@ -297,13 +305,25 @@ static void rx_recover(struct be *b)
 
 static unsigned tx_state(struct be *b) { return CTU_TXS_STATE(ctu_rd(b->core, CTU_TX_STATUS), TXBUF); }
 
+/* The TX thread counts as alive for the watchdog when it makes progress (a frame done, or an idle
+ * pass), and while it waits on the controller for one frame, but only for PH_TX_HW_BUDGET_NS per
+ * frame. A wait longer than that (a wedged controller, a loop that never ends) stops the beats, so
+ * QPLMS restarts the back end, which re-reads the controller state. Note: on a real bus with no
+ * other node to ACK, a frame never leaves, so this would restart the back end about once a second;
+ * bus faults are outside what Phoenix handles today (docs/DESIGN.md, Not claimed). */
+#define PH_TX_HW_BUDGET_NS 1000000000ull
+static void tx_alive_hw(struct be *b, uint64_t t0)
+{
+    if (ph_now_ns() - t0 < PH_TX_HW_BUDGET_NS) atomic_fetch_add_explicit(&b->tx_alive, 1, memory_order_relaxed);
+}
+
 /* Wait until the buffer leaves READY/TRANSMITTING. QEMU finishes inside the TX_COMMAND write. */
-static unsigned tx_wait(struct be *b)
+static unsigned tx_wait(struct be *b, uint64_t t0)
 {
     unsigned st;
     for (int i = 0; ; i++) {
         st = tx_state(b);
-        atomic_fetch_add_explicit(&b->tx_alive, 1, memory_order_relaxed);
+        tx_alive_hw(b, t0);
         if (st != CTU_TXS_RDY && st != CTU_TXS_TRAN && st != CTU_TXS_ABTP) return st;
         if (i > 100) usleep(100);
     }
@@ -314,8 +334,9 @@ static void tx_one(struct be *b, uint64_t seq, const struct ctu_frame *f)
     struct ph_shm *s = b->s;
     atomic_store_explicit(&s->tx_touch_gen, atomic_load_explicit(&s->generation, memory_order_relaxed), memory_order_relaxed);
     poison_check(f);
+    uint64_t t0 = ph_now_ns();
     for (;;) {
-        atomic_fetch_add_explicit(&b->tx_alive, 1, memory_order_relaxed);
+        tx_alive_hw(b, t0);
         unsigned st = tx_state(b);
         if (st != CTU_TXS_ETY) ctu_wr(b->core, CTU_TX_COMMAND, CTU_TXC_TXCE | CTU_TXC_TXB(TXBUF));
         if (ctu_fill(b->core, TXBUF, f) != 0) { usleep(1000); continue; }
@@ -323,7 +344,7 @@ static void tx_one(struct be *b, uint64_t seq, const struct ctu_frame *f)
         atomic_store_explicit(&s->tx_journal, (seq << 4) | (TXBUF + 1), memory_order_release);
         cp(CP_TX_AFTER_JOURNAL);
         ctu_wr(b->core, CTU_TX_COMMAND, CTU_TXC_TXCR | CTU_TXC_TXB(TXBUF));
-        st = tx_wait(b);
+        st = tx_wait(b, t0);
         if (st == CTU_TXS_TOK) { cp(CP_TX_AFTER_SEND); break; }
         atomic_fetch_add(&s->c_tx_errors, 1);              /* ERR/ABT: try again */
         usleep(1000);
@@ -339,7 +360,7 @@ static void tx_recover(struct be *b)
     uint64_t j = atomic_load_explicit(&s->tx_journal, memory_order_acquire);
     uint64_t done = atomic_load(&s->tx_done);
     if ((j & 0xF) == 0 || (j >> 4) != done) return;        /* nothing in flight */
-    unsigned st = tx_wait(b);
+    unsigned st = tx_wait(b, ph_now_ns());
     if (st == CTU_TXS_TOK) {
         atomic_store_explicit(&s->tx_done, done + 1, memory_order_release);
         atomic_fetch_add(&s->c_tx, 1);
@@ -486,11 +507,13 @@ static void loop_guard(struct be *b)
 }
 
 /* QPLMS watchdog heartbeat. Under plms with a monitor task, plms kills and restarts the back end
- * when heartbeats stop (a hang), through the same recovery path as a crash. The heartbeat comes
- * from the main (RX) loop, and only while the TX thread is also going round its loops (tx_alive
- * moved since the last beat; it moves at least every 10 ms, the TX semaphore timeout): so a hang
- * in either thread stops the beats. Not under plms (Connect fails): no heartbeats, nothing else
- * changes. A false trip costs one lossless restart, which is why the watchdog can be aggressive. */
+ * when heartbeats stop (a hang), through the same recovery path as a crash. We connect first thing
+ * at start, so a hang during start-up (before the first beat) is also caught. Beats come from the
+ * RX side (main loop and inside rx_drain), and only while the TX thread has made progress since
+ * the last beat (tx_alive: a frame done, an idle pass at least every 10 ms, or a hardware wait still
+ * inside its 1 s budget, see tx_alive_hw). So the beats stop when the RX loop is stuck, or the TX
+ * thread is stuck outside a hardware wait, or stuck in one for over 1 s. Not under plms (Connect
+ * fails): logged, no heartbeats, nothing else changes. A false trip costs one lossless restart. */
 static fsp_plms_HandleType *hb_hdl;
 static uint64_t hb_last_ns, hb_last_tx;
 
@@ -498,6 +521,8 @@ static void hb_init(struct be *b)
 {
     hb_hdl = fsp_plms_Connect(NULL, FSP_PLMS_SETUP_PROCESS_HB);
     if (hb_hdl) logf_(b, "QPLMS watchdog: connected, heartbeat on");
+    else logf_(b, "QPLMS watchdog: NOT connected (%s): no hang detection (normal when not run by plms)", strerror(errno));
+    hb_last_ns = ph_now_ns();
 }
 
 static void hb_beat(struct be *b)
@@ -513,6 +538,30 @@ static void hb_beat(struct be *b)
         atomic_fetch_add(&b->s->c_hb_fail, 1);
 }
 
+/* Give up start-up privilege once the hardware is set up.
+ * 1. Drop this thread's I/O privity (libpci needed it for PCI config space; MMIO does not).
+ * 2. Under a security policy: switch to the derived type "run" (config/phoenix-secpol.txt:
+ *    phx_be_t -> phx_be_run_t, which has no io ability). Abilities granted by a policy type are
+ *    locked, so procmgr_ability() cannot remove them; secpol_transition_type() is QNX's documented
+ *    way to drop privilege after initialization.
+ *    With no policy (ENOTSUP), or no "run" type: deny and lock the io ability with procmgr_ability().
+ * 3. Prove it: ThreadCtl(_NTO_TCTL_IO) must now fail. */
+static int be_drop_priv(char *how, size_t n)
+{
+    if (ThreadCtl(_NTO_TCTL_IO_LEVEL, (void *)(uintptr_t)_NTO_IO_LEVEL_NONE) == -1) return -1;
+    if (secpol_transition_type(NULL, NULL, 0) == 0) {
+        snprintf(how, n, "security type switched to derived type \"run\", id %u", (unsigned)secpol_type_id());
+    } else {
+        int st = errno;
+        int rc = procmgr_ability(0, PROCMGR_ADN_ROOT | PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK
+                                    | PROCMGR_AID_IO, PROCMGR_AID_EOL);
+        if (rc != EOK) { errno = rc; return -2; }
+        snprintf(how, n, "no type change (%s): io ability denied and locked", strerror(st));
+    }
+    if (ThreadCtl(_NTO_TCTL_IO, 0) != -1) { errno = EPERM; return -3; }   /* still allowed: not dropped */
+    return 0;
+}
+
 int be_run(struct ph_shm *s, const struct be_opts *o)
 {
     struct be b = { .s = s, .iid = -1, .o = o };
@@ -523,6 +572,9 @@ int be_run(struct ph_shm *s, const struct be_opts *o)
     atomic_store(&s->be_pid, getpid());
     atomic_store(&s->be_sw_version, PH_BE_SW_VERSION);
     atomic_store(&s->be_start_ns, ph_now_ns());
+    trace_logf(PH_TRACE_BE_START, "phx be start pid %d gen %u", getpid(), (unsigned)atomic_load(&s->generation));
+    hb_init(&b);        /* first: a hang anywhere in start-up must already be visible to the watchdog */
+    cp(CP_BE_START);    /* test-only: PHOENIX_HANG=be_start:1 hangs every new back end before its first beat */
 
     if (ctu_open_flags(&b.dev, pci_attachFlags_e_OWNER | pci_attachFlags_e_MULTI) != 0 || o->core >= b.dev.ncores) {
         fprintf(stderr, "phoenix-be: no CTU core %d\n", o->core);
@@ -570,6 +622,15 @@ int be_run(struct ph_shm *s, const struct be_opts *o)
         b.iid = InterruptAttachEvent(b.dev.irq, &ev, _NTO_INTR_FLAGS_TRK_MSK);
         if (b.iid == -1) logf_(&b, "InterruptAttachEvent(%d): %s; polling instead", b.dev.irq, strerror(errno));
     }
+    /* Least privilege: from here on the back end only touches registers it has already mapped and
+     * waits on the interrupt it has already attached. Drop privilege now, before the TX thread
+     * exists (scripts/secpol.sh checks this line). */
+    char how[96];
+    uint64_t td = ph_now_ns();
+    int drc = be_drop_priv(how, sizeof(how));
+    td = ph_now_ns() - td;
+    if (drc == 0) logf_(&b, "privilege dropped after set-up (%s; took %.3f ms): ThreadCtl(IO) now refused", how, (double)td / 1e6);
+    else logf_(&b, "WARNING: could not drop privilege (step %d: %s)", -drc, strerror(errno));
 
     pthread_t tt;
     if (pthread_create(&tt, NULL, tx_thread, &b) != 0) { fprintf(stderr, "phoenix-be: tx thread failed\n"); return 1; }
@@ -577,12 +638,12 @@ int be_run(struct ph_shm *s, const struct be_opts *o)
     /* Serving from here: the backlog drain below is ordinary service, not recovery. */
     atomic_store(&s->be_ready_ns, ph_now_ns());
     atomic_store(&s->be_state, PH_BE_SERVING);
+    trace_logf(PH_TRACE_BE_SERVING, "phx be serving pid %d gen %u", getpid(), (unsigned)atomic_load(&s->generation));
     logf_(&b, "serving, software v%u (recovery took %.3f ms; started t=%.3f ms, serving t=%.3f ms)",
           (unsigned)PH_BE_SW_VERSION,
           (double)(atomic_load(&s->be_ready_ns) - atomic_load(&s->be_start_ns)) / 1e6,
           (double)atomic_load(&s->be_start_ns) / 1e6, (double)atomic_load(&s->be_ready_ns) / 1e6);
     rx_drain(&b);
-    hb_init(&b);
 
     for (;;) {
         hb_beat(&b);

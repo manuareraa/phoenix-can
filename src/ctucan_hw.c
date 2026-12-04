@@ -40,9 +40,13 @@ int ctu_open_flags(struct ctu_dev *d, int attach_flags)
     d->hdl = pci_device_attach(bdf, (pci_attachFlags_t)attach_flags, &err);
     if (d->hdl == NULL) { fprintf(stderr, "ctu: attach: %s\n", pci_strerror(err)); return -1; }
 
-    /* I/O privity. Tested on the QNX 8.0 VM: without it the first MMIO access to the mapped BAR
-     * faults (SIGSEGV), so the security policy must grant the back end the io ability. */
+    /* I/O privity. Tested on the QNX 8.0 x86_64 VM (2026-12-04): MMIO to the mapped BAR works
+     * without it (plain loads and MOVS), but libpci's pci_device_read_ba() faults (SIGSEGV) without
+     * it; libpci appears to reach PCI config space with port I/O [I]. So privity is needed for the
+     * PCI set-up only: phoenix-be gives it up for good once set up (be_drop_priv). */
+#ifndef PH_NO_IOPRIV   /* -DPH_NO_IOPRIV: test build without I/O privity (shows the libpci fault) */
     if (ThreadCtl(_NTO_TCTL_IO, 0) == -1) { perror("ctu: ThreadCtl(IO)"); goto fail; }
+#endif
 
     pci_ba_t ba[6];
     int_t nba = 6;
@@ -74,6 +78,7 @@ fail:
     ctu_close(d);
     return -1;
 }
+
 
 void ctu_close(struct ctu_dev *d)
 {

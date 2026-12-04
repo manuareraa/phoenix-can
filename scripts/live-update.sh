@@ -5,6 +5,9 @@
 #   v1   the normal build                         (software v1, layout v$PH_VERSION)
 #   v2   the same code built with -DPH_BE_SW_VERSION=2 (stands in for a bug-fix release)
 #   bad  a build with a different shared-memory layout (-DPH_VERSION=99): an update that must be refused
+#   bad2 a build with the same layout version but a different size (-DPH_TEST_PAD=64): also refused
+# Limit (documented): a same-size field reorder without a PH_VERSION bump is not detectable this way;
+# the rule is that any layout change bumps PH_VERSION.
 # Update procedure (phoenix-update on the VM, below): run the new binary with -C (it checks the live
 # /phoenix-can0 layout and touches nothing); only if compatible, install it in place of /tmp/phoenix-be
 # and kill -9 the running back end. The supervisor restarts the path, so the new binary starts and
@@ -31,6 +34,8 @@ source "$QNX_SDP/qnxsdp-env.sh" >/dev/null || { echo "FAIL: SDP env"; exit 1; }
 make -C "$ROOT" >/dev/null || { echo "FAIL: build v1"; exit 1; }
 make -C "$ROOT" OUT=build/v2  EXTRA=-DPH_BE_SW_VERSION=2 build/v2/phoenix-be  >/dev/null || { echo "FAIL: build v2"; exit 1; }
 make -C "$ROOT" OUT=build/bad EXTRA=-DPH_VERSION=99      build/bad/phoenix-be >/dev/null || { echo "FAIL: build bad"; exit 1; }
+make -C "$ROOT" OUT=build/bad2 EXTRA=-DPH_TEST_PAD=64     build/bad2/phoenix-be >/dev/null || { echo "FAIL: build bad2"; exit 1; }
+cp "$ROOT/build/bad2/phoenix-be" "$ROOT/build/bad2/phoenix-be.bad2"
 cp "$ROOT/build/v2/phoenix-be"  "$ROOT/build/v2/phoenix-be.v2"
 cp "$ROOT/build/bad/phoenix-be" "$ROOT/build/bad/phoenix-be.bad"
 cp "$ROOT/build/x86_64/phoenix-be" "$ROOT/build/x86_64/phoenix-be.v1"
@@ -39,7 +44,7 @@ cp "$ROOT/build/x86_64/phoenix-be" "$ROOT/build/x86_64/phoenix-be.v1"
 step "copy to the VM"
 vm "mkdir -p /tmp/stage"
 scp -q -o BatchMode=yes "$ROOT"/build/x86_64/{phoenix-fe,phoenix-be,phoenix-be.v1,phoenix-sup,phoenix-harness} \
-    "$ROOT/build/v2/phoenix-be.v2" "$ROOT/build/bad/phoenix-be.bad" "$V:/tmp/stage/" || { echo "FAIL: copy"; exit 1; }
+    "$ROOT/build/v2/phoenix-be.v2" "$ROOT/build/bad/phoenix-be.bad" "$ROOT/build/bad2/phoenix-be.bad2" "$V:/tmp/stage/" || { echo "FAIL: copy"; exit 1; }
 sup_copy || { echo "FAIL: copy supervisor"; exit 1; }
 sup_stop
 vm "cd /tmp/stage && for f in *; do mv -f \$f /tmp/\$f; done"
@@ -54,6 +59,7 @@ vm "sudo /tmp/phoenix-be.v1 -C -u0" | grep -q "is compatible" || { echo "FAIL: b
 UPD='upd(){ new=$1; echo "update: checking $new"; if ! sudo /tmp/$new -C -u0; then echo "update: REFUSED $new (back end left running)"; return 3; fi
   cp /tmp/$new /tmp/stage/pbe.new && mv -f /tmp/stage/pbe.new /tmp/phoenix-be
   p=$(sudo pidin ar | grep -E "^ *[0-9]+ +/tmp/phoenix-be -u0" | awk "{print \$1}" | head -1)
+  if [ -z "$p" ]; then echo "update: ERROR no running back end found after install"; return 4; fi
   echo "update: installed $new; stopping old back end pid $p"; sudo kill -9 $p; }'
 BEPID='sudo pidin ar | grep -E "^ *[0-9]+ +/tmp/phoenix-be -u0" | awk "{print \$1}" | head -1'
 
@@ -68,6 +74,11 @@ vm "$UPD; upd phoenix-be.bad; echo rc=\$?"
 sleep 0.3
 P1=$(vm "$BEPID" | tr -d ' \r')
 check "refused update left the same back end running (pid $P0 -> $P1)" '[ -n "$P0" ] && [ "$P0" = "$P1" ]'
+step "1b) try a back end with the same layout version but a different size: must be refused"
+OUT1B=$(vm "$UPD; upd phoenix-be.bad2; echo rc=\$?"); echo "$OUT1B"
+sleep 0.3
+P1B=$(vm "$BEPID" | tr -d ' \r')
+check "size-mismatch update refused (rc=3) and the same back end still running (pid $P0 -> $P1B)" "echo '$OUT1B' | grep -q 'rc=3' && [ -n '$P0' ] && [ '$P0' = '$P1B' ]"
 sleep $(( DUR / 4 ))
 step "2) update v1 -> v2 under load"
 vm "$UPD; upd phoenix-be.v2; echo rc=\$?"

@@ -26,7 +26,8 @@ allow_link default /...;
 ability plms/comp_heartbeat;
 
 type phx_fe_t;     # phoenix-fe: the resource manager at /dev/canN/{rx0,tx0}
-type phx_be_t;     # phoenix-be: the restartable hardware back end
+type phx_be_t;     # phoenix-be while it sets the hardware up (PCI, register mapping, interrupt)
+type phx_be_run_t; # phoenix-be once set up and serving: no io, no new mappings
 
 # --- front end: path names and a public channel, nothing else -----------------------------------
 allow phx_fe_t self:ability {
@@ -37,10 +38,21 @@ allow_attach phx_fe_t /dev/can0/*;
 # clients (untyped, so type default) may open /dev/can0/rx0 and tx0
 allow default phx_fe_t : channel connect;
 
-# --- back end: I/O privity, its own IRQ and its own 64 KiB register window -----------------------
+# --- back end, set-up phase: I/O privity, its own IRQ and its own 64 KiB register window ----------
+# io is needed only by libpci during the PCI set-up (tested: MMIO works without it).
 allow phx_be_t self:ability {
     io
     interrupt:10
     mem_phys:0xfeb90000-0xfeb9ffff
     plms/comp_heartbeat            # beat QPLMS's watchdog (hang detection)
+    settypeid:phx_be_run_t         # may switch itself to phx_be_run_t, and to nothing else
+};
+# --- back end, serving phase ---------------------------------------------------------------------
+# After the set-up, phoenix-be calls secpol_transition_type(NULL, NULL, 0), which derives its new
+# type from the name "run". Abilities granted by a policy type are locked, so this type change is
+# how a typed process gives privilege up (procmgr_ability() cannot). Every QPLMS restart starts
+# again as phx_be_t, sets up, and drops again.
+derive_type phx_be_t run phx_be_run_t;
+allow phx_be_run_t self:ability {
+    plms/comp_heartbeat
 };

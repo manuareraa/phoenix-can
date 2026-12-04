@@ -54,3 +54,12 @@ run_mode phoenix phoenix "sudo sh -c './phoenix-fe -c -u0 >/tmp/fe.log 2>&1 &'; 
 stop_all
 step "summary"; grep -E '^(RESULT|LATENCY) setup=' "$LOG"
 step "back-end recovery times (start to serving)"; grep -oE 'recovery took [0-9.]+ ms' "$LOG" | sort -t' ' -k3 -n | awk '{v[NR]=$3} END {if (NR) printf "recoveries=%d min_ms=%s median_ms=%s max_ms=%s\n", NR, v[1], v[int((NR+1)/2)], v[NR]}'
+# Verdict: Phoenix must be exact both ways (0 lost, 0 duplicated, 0 corrupt, 0 client errors), and the
+# restarted one-process driver must show the problem (some loss or client error), or the test proves nothing.
+# RHURT >= 1 is a property of the baseline, not of Phoenix: if the QEMU timing ever lets the restarted
+# driver come through clean, the run is inconclusive (FAIL) rather than a Phoenix pass.
+PBAD=$(grep -E '^RESULT setup=phoenix ' "$LOG" | grep -cvE ' lost=0 duplicated=0 corrupt=0 client_errors=0 ')
+PRUNS=$(grep -E '^RESULT setup=phoenix ' "$LOG" | grep -c .)
+RHURT=$(grep -E '^RESULT setup=restart ' "$LOG" | grep -cvE ' lost=0 duplicated=0 corrupt=0 client_errors=0 ')
+step "RESULT compare: phoenix $PBAD of $PRUNS line(s) inexact; restarted one-process driver hurt in $RHURT line(s)"
+[ "$PRUNS" -ge 2 ] && [ "$PBAD" -eq 0 ] && [ "$RHURT" -ge 1 ]
