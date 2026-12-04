@@ -1,0 +1,28 @@
+// Restartable-driver template under QNX's Process Launch and Monitor Service (QPLMS).
+// Phoenix's full version, with the front end and an alarm watcher: config/phoenix.plms.
+// Docs: https://www.qnx.com/developers/docs/8.0/com.qnx.doc.plms/topic/config_plms.html
+// Start (as root, after rs-client -i):   plms -v -m 10 -s be /tmp/rs.plms
+//   -m 10: the watchdog thread checks heartbeats every 10 ms (default 100).
+component "be" {
+    task "main" {
+        command = "/tmp/rs-be"
+        stype = "rs_be_t"           // security type (rs-secpol.txt); no effect when no policy is pushed
+        options = ["PATHNAME"]
+        stderr = "/tmp/rs-be.log:a"
+        exec()
+    }
+    task "recovery" {
+        repair = "RESTART"          // the back end recovers from shared memory: restart at once, always
+        max_tries = 2147483647      // a real driver adds its own crash-loop guard (Phoenix: loop_guard)
+        wait_time = 0
+    }
+    task "monitor" {
+        interval = 100              // ms, the documented minimum; rs-be beats every 20 ms
+        max_miss = 2                // two missed intervals = hung: kill and restart
+        start_delay = 300
+    }
+    task "stop" {
+        signal = 9                  // a hung driver will not handle SIGTERM
+        term_timeout = 0
+    }
+}

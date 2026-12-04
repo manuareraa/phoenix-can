@@ -1,0 +1,25 @@
+# Restartable-driver template: least-privilege policy (QNX 8.0 secpol language).
+# Phoenix's full version, with real hardware abilities and a front-end type: config/phoenix-secpol.txt.
+# Compile: secpolcompile -m -o rs-secpol.bin rs-secpol.txt;  install at /proc/boot/secpol.bin; secpolpush.
+# QPLMS starts rs-be under rs_be_t (stype in rs.plms). Once set up, rs-be switches itself to its derived
+# type "run" (secpol_transition_type), which has no set-up abilities left.
+
+type default;                 # everything else keeps QNX's default behaviour
+allow_attach default /...;
+allow_link default /...;
+
+ability plms/comp_heartbeat;  # custom ability QPLMS checks for the watchdog heartbeat
+
+type rs_be_t;                 # set-up
+type rs_be_run_t;             # serving
+
+allow rs_be_t self:ability {
+    plms/comp_heartbeat
+    settypeid:rs_be_run_t     # may switch to rs_be_run_t and nothing else
+    # A real driver adds exactly its own hardware here, for example:
+    #   io   interrupt:10   mem_phys:0xfeb90000-0xfeb9ffff
+};
+derive_type rs_be_t run rs_be_run_t;
+allow rs_be_run_t self:ability {
+    plms/comp_heartbeat
+};

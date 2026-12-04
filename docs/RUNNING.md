@@ -77,6 +77,7 @@ the failed checks. `scripts/all-tests.sh` runs them all into one log. Results an
 | `live-update.sh` | swap in a new back-end binary under load; refuse an incompatible one |
 | `trace.sh` | kernel event trace of kill -> serving, idle and with CPU hogs |
 | `phoenix-demo.sh` | the one-command demo |
+| `template.sh` | the reusable restartable-driver template ([CODELAB.md](CODELAB.md)): crash windows, kills, hangs, negative control, privilege drop |
 
 ## QNX evidence (files and functions)
 Function names rather than line numbers, so the table stays right as the code changes.
@@ -99,4 +100,4 @@ Function names rather than line numbers, so the table stays right as the code ch
 | Stock SDP `canctl` as the client | `scripts/canctl-test.sh`, `scripts/phoenix-demo.sh` |
 
 ## Code layout
-`include/phoenix_shm.h` (shared memory), `src/phoenix_be.c`, `src/phoenix_fe.c`, `config/phoenix.plms` (QPLMS), `config/phoenix-secpol.txt` (security policy), `tools/phoenix-*.c` (`phoenix-ham.c` attaches HAM), `tools/phx-hog.c` (CPU hog for the loaded trace run), `tools/ctucan-mono.c`, `tools/phoenix-fuzz.c`, `scripts/compare.sh`, `scripts/crashpoints.sh`, `scripts/campaign.sh` (random crash points), `scripts/fe-crash.sh`, `scripts/canctl-test.sh`, `scripts/fuzz.sh`, `scripts/poison.sh` (crash-loop guard), `scripts/phoenix-demo.sh` (one-command demo), `scripts/hang.sh` (heartbeat watchdog), `scripts/wedge.sh` (escalation ladder), `tools/phoenix-stat.c` (health, alarm clear), `tools/ctucan-wedge.c` (wedge injection), `include/phoenix_devctl.h` (private health devctls), `scripts/secpol.sh` (least privilege), `scripts/live-update.sh`, `scripts/trace.sh` (kernel trace), `scripts/all-tests.sh` (all of them, one log).
+`include/phoenix_shm.h` (shared memory), `src/phoenix_be.c`, `src/phoenix_fe.c`, `config/phoenix.plms` (QPLMS), `config/phoenix-secpol.txt` (security policy), `tools/phoenix-*.c` (`phoenix-ham.c` attaches HAM), `tools/phx-hog.c` (CPU hog for the loaded trace run), `tools/ctucan-mono.c`, `tools/phoenix-fuzz.c`, `scripts/compare.sh`, `scripts/crashpoints.sh`, `scripts/campaign.sh` (random crash points), `scripts/fe-crash.sh`, `scripts/canctl-test.sh`, `scripts/fuzz.sh`, `scripts/poison.sh` (crash-loop guard), `scripts/phoenix-demo.sh` (one-command demo), `scripts/hang.sh` (heartbeat watchdog), `scripts/wedge.sh` (escalation ladder), `tools/phoenix-stat.c` (health, alarm clear), `tools/ctucan-wedge.c` (wedge injection), `include/phoenix_devctl.h` (private health devctls), `scripts/secpol.sh` (least privilege), `scripts/live-update.sh`, `scripts/trace.sh` (kernel trace), `template/` (reusable restartable-driver template, [CODELAB.md](CODELAB.md)), `scripts/template.sh`, `scripts/all-tests.sh` (all of them, one log).

@@ -684,6 +684,39 @@ faster is [I] most likely the virtual CPUs never going idle (no wake-up latency)
 investigated. **Caveat:** these are real kernel timestamps on an emulated CPU that shares the
 host with other work; they are QEMU numbers, not a hardware latency claim.
 
+## The restartable-driver template
+
+[`template/`](../template) is the Phoenix pattern cut down to about 460 lines with no hardware, so it
+can be copied into another driver. [CODELAB.md](CODELAB.md) walks through it. A fake device in shared
+memory (`rs_fakedev.h`) counts how many times each request took effect, which is the test oracle. The
+back end (`rs_be.c`) keeps its state in one versioned shared-memory object, brackets each request with
+a journal, asks the device after a crash, beats a QPLMS heartbeat only on progress, and switches to a
+derived security type after set-up.
+
+`scripts/template.sh` runs 6000 requests per case at 1500/s on QNX 8.0 under QPLMS and the template's
+own policy. One run, `docs/results/template-20261204-164156.log`, 9 of 9 cases pass:
+
+| case | restarts | recovery branch taken | lost | duplicated |
+|---|---|---|---|---|
+| no faults | 0 | none | 0 | 0 |
+| crash after the journal write, before the device | 40 | resend (`rec_reissued=40`) | 0 | 0 |
+| crash after the device, before `done` | 40 | count, don't resend (`rec_done=40`) | 0 | 0 |
+| crash after `done`, before the journal clear | 39 | nothing (`rec_stale=39`) | 0 | 0 |
+| 15 random `kill -9` from outside | 15 | none (see below) | 0 | 0 |
+| hang after the device (QPLMS heartbeat, 100 ms × 2) | 15 | count, don't resend (`rec_done=15`) | 0 | 0 |
+| **negative control:** resend without asking the device, crash after the device | 40 | resend every time (`rec_reissued=40`) | 0 | **40** |
+
+- Every one of the 156 back-end starts switched to `rs_be_run_t` and then found I/O privity refused.
+- A state object with a wiped header is refused: `rs-be` prints one "refusing" line, exits 1, and the
+  object's checksum is unchanged.
+
+Honest notes:
+- The 15 outside kills all landed while the back end was idle between requests, so no recovery branch
+  was needed. The windows are short, and at 1500 requests/s the loop spends most of its time waiting. The crash
+  cases above exist because random kills rarely hit the windows that matter.
+- The template's front end is the test client itself, and its device is fake. It shows the pattern;
+  it is not a second driver.
+
 ## How Phoenix fits the QNX DDK
 
 The client side is the DDK's CAN contract (`/dev/canN/rx0`, `tx0`, `<sys/can_dcmd.h>`), tested

@@ -5,7 +5,7 @@ CFLAGS  = -Vgcc_nto$(ARCH) -Wall -Wextra -O2 -g -Iinclude $(EXTRA)
 OUT    ?= build/$(ARCH)
 HW      = src/ctucan_hw.c include/ctucan_hw.h include/ctucan_regs.h
 
-all: $(OUT)/phoenix-fe $(OUT)/phoenix-be $(OUT)/ctucan-mono $(OUT)/phoenix-sup $(OUT)/phoenix-ham $(OUT)/phoenix-harness $(OUT)/phoenix-fuzz $(OUT)/ctucan-probe $(OUT)/ctucan-loopback $(OUT)/ctucan-diag $(OUT)/ctucan-stress $(OUT)/ctucan-rxptr $(OUT)/phx-hog $(OUT)/phoenix-stat $(OUT)/ctucan-wedge
+all: $(OUT)/phoenix-fe $(OUT)/phoenix-be $(OUT)/ctucan-mono $(OUT)/phoenix-sup $(OUT)/phoenix-ham $(OUT)/phoenix-harness $(OUT)/phoenix-fuzz $(OUT)/ctucan-probe $(OUT)/ctucan-loopback $(OUT)/ctucan-diag $(OUT)/ctucan-stress $(OUT)/ctucan-rxptr $(OUT)/phx-hog $(OUT)/phoenix-stat $(OUT)/ctucan-wedge $(OUT)/rs-be $(OUT)/rs-client
 
 $(OUT)/ctucan-probe: tools/ctucan-probe.c
 	@mkdir -p $(OUT)
@@ -73,3 +73,14 @@ $(OUT)/phoenix-stat: tools/phoenix-stat.c include/phoenix_devctl.h
 $(OUT)/ctucan-wedge: tools/ctucan-wedge.c $(HW)
 	@mkdir -p $(OUT)
 	$(CC) $(CFLAGS) -o $@ tools/ctucan-wedge.c src/ctucan_hw.c -lpci
+
+# Restartable-driver template (template/, docs/CODELAB.md)
+RS      = template/rs_state.c template/rs_state.h template/rs_fakedev.h
+
+$(OUT)/rs-be: template/rs_be.c $(RS)
+	@mkdir -p $(OUT)
+	$(CC) $(CFLAGS) -Itemplate -o $@ template/rs_be.c template/rs_state.c -lsecpol -Bstatic -lplms -Bdynamic
+
+$(OUT)/rs-client: template/rs_client.c $(RS)
+	@mkdir -p $(OUT)
+	$(CC) $(CFLAGS) -Itemplate -o $@ template/rs_client.c template/rs_state.c

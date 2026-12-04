@@ -44,6 +44,11 @@ word, so **it is x86 only** ([why](docs/DESIGN.md#rx-exactly-once-on-other-cpus)
 reads 30 frames in order, once each. `scripts/all-tests.sh` runs every test into one log.
 Set-up and test list: [docs/RUNNING.md](docs/RUNNING.md).
 
+**Use the pattern in your own driver:** [`template/`](template) is a small restartable back end
+(versioned shared-memory state, journal plus "ask the device", QPLMS restart and heartbeat, privilege
+drop) that runs without hardware. [docs/CODELAB.md](docs/CODELAB.md) walks through it step by step,
+with Phoenix as the worked example. `scripts/template.sh` kills it at every crash window on QNX 8.0.
+
 **Not claimed:** real-bus timing; bus-off; a front-end crash being invisible (clients see it);
 exactly-once RX off x86; RX frames sent while the controller is being reset (the reset rung accepts
 that loss, and E2E flags it); any safety certification. Restartable drivers are an old idea (MINIX 3,
@@ -51,7 +56,8 @@ Nooks). What Phoenix adds is keeping the controller's own state across the resta
 frame by frame. Full list: [DESIGN.md › Not claimed](docs/DESIGN.md#not-claimed).
 
 Docs: [DESIGN.md](docs/DESIGN.md) (design and every result) · [RUNNING.md](docs/RUNNING.md) (set-up,
-tests, QNX evidence) · [IMPACT.md](docs/IMPACT.md) (why it matters, sources) ·
+tests, QNX evidence) · [CODELAB.md](docs/CODELAB.md) (make your own driver restartable) ·
+[IMPACT.md](docs/IMPACT.md) (why it matters, sources) ·
 [MCP2518FD.md](docs/MCP2518FD.md) (planned Raspberry Pi 5 back end, untested).
 
 Licence: Apache-2.0. Written from register facts read from QEMU's CTU CAN FD model; no code copied
