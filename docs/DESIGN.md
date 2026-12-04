@@ -366,7 +366,8 @@ What this shows:
    and the new process, with no saved state, reads the rest of it as the start of a new frame.
    That turns into **garbage frames with IDs nobody sent** (the count is measured [V]; that this
    misaligned read is the cause is our reading of it [I]) (499 in the FD run, 4 in the classic
-   run) until it happens to line up again. To an E2E receiver that is worse than a loss: 14.25
+   run; this log predates the `unknown=` field, but `integrity_fail=499` with `corrupt=0` means
+   none of them was a known frame with a bad payload) until it happens to line up again. To an E2E receiver that is worse than a loss: 14.25
    faults per kill against 1.00 for the plain restart. Phoenix avoids it because its saved
    count of words already read says exactly where the cut frame stands (see
    [Recovery without resetting](#recovery-without-resetting-the-controller)).
@@ -456,7 +457,7 @@ after 2–7 passes, often before it finishes the previous recovery), 300 frames 
 50/s: rx_after_pop:7 257 crashes, rx_before_commit:2 299, tx_after_journal:3 149 (149
 resends), tx_after_send:2 150 (150 TOK recoveries); all 0 lost, 0 dup, 0 overruns.
 
-**Random campaign** (`scripts/campaign.sh`, seed 4242): 30 rounds, each a random point with a
+**Random campaign** (`scripts/campaign.sh`, seed 4242, `docs/results/crashpoints-20261204-102715.log`): 30 rounds, each a random point with a
 random n in 2–401 (list in the log), 2000 frames each way at 1000/s: 836 crashes, all 0 lost /
 0 dup / 0 corrupt / 0 client errors, rx_resumed 716, tx_recovered_tok 62, tx_resent 23,
 recovery 2.2–4.6 ms (last recovery per round), no core resets, no overruns.
@@ -472,7 +473,9 @@ recovery exists to prevent.
 **Throughput limit.** When the back end dies every frame or two, each restart (8–10 ms on this
 VM, mostly process start) delivers about one frame, so traffic must stay below roughly one
 frame per restart. At 250/s with a crash every 2 passes the 8 KiB RX FIFO overflowed
-(overruns > 0) and frames were lost in the controller, as expected; at 50/s, none.
+(overruns > 0) and frames were lost in the controller, as expected; at 50/s, none. That 250/s run is
+`docs/results/crashpoints-20261204-122634.log` (RX lost 264 and 354): an expected failure, kept on
+purpose; see [docs/results/README.md](results/README.md).
 
 **Findings while building the tests.**
 - [V] On QNX, `kill(getpid(), SIGKILL)` can return before the process is torn down, so the
@@ -570,7 +573,7 @@ Results (`scripts/wedge.sh`, QEMU 8.2.2 VM, CAN FD 64 B both ways at 500/s, unde
 | Case | What | Result |
 |---|---|---|
 | A | one wedge 3 s into a 4000-frame run, ladder on | TX 4000/4000, 0 lost / dup / corrupt; 2 stalled starts then exactly 1 controller reset; TX outage max 2.46 s (2.47 s in the earlier run; 2 × (1 s budget + about 0.2 s QPLMS detection) + restarts), 1419 TX frames late vs a 10 ms deadline, none lost; RX 4000/4000 on time; no alarm, `health` STARTED |
-| B | same wedge, ladder off (`-e 0`), negative control | TX lost 2610 of 4000: 10 stalled back ends, restarts alone never clear it; RX 4000/4000 |
+| B | same wedge, ladder off (`-e 0`), negative control | TX lost 2609 of 4000 (2610 in the earlier run): 10 stalled back ends, restarts alone never clear it; RX 4000/4000 |
 | C | wedge re-written every 1 ms, 12000 frames | 3 resets, then the alarm: TX parked (1024 queued, none dropped), RX served throughout; QPLMS put `health` in FAULT and `on_fault` wrote the report; after `phoenix-stat -c` a new 4000-frame run was lossless both ways, the backlog drained, `health` STARTED again |
 
 What the ladder costs, measured, not hidden:
@@ -588,6 +591,9 @@ What the ladder costs, measured, not hidden:
 - **A no-ACK frame on a real bus would also climb the ladder** (the controller keeps retrying,
   the 1 s budget runs out). That is arguably right, since a node nobody ACKs is cut off, but untested.
 - The thresholds (2 stalled starts, 3 resets per 60 s) are defaults, not tuned for a vehicle.
+- **Mixed faults reset the count.** `stall_starts` counts back-to-back stalled starts; a start after
+  any other kind of restart (a crash, a hang) sets it back to 0 (`phoenix_be.c`, `escalate`). A wedge
+  that alternates with crashes would keep restarting and never reach the reset rung. Not tested.
 
 ## Least privilege: a QNX security policy
 
@@ -663,7 +669,7 @@ and 2.32 ms); 20000 of 20000 frames delivered each way, 0 lost, 0 duplicated, 0 
 0 client errors.
 Limit: a same-size field reorder without a `PH_VERSION` bump is not detected (see Not claimed).
 
-## Kernel-trace proof of bounded recovery
+## Kernel-trace measurement of recovery time
 
 Our own recovery times come from our own code. `scripts/trace.sh` instead uses QNX's kernel event
 log: `tracelogger` on the instrumented kernel records process destroy/create, and four
@@ -697,28 +703,36 @@ a journal, asks the device after a crash, beats a QPLMS heartbeat only on progre
 derived security type after set-up.
 
 `scripts/template.sh` runs 6000 requests per case at 1500/s on QNX 8.0 under QPLMS and the template's
-own policy. One run, `docs/results/template-20261204-164156.log`, 9 of 9 cases pass:
+own policy. One run, `docs/results/template-20261204-165528.log`, 10 of 10 checks pass:
 
 | case | restarts | recovery branch taken | lost | duplicated |
 |---|---|---|---|---|
 | no faults | 0 | none | 0 | 0 |
 | crash after the journal write, before the device | 40 | resend (`rec_reissued=40`) | 0 | 0 |
 | crash after the device, before `done` | 40 | count, don't resend (`rec_done=40`) | 0 | 0 |
-| crash after `done`, before the journal clear | 39 | nothing (`rec_stale=39`) | 0 | 0 |
-| 15 random `kill -9` from outside | 15 | none (see below) | 0 | 0 |
+| crash after `done`, before the journal clear | 40 | nothing (`rec_stale=40`) | 0 | 0 |
+| 15 random `kill -9` from outside, windows widened by 300 µs (`RS_SLOW_US`) | 15 | 11 count, 4 resend | 0 | 0 |
 | hang after the device (QPLMS heartbeat, 100 ms × 2) | 15 | count, don't resend (`rec_done=15`) | 0 | 0 |
 | **negative control:** resend without asking the device, crash after the device | 40 | resend every time (`rec_reissued=40`) | 0 | **40** |
 
-- Every one of the 156 back-end starts switched to `rs_be_run_t` and then found I/O privity refused.
-- A state object with a wiped header is refused: `rs-be` prints one "refusing" line, exits 1, and the
-  object's checksum is unchanged.
+- Every one of the 156 back-end starts held I/O privity during set-up (the policy grants `io` to
+  `rs_be_t`, standing in for hardware set-up), switched to `rs_be_run_t`, and then found it refused.
+  A probe thread checks both, since I/O privity is per thread.
+- An object made by another build (layout version + 1) is refused: `rs-be` prints one "refusing"
+  line, waits 1 s so QPLMS does not restart it in a tight loop, exits 1, and the object's checksum is
+  unchanged. An object whose header is still zero (its creator never finished it) is waited for 5 s,
+  then refused the same way.
 
 Honest notes:
-- The 15 outside kills all landed while the back end was idle between requests, so no recovery branch
-  was needed. The windows are short, and at 1500 requests/s the loop spends most of its time waiting. The crash
-  cases above exist because random kills rarely hit the windows that matter.
+- Without widening, outside kills almost always land while the back end is idle between requests:
+  in the first run (`template-20261204-164156.log`) all 15 did, so no recovery branch was exercised.
+  The test now widens both windows with a 300 µs busy wait and requires at least 3 of the kills to
+  need recovery; in this run all 15 did. The widening is test-only (`RS_SLOW_US`, off by default).
 - The template's front end is the test client itself, and its device is fake. It shows the pattern;
   it is not a second driver.
+- The fake device always answers "did seq take effect?" correctly, and the checker counts how many
+  times each request took effect, not their order. A real device can only be as exact as the status
+  it exposes (step 4 of the codelab).
 
 ## How Phoenix fits the QNX DDK
 

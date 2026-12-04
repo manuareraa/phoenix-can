@@ -22,7 +22,6 @@ struct rs_state *rs_state_create(void)
     if (s == MAP_FAILED) { perror("rs: mmap"); return NULL; }
     memset(s, 0, sizeof(*s));
     sem_init(&s->work, 1, 0);        /* pshared = 1: used across processes */
-    sem_init(&s->progress, 1, 0);
     s->version = RS_VERSION;
     s->layout_size = (uint32_t)sizeof(*s);
     atomic_thread_fence(memory_order_release);
@@ -37,9 +36,14 @@ struct rs_state *rs_state_open(void)
         if (errno != ENOENT) perror("rs: shm_open " RS_STATE_NAME);
         return NULL;
     }
-    struct stat st; uint32_t h[4];
-    if (fstat(fd, &st) == -1 || pread(fd, h, sizeof(h), 0) != (ssize_t)sizeof(h)
-        || h[0] != RS_MAGIC || h[1] != RS_VERSION || h[2] != sizeof(struct rs_state)
+    struct stat st; uint32_t h[4] = { 0 };
+    int ok = fstat(fd, &st) == 0 && pread(fd, h, sizeof(h), 0) == (ssize_t)sizeof(h);
+    if (ok && h[0] == 0 && st.st_size == (off_t)sizeof(struct rs_state)) {
+        close(fd);                   /* the creator has not written the magic yet: may wait; say nothing */
+        errno = EAGAIN;
+        return NULL;
+    }
+    if (!ok || h[0] != RS_MAGIC || h[1] != RS_VERSION || h[2] != sizeof(struct rs_state)
         || st.st_size != (off_t)sizeof(struct rs_state)) {
         fprintf(stderr, "rs: %s is missing a valid header or was made by an incompatible build "
                 "(needs layout v%u, %zu bytes); refusing to use or wipe it\n",

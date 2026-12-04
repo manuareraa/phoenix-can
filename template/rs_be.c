@@ -9,6 +9,9 @@
  *   RS_CRASH=<point>:<n>  SIGKILL this process the n-th time it passes <point>
  *   RS_HANG=<point>:<n>   spin forever there instead (the QPLMS heartbeat must catch it)
  *                         points: after_journal, after_issue, after_done
+ *   RS_SLOW_US=<us>       test aid: wait this long inside the after_journal and after_issue windows,
+ *                         so that kills from outside (template.sh case 4) land in them, not only in
+ *                         the idle wait
  *   RS_NAIVE=1            negative control: recovery resends the journaled request without asking
  *                         the device. That is what a driver without this pattern does, and the test
  *                         must then see duplicates.
@@ -16,10 +19,12 @@
  */
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdint.h>
 #include <string.h>
 #include <errno.h>
 #include <signal.h>
 #include <unistd.h>
+#include <pthread.h>
 #include <sys/neutrino.h>
 #include <sys/procmgr.h>
 #include <secpol/secpol.h>
@@ -32,6 +37,7 @@ enum { CP_NONE, CP_AFTER_JOURNAL, CP_AFTER_ISSUE, CP_AFTER_DONE, CP_COUNT };
 static const char *const cp_names[CP_COUNT] = { "", "after_journal", "after_issue", "after_done" };
 static int cp_point, cp_hang;
 static unsigned long cp_left;
+static uint64_t slow_ns;
 
 static void cp_init(void)
 {
@@ -45,6 +51,12 @@ static void cp_init(void)
             return;
         }
     fprintf(stderr, "rs-be: unknown test point '%s' (ignored)\n", e);
+}
+
+static inline void slow(void)          /* busy wait: usleep would round up to the clock tick */
+{
+    if (!slow_ns) return;
+    for (uint64_t t = rs_now_ns(); rs_now_ns() - t < slow_ns; ) { }
 }
 
 static inline void cp(int point)
@@ -80,9 +92,21 @@ static void hb_beat(void)
  * Set-up may need hardware abilities (I/O privity, interrupts, physical memory). Serving needs none.
  * Under a security policy a typed process cannot remove abilities its type grants, so it switches to
  * its derived type "run" (rs-secpol.txt: rs_be_t -> rs_be_run_t). With no policy, deny and lock the io
- * ability instead. Then check: I/O privity must now be refused. */
+ * ability instead. Then check: I/O privity must now be refused.
+ * The check runs in a short-lived probe thread both times. I/O privity is per thread, so asking for it
+ * in the main thread before the drop would leave the main thread holding it afterwards. */
+static void *io_probe_thread(void *arg) { (void)arg; return (void *)(intptr_t)(ThreadCtl(_NTO_TCTL_IO, 0) != -1); }
+static int io_probe(void)
+{
+    pthread_t t; void *r = 0;
+    if (pthread_create(&t, NULL, io_probe_thread, NULL) != 0) return -1;
+    pthread_join(t, &r);
+    return (int)(intptr_t)r;
+}
+
 static int drop_priv(char *how, size_t n)
 {
+    int before = io_probe();               /* 1: set-up really had I/O privity (the policy grants io) */
     if (secpol_transition_type(NULL, NULL, 0) == 0) {
         snprintf(how, n, "security type switched to derived type \"run\", id %u", (unsigned)secpol_type_id());
     } else {
@@ -92,7 +116,9 @@ static int drop_priv(char *how, size_t n)
         if (rc != EOK) { errno = rc; return -1; }
         snprintf(how, n, "no type change (%s): io ability denied and locked", strerror(st));
     }
-    if (ThreadCtl(_NTO_TCTL_IO, 0) != -1) { errno = EPERM; return -2; }
+    if (io_probe() != 0) { errno = EPERM; return -2; }
+    size_t l = strlen(how);
+    snprintf(how + l, n - l, before == 1 ? "; I/O privity held before, refused after" : "; I/O privity refused after (not held before)");
     return 0;
 }
 
@@ -112,7 +138,7 @@ static void recover(struct rs_state *s, struct rs_dev *d, int naive, char *what,
     if (seq < done) {
         atomic_fetch_add(&s->c_rec_stale, 1);
         snprintf(what, n, "journal seq %llu already done", (unsigned long long)seq);
-    } else if (!naive && rs_dev_done(d, seq)) {
+    } else if (!naive && rs_dev_done(d, seq)) {   /* ask the device; never assume */
         atomic_store(&s->done, seq + 1);
         atomic_fetch_add(&s->c_rec_done, 1);
         snprintf(what, n, "journal seq %llu: the device says it took effect: counted, not resent", (unsigned long long)seq);
@@ -124,20 +150,27 @@ static void recover(struct rs_state *s, struct rs_dev *d, int naive, char *what,
                  naive ? "RS_NAIVE, device not asked" : "the device says it did not take effect");
     }
     atomic_store(&s->journal, 0);
-    sem_post(&s->progress);
 }
 
 int main(void)
 {
     cp_init();
+    if (getenv("RS_SLOW_US")) slow_ns = 1000ull * strtoul(getenv("RS_SLOW_US"), NULL, 0);
     hb_init();                         /* first: a hang anywhere in start-up must already miss beats */
 
     /* 1. attach to the state; never create it here (a restart must not wipe what it recovers).
      *    Phoenix: ph_shm_open, made by the front end. Wait a little for a producer that starts later. */
     struct rs_state *s = NULL;
     for (int i = 0; !(s = rs_state_open()); i++) {
-        if (errno != ENOENT) return 1;                 /* incompatible: refuse, never re-create */
-        if (i == 50) { fprintf(stderr, "rs-be: %s not there after 5 s\n", RS_STATE_NAME); return 1; }
+        if (errno != ENOENT && errno != EAGAIN) {      /* incompatible: refuse, never re-create */
+            sleep(1);                                  /* QPLMS restarts at once: don't spin */
+            return 1;
+        }
+        if (i == 50) {
+            fprintf(stderr, "rs-be: %s %s after 5 s\n", RS_STATE_NAME, errno == ENOENT ? "not there" : "still not initialised");
+            sleep(1);
+            return 1;
+        }
         usleep(100000);
     }
     /* 2. open the device WITHOUT resetting it: its state is part of what we recover
@@ -169,13 +202,14 @@ int main(void)
         while ((done = atomic_load(&s->done)) < atomic_load(&s->head)) {
             atomic_store(&s->journal, done + 1);
             cp(CP_AFTER_JOURNAL);
+            slow();
             rs_dev_issue(d, &s->ring[done % RS_RING]);
             cp(CP_AFTER_ISSUE);
+            slow();
             atomic_store(&s->done, done + 1);
             cp(CP_AFTER_DONE);
             atomic_store(&s->journal, 0);
             atomic_fetch_add(&s->c_ops, 1);
-            sem_post(&s->progress);
             hb_beat();                 /* progress: beat */
         }
         hb_beat();                     /* idle: nothing to do is not a hang */

@@ -47,7 +47,6 @@ struct rs_state {
      *    order and advances done. Every seq < done is finished and will never be handed to the device
      *    again. Process-shared semaphores live here too, so they survive a back-end restart. */
     sem_t            work;           /* producer -> back end: new requests */
-    sem_t            progress;       /* back end -> producer: done moved */
     _Atomic uint64_t head, done;
     struct rs_req    ring[RS_RING];
 
@@ -76,8 +75,9 @@ static inline uint64_t rs_now_ns(void)
 }
 
 /* rs_state_create: a new, empty object (deliberate clean start; removes any old one).
- * rs_state_open: an existing, compatible object. NULL with errno ENOENT if it does not exist yet
- * (no message), otherwise NULL with a message (EINVAL: made by an incompatible build).
+ * rs_state_open: an existing, compatible object. NULL with errno ENOENT if it does not exist yet, or
+ * EAGAIN if its creator has not finished it (magic still 0); no message for either, the caller may
+ * wait. Otherwise NULL with a message (EINVAL: made by an incompatible build).
  * A restart must use rs_state_open: never silently re-create the state it is meant to recover. */
 struct rs_state *rs_state_create(void);
 struct rs_state *rs_state_open(void);

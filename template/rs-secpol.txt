@@ -16,7 +16,8 @@ type rs_be_run_t;             # serving
 allow rs_be_t self:ability {
     plms/comp_heartbeat
     settypeid:rs_be_run_t     # may switch to rs_be_run_t and nothing else
-    # A real driver adds exactly its own hardware here, for example:
+    io                        # stands in for set-up hardware access; the test checks it is gone after the switch
+    # A real driver lists exactly its own hardware here, for example:
     #   io   interrupt:10   mem_phys:0xfeb90000-0xfeb9ffff
 };
 derive_type rs_be_t run rs_be_run_t;

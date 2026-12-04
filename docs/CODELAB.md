@@ -41,12 +41,13 @@ heap. Rules:
   trusts anything else, and `rs_state_open` **refuses** an object made by an incompatible build. It
   never wipes it, because wiping the state on restart would throw away exactly what a restart must
   keep. Phoenix uses the same check before a live update (`ph_shm_check`). Test case 8 checks the
-  refusal.
+  refusal. A refusing back end waits 1 s before it exits, so QPLMS doesn't restart it in a tight loop.
 - **Plain data only:** no pointers (each process maps the object at its own address) and no
   per-process handles. Process-shared semaphores (`sem_init(..., 1, 0)`) are fine and survive the
   restart.
-- **Only the back end creates nothing.** The producer, or the front end in Phoenix, creates the object.
-  The back end only opens it (`rs_state_open`). It waits up to 5 s for it to appear.
+- **The back end never creates the object.** The producer, or the front end in Phoenix, creates it.
+  The back end only opens it (`rs_state_open`), and waits up to 5 s for it to appear and for its
+  creator to finish it (the magic is written last).
 
 ## Step 3. Don't reset the device on start-up
 
@@ -112,7 +113,9 @@ none. Under a QNX security policy, a typed process cannot give up abilities its 
 (`procmgr_ability` can't remove them), so the back end switches to its derived type:
 `secpol_transition_type(NULL, NULL, 0)` moves `rs_be_t` to `rs_be_run_t`
 ([`rs-secpol.txt`](../template/rs-secpol.txt): `derive_type rs_be_t run rs_be_run_t`). After the
-switch it proves the drop worked: `ThreadCtl(_NTO_TCTL_IO)` must now fail. With no policy, it denies
+switch it proves the drop worked: `ThreadCtl(_NTO_TCTL_IO)` must now fail, and it checks that the
+same call succeeded before the switch, so the test can't pass just because the ability was never
+granted. I/O privity is per thread, so `rs_be.c` asks from a short-lived probe thread. With no policy, it denies
 and locks the io ability instead. Every restart starts again as `rs_be_t`, sets up, and drops again.
 In Phoenix the front end gets no hardware ability at all (`phx_fe_t`), so a bug in client-message
 parsing can't reach the device.
@@ -126,13 +129,15 @@ template policy, then counts how many times each request took effect on the devi
 2. `RS_CRASH=<window>:150`: every back end SIGKILLs itself at its 150th pass of one window, for each
    of the three windows above. Each case must show 0 lost and 0 duplicated, **and** must show that the
    recovery branch for that window was actually taken;
-3. random `kill -9` from outside;
+3. random `kill -9` from outside, with the windows widened (`RS_SLOW_US`) so most kills land inside
+   them, not in the idle wait;
 4. `RS_HANG=after_issue:400`: hangs that only the heartbeat can catch;
 5. **negative control:** `RS_NAIVE=1`, a recovery that resends without asking the device, with the
    same crashes. It **must** show duplicates. If it doesn't, the test can't see the bug the pattern
    prevents;
-6. every back-end start switched type and found I/O privity refused;
-7. an incompatible state object is refused and left untouched.
+6. every back-end start held I/O privity during set-up, switched type, and then found it refused;
+7. an object made by another build is refused once and left untouched; a half-made one is waited
+   for, then refused.
 
 Results: [DESIGN.md › Template](DESIGN.md#the-restartable-driver-template). Phoenix's own tests
 follow the same shape at a larger scale:

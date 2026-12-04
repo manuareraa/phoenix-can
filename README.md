@@ -1,7 +1,7 @@
 # Phoenix CAN
 
-A CAN FD driver for **QNX 8.0** that survives its own crashes, hangs and a stuck controller, with
-nothing lost or duplicated for its clients. Tested on QEMU 8.2.2's CTU CAN FD model (no real
+A CAN FD driver for **QNX 8.0** whose back end survives its own crashes and hangs with nothing lost
+or duplicated for its clients, and recovers from a stuck controller by resetting it. Tested on QEMU 8.2.2's CTU CAN FD model (no real
 silicon yet).
 
 **What's new compared with QPLMS or HAM alone:** they restart a crashed driver. Phoenix makes that
@@ -12,7 +12,7 @@ to a controller reset and then raises an alarm through QPLMS.
 | kill -9 under load, QNX QPLMS restarts the driver (CAN FD 64 B, 20000 frames each way at 2500/s, 36 kills) | RX lost | TX lost | client errors | RX E2E faults | RX on time ≤ 10 ms |
 |---|---|---|---|---|---|
 | one-process driver, resets the controller at start (what drivers do) | 651 | 36 | 36 RX / 24 TX | 36 | 96.7% |
-| one-process driver, **keeps** the controller as it is | 281 | 37 | 36 RX / 24 TX | 513 (499 of them frames with IDs nobody sent) | 98.6% |
+| one-process driver, **keeps** the controller as it is | 281 | 37 | 36 RX / 24 TX | 513 (499 of them garbage frames that fail the integrity check) | 98.6% |
 | **Phoenix** | **0** | **0** | **0** | **0** | **100%** |
 
 One run, `docs/results/compare-20261204-160010.log`. Other runs, HAM and our own supervisor give the
@@ -20,7 +20,8 @@ same picture: [DESIGN.md › Results](docs/DESIGN.md#results-qemu-822-vm-scripts
 
 Also measured, each with a negative control that fails:
 - **1173 kills at 7 exact crash windows** in the RX and TX paths, plus 836 at random points:
-  0 lost, 0 duplicated, 0 corrupt. With recovery compiled out, the same tests lose and duplicate frames.
+  0 lost, 0 duplicated, 0 corrupt at the tested rates. With recovery compiled out, the same tests lose and
+  duplicate frames.
 - **Hangs:** a QPLMS heartbeat that only beats while both RX and TX are moving catches a stuck back
   end; serving again in about 220 ms, 0 lost.
 - **Wedged controller** (TX stuck until the controller is re-initialised): restart, then controller
@@ -57,7 +58,7 @@ frame by frame. Full list: [DESIGN.md › Not claimed](docs/DESIGN.md#not-claime
 
 Docs: [DESIGN.md](docs/DESIGN.md) (design and every result) · [RUNNING.md](docs/RUNNING.md) (set-up,
 tests, QNX evidence) · [CODELAB.md](docs/CODELAB.md) (make your own driver restartable) ·
-[SAFETY.md](docs/SAFETY.md) (fault model, recovery bounds, freedom from interference; no certification) ·
+[SAFETY.md](docs/SAFETY.md) (fault model, measured recovery times, freedom from interference; no certification) ·
 [IMPACT.md](docs/IMPACT.md) (why it matters, sources) ·
 [MCP2518FD.md](docs/MCP2518FD.md) (planned Raspberry Pi 5 back end, untested).
 

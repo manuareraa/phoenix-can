@@ -1,6 +1,8 @@
 /*
  * Restartable-driver template: producer and checker (stands in for Phoenix's front end and harness).
  *   rs-client -i               clean start: new /rs-state0 and a new, empty device /rs-dev0
+ *   rs-client -i -V            the same, then mark the object as made by another build (layout version
+ *                              + 1): a test aid for the refusal check (template.sh case 8)
  *   rs-client -n N [-r rate]   submit N requests (rate per second, default 2000), wait until the back end
  *                              has completed them all (60 s at most), then ask the device's oracle:
  *                              every request must have taken effect exactly once.
@@ -19,14 +21,20 @@
 
 int main(int argc, char **argv)
 {
-    int opt, init = 0; unsigned long n = 0, rate = 2000;
-    while ((opt = getopt(argc, argv, "in:r:")) != -1) {
+    int opt, init = 0, other = 0; unsigned long n = 0, rate = 2000;
+    while ((opt = getopt(argc, argv, "iVn:r:")) != -1) {
         if (opt == 'i') init = 1;
+        else if (opt == 'V') other = 1;
         else if (opt == 'n') n = strtoul(optarg, NULL, 0);
         else if (opt == 'r') rate = strtoul(optarg, NULL, 0);
-        else { fprintf(stderr, "usage: %s -i | -n N [-r rate]\n", argv[0]); return 2; }
+        else { fprintf(stderr, "usage: %s -i [-V] | -n N [-r rate]\n", argv[0]); return 2; }
     }
-    if (init) return rs_state_create() && rs_dev_map(1) ? 0 : 1;
+    if (init) {
+        struct rs_state *s = rs_state_create();
+        if (!s || !rs_dev_map(1)) return 1;
+        if (other) s->version = RS_VERSION + 1;
+        return 0;
+    }
     if (n == 0 || n > RS_DEV_MAX || rate == 0) { fprintf(stderr, "rs-client: -n 1..%u and -r > 0\n", RS_DEV_MAX); return 2; }
 
     struct rs_state *s = rs_state_open();

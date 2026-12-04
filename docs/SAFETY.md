@@ -13,7 +13,8 @@ spreading to the other.
 
 **Spatial (memory):**
 - `phoenix-fe` and `phoenix-be` are separate processes with separate address spaces. A wild pointer
-  in one can't write to the other's memory.
+  in one can't write to the other's private memory. It **can** write to the one object both map
+  read-write, the shared state below, which is why each side treats that object as untrusted.
 - Under [`config/phoenix-secpol.txt`](../config/phoenix-secpol.txt) the front end's type `phx_fe_t`
   has no hardware ability at all: no I/O privity, no interrupts, no physical memory. A bug in its
   client-message parsing can't reach the controller. The back end drops its own hardware abilities
@@ -42,7 +43,7 @@ front end). Each side reads what the other writes, so each must treat it as untr
 
 **Temporal (CPU time):** the back end runs at priority 10. In the kernel-trace test, four busy loops
 at priority 9 (one per CPU) did not stretch recovery
-([DESIGN.md › Kernel trace](DESIGN.md#kernel-trace-proof-of-bounded-recovery)). That covers
+([DESIGN.md › Kernel trace](DESIGN.md#kernel-trace-measurement-of-recovery-time)). That covers
 lower-priority load only. Phoenix doesn't use adaptive partitioning, so a runaway thread at the same
 or higher priority could still starve it. CPU budgets would be the next step.
 
@@ -50,7 +51,7 @@ or higher priority could still starve it. CPU budgets would be the next step.
 
 | fault | how it is detected | reaction | measured result (QEMU) |
 |---|---|---|---|
-| back end crashes (any signal, any point) | QPLMS sees the process die | restart at once, no controller reset, resume from shared memory | 0 lost / 0 dup / 0 corrupt over 1173 kills at 7 exact windows and 836 random ones |
+| back end killed (SIGKILL at 7 exact points in the RX and TX paths, and at random points) | QPLMS sees the process die | restart at once, no controller reset, resume from shared memory | 0 lost / 0 dup / 0 corrupt over 1173 kills at the 7 points and 836 at random points, at the tested rates |
 | back end hangs (RX or TX side stuck) | progress-only heartbeat stops; QPLMS misses 2 × 100 ms | SIGKILL, then the same restart | 0 lost / 0 dup |
 | controller wedged (TX never completes) | 1 s hardware-wait budget runs out, twice | restart, then controller reset, then alarm (QPLMS FAULT) | one wedge: 0 TX lost; permanent wedge: alarm after 3 resets, RX keeps flowing |
 | poison frame (crashes every back end that handles it) | crash-loop guard: back ends keep dying in the same direction with no progress past a snapshot (`-p`, default 3) | drop that one frame, log it | the frames before and after it delivered |
@@ -63,7 +64,8 @@ faults in QPLMS, procnto or the hypervisor; real-silicon timing.
 
 ## 3. Measured recovery times
 
-From fault to serving again, on the QEMU VM:
+From fault to serving again, on the QEMU VM. These are the largest values **seen** in the runs
+listed, not proven bounds and not a worst-case execution time analysis:
 
 | fault | detection | reaction | total | source |
 |---|---|---|---|---|
@@ -76,7 +78,8 @@ by QPLMS's monitor interval (100 ms is its documented minimum), not by Phoenix.
 
 ## 4. How these numbers would feed a timing budget (illustration only)
 
-ISO 26262 asks that a fault be detected (fault detection time interval, FDTI) and reacted to (fault
+Phoenix has no assumed ASIL and is not developed as a Safety Element out of Context; the following
+only shows how its numbers would be used. ISO 26262 asks that a fault be detected (fault detection time interval, FDTI) and reacted to (fault
 reaction time interval, FRTI) within the fault tolerant time interval (FTTI) of the safety goal it
 could violate: **FDTI + FRTI ≤ FTTI**. The FTTI comes from the vehicle-level hazard analysis, not
 from the driver.
@@ -100,7 +103,8 @@ to have its own deadline monitoring and safe state.
 - a safety-certified OS build and toolchain, and a development process to match;
 - tests on real controllers and a real bus, with timing measured there;
 - a shared-memory fuzzer, plus a review of every field one side reads from the other;
+- evidence for the heartbeat monitor's diagnostic coverage (which stuck states it can and can't see);
 - CPU budgets (adaptive partitioning) for temporal isolation;
 - bus-off and error-state handling;
-- a hazard analysis that sets the FTTIs and the thresholds (stall budget, reset counts), which
+- an assumed ASIL, and a hazard analysis that sets the FTTIs and the thresholds (stall budget, reset counts), which
   today are untuned defaults.

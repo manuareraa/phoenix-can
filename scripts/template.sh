@@ -8,12 +8,15 @@
 #   0  no faults
 #   1-3  rs-be SIGKILLs itself at every 150th pass of each crash window (after_journal, after_issue,
 #        after_done): 0 lost / 0 duplicated / 0 bad, and the recovery branch for that window was taken
-#   4  random kill -9 from outside while it serves
+#   4  random kill -9 from outside while it serves. RS_SLOW_US=300 widens the after_journal and
+#      after_issue windows so most kills land inside them; at least 3 must take a recovery branch
 #   5  hang (spin) at every 400th pass: the QPLMS heartbeat must catch it; 0 lost / 0 duplicated
 #   6  NEGATIVE CONTROL: RS_NAIVE=1 (recovery resends without asking the device) + crash after_issue:
 #      must show duplicates, or the test cannot see the bug the pattern prevents
-#   7  least privilege: every rs-be switched to type rs_be_run_t; I/O privity refused
-#   8  an incompatible state object is refused, not wiped
+#   7  least privilege: every rs-be held I/O privity during set-up (the policy grants io), switched
+#      to type rs_be_run_t, and then found I/O privity refused
+#   8  an object made by another build (layout version + 1) is refused once and not wiped; an
+#      object whose creator never finished it (magic 0) is waited for, then refused, not wiped
 # The template policy replaces the Phoenix one while this runs; Phoenix's policy is pushed back at exit.
 # Logs every step to logs/template-<time>.log.
 set -uo pipefail
@@ -79,8 +82,10 @@ done
 
 step "4: random kill -9 from outside"
 SL=""; for i in $(seq 1 15); do SL="$SL sleep 0.$((RANDOM % 15 + 10)); slay -f -9 rs-be;"; done
-R4="$(run_case kill "" "sudo sh -c '$SL'")"; echo "$R4"
-check "4: exactly once across $(field "$R4" restarts) outside kills ($R4)" 'ok "$R4" && [ "$(field "$R4" restarts)" -ge 5 ]'
+R4="$(run_case kill "RS_SLOW_US=300" "sudo sh -c '$SL'")"; echo "$R4"
+REC4=$(( $(field "$R4" rec_done) + $(field "$R4" rec_reissued) ))
+check "4: exactly once across $(field "$R4" restarts) outside kills, $REC4 of them inside a window that needed recovery ($R4)" \
+    'ok "$R4" && [ "$(field "$R4" restarts)" -ge 5 ] && [ "$REC4" -ge 3 ]'
 
 step "5: hang at every 400th pass (after_issue): the QPLMS heartbeat must catch it"
 R5="$(run_case hang "RS_HANG=after_issue:400")"; echo "$R5"
@@ -93,16 +98,23 @@ check "6: without the device check the same crashes duplicate requests (duplicat
 
 step "7: least privilege"
 NSERV=$(cat "$LOG".{c0,after_journal,after_issue,after_done,kill,hang}.belog | grep -c 'serving after')
-NTYPE=$(cat "$LOG".{c0,after_journal,after_issue,after_done,kill,hang}.belog | grep 'serving after' | grep -c 'switched to derived type "run"')
-check "7: all $NSERV back-end starts switched to rs_be_run_t ($NTYPE of them) and found I/O privity refused" '[ "$NSERV" -ge 50 ] && [ "$NSERV" = "$NTYPE" ]'
+NTYPE=$(cat "$LOG".{c0,after_journal,after_issue,after_done,kill,hang}.belog | grep 'serving after' | grep 'switched to derived type "run"' | grep -c 'I/O privity held before, refused after')
+check "7: all $NSERV back-end starts held I/O privity in set-up, switched to rs_be_run_t and then found it refused ($NTYPE of them)" '[ "$NSERV" -ge 50 ] && [ "$NSERV" = "$NTYPE" ]'
 
-step "8: an incompatible state object is refused, not wiped"
+step "8a: an object made by another build is refused once, not wiped"
 rs_stop
-OUT8="$(vm "cd /tmp; sudo ./rs-client -i; sudo dd if=/dev/zero of=/dev/shmem/rs-state0 bs=16 count=1 conv=notrunc 2>/dev/null
+OUT8="$(vm "cd /tmp; sudo ./rs-client -i -V
     A=\$(sudo cksum /dev/shmem/rs-state0 | cut -d' ' -f1); sudo ./rs-be; echo rc=\$?
     B=\$(sudo cksum /dev/shmem/rs-state0 | cut -d' ' -f1); [ \"\$A\" = \"\$B\" ] && echo unchanged")"
 echo "$OUT8"
-check "8: rs-be exits 1 and leaves the object untouched" 'echo "$OUT8" | grep -q "refusing" && echo "$OUT8" | grep -q "rc=1" && echo "$OUT8" | grep -q unchanged'
+check "8a: rs-be refuses once, exits 1, leaves the object untouched" '[ "$(echo "$OUT8" | grep -c "refusing")" = 1 ] && echo "$OUT8" | grep -q "rc=1" && echo "$OUT8" | grep -q unchanged'
+
+step "8b: an object whose creator never finished it (header zeroed) is waited for, then refused, not wiped"
+OUT8B="$(vm "cd /tmp; sudo ./rs-client -i; sudo dd if=/dev/zero of=/dev/shmem/rs-state0 bs=16 count=1 conv=notrunc 2>/dev/null
+    A=\$(sudo cksum /dev/shmem/rs-state0 | cut -d' ' -f1); sudo ./rs-be; echo rc=\$?
+    B=\$(sudo cksum /dev/shmem/rs-state0 | cut -d' ' -f1); [ \"\$A\" = \"\$B\" ] && echo unchanged")"
+echo "$OUT8B"
+check "8b: rs-be waits, says not initialised, exits 1, leaves the object untouched" 'echo "$OUT8B" | grep -q "still not initialised" && echo "$OUT8B" | grep -q "rc=1" && echo "$OUT8B" | grep -q unchanged'
 
 step "summary"; grep -E '^(PASS|FAIL) ' "$LOG"
 echo "=== [$(date '+%F %T')] RESULT template: $FAILS failure(s)"

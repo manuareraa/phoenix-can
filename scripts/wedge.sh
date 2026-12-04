@@ -80,7 +80,7 @@ vm "cat /tmp/be0.log" > "$LOG.A.belog"
 step "A: back-end log"; grep -E 'TX hardware wait|escalation|ALARM|guard|serving' "$LOG.A.belog" | tail -14
 HA=$(health); echo "$HA"
 NRES=$(grep -c 'escalation: controller reset' "$LOG.A.belog")
-OUT=$(grep -E '^RESULT tx ' "$LOG.A.harness"); echo "$OUT" | grep -oE 'gap_max_ms=[0-9.]+' | sed 's/^/A: TX outage (largest gap between frames) /'
+grep -E '^LATENCY tx ' "$LOG.A.harness" | grep -oE 'max_us=[0-9.]+' | head -1 | sed 's/^/A: TX outage = largest send-to-receive latency of any TX frame, /'
 check "A tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors, 0 unknown ($(grep -E "^RESULT tx " "$LOG.A.harness"))" "result_ok '$LOG.A.harness' tx"
 check "A rx: lost <= 1 (the 1 reset), 0 dup / corrupt / unknown, losses flagged by E2E ($(grep -E "^RESULT rx " "$LOG.A.harness"))" "rx_reset_ok '$LOG.A.harness' rx 1"
 check "A: the wedge stalled TX (hw_stalls=$(field "$HA" hw_stalls))" '[ "$(field "$HA" hw_stalls)" -ge 1 ]'
