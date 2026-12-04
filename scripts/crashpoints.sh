@@ -42,7 +42,7 @@ step "summary"; grep -E '^RESULT (mutant=1 )?point=|^BACKEND point=' "$LOG"
 # Verdict (exit code): every RESULT line 0 lost / 0 dup / 0 corrupt, no crash-loop guard drop,
 # every point really fired (restarts > 0; a mistyped point name is ignored by the back end and
 # would otherwise pass with no kills), and a guard line for every run. With MUTANT=1 failures are the expected outcome, so the verdict is inverted.
-BAD=$(grep -E '^RESULT (mutant=1 )?point=' "$LOG" | grep -cvE ' lost=0 duplicated=0 corrupt=0 ')
+BAD=$(grep -E '^RESULT (mutant=1 )?point=' "$LOG" | grep -cvE ' lost=0 duplicated=0 corrupt=0 .* unknown=0( |$)')
 DROPS=$(grep -E '^guard:' "$LOG" | grep -cv 'drops rx 0 tx 0, fifo flushes 0')
 RUNS=$(grep -cE '^RESULT (mutant=1 )?point=' "$LOG")
 # (the summary above echoes BACKEND lines into the log again: count each line once)

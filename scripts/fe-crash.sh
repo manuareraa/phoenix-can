@@ -37,7 +37,7 @@ step "summary"; grep -E '^RESULT victim=fe|^LATENCY|^frontend:|deaths' "$LOG"
 # line), and the back end never restarted. Duplicates are allowed in both directions (see
 # docs/DESIGN.md "Front-end restart": a crash between a reply and its commit can hand an RX frame
 # out twice; a client resends a TX frame whose reply died with the front end).
-BAD=$(grep -E '^RESULT victim=fe' "$LOG" | grep -cvE ' lost=0 duplicated=[0-9]+ corrupt=0 client_errors=[1-9]')
+BAD=$(grep -E '^RESULT victim=fe' "$LOG" | grep -cvE ' lost=0 duplicated=[0-9]+ corrupt=0 client_errors=[1-9][0-9]* .* unknown=0( |$)')
 RUNS=$(grep -cE '^RESULT victim=fe' "$LOG")
 BED=$(grep -E '^back-end deaths: ' "$LOG" | tail -1 | grep -oE '[0-9]+$')
 step "RESULT fe-crash: $RUNS result line(s), $BAD with loss/corrupt, back-end deaths ${BED:-?}"

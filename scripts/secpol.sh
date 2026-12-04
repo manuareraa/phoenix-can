@@ -100,10 +100,10 @@ for tgt in be fe; do
     for d in rx tx; do
         L=$(grep -E "^RESULT $d " "$LOG.$tgt.harness")
         if [ "$tgt" = be ]; then
-            check "3 kill-be $d: 0 lost, 0 duplicated, 0 corrupt, 0 client errors ($L)" "echo '$L' | grep -qE 'sent=[1-9][0-9]* .*lost=0 duplicated=0 corrupt=0 client_errors=0'"
+            check "3 kill-be $d: 0 lost, 0 duplicated, 0 corrupt, 0 client errors ($L)" "echo '$L' | grep -qE 'sent=[1-9][0-9]* .*lost=0 duplicated=0 corrupt=0 client_errors=0 .* unknown=0( |\$)'"
         else   # same verdict as scripts/fe-crash.sh: clients see a front-end crash (their fd breaks,
                # they reopen) and may get a duplicate, but nothing is lost or corrupt
-            check "3 kill-fe $d: 0 lost, 0 corrupt ($L)" "echo '$L' | grep -qE 'sent=[1-9][0-9]* .*lost=0 duplicated=[0-9]+ corrupt=0 client_errors=[0-9]+'"
+            check "3 kill-fe $d: 0 lost, 0 corrupt ($L)" "echo '$L' | grep -qE 'sent=[1-9][0-9]* .*lost=0 duplicated=[0-9]+ corrupt=0 client_errors=[0-9]+ .* unknown=0( |\$)'"
         fi
     done
     if [ "$tgt" = fe ]; then   # the kills must have been seen by clients in at least one direction
@@ -130,7 +130,7 @@ DROP=$(vm "grep -c 'privilege dropped after set-up (security type switched to de
 check "3 least privilege: every typed back end switched to phx_be_run_t after set-up ($DROP of $NS starts)" '[ "${NS:-0}" -ge 1 ] && [ "${DROP:-0}" -ge "${NS:-0}" ]'
 for d in rx tx; do
     L=$(grep -E "^RESULT $d " "$LOG.hang.harness")
-    check "3 hang $d: 0 lost, 0 duplicated, 0 corrupt, 0 client errors ($L)" "echo '$L' | grep -qE 'sent=[1-9][0-9]* .*lost=0 duplicated=0 corrupt=0 client_errors=0'"
+    check "3 hang $d: 0 lost, 0 duplicated, 0 corrupt, 0 client errors ($L)" "echo '$L' | grep -qE 'sent=[1-9][0-9]* .*lost=0 duplicated=0 corrupt=0 client_errors=0 .* unknown=0( |\$)'"
 done
 
 step "4) what the Phoenix types used, and any denial, per secpolmonitor during step 3"

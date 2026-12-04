@@ -97,7 +97,7 @@ check "back end ran software v2 after the update ($V2N start(s))" '[ "${V2N:-0}"
 check "back end ran software v1 again after the rollback (last: $LASTV)" '[ "$LASTV" = "software v1" ]'
 for d in rx tx; do
     L=$(grep -E "^RESULT $d " "$LOG.harness")
-    check "$d: 0 lost, 0 duplicated, 0 corrupt, 0 client errors ($L)" "echo '$L' | grep -qE 'sent=[1-9][0-9]* .*lost=0 duplicated=0 corrupt=0 client_errors=0'"
+    check "$d: 0 lost, 0 duplicated, 0 corrupt, 0 client errors ($L)" "echo '$L' | grep -qE 'sent=[1-9][0-9]* .*lost=0 duplicated=0 corrupt=0 client_errors=0 .* unknown=0( |\$)'"
 done
 vm "grep -oE 'recovery took [0-9.]+ ms' $BELOG | tail -3"
 sup_stop

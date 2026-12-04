@@ -75,7 +75,7 @@ for pn in $POINTS; do
     check "$pn: hung at least once ($NH) and every finished hang was followed by a restart ($NR)" '[ "$NH" -ge 1 ] && [ "$NR" -ge 1 ] && [ $((NH - NR)) -le 1 ]'
     for d in rx tx; do
         L=$(grep -E "^RESULT $d " "$LOG.$pn.harness")
-        check "$pn $d: 0 lost, 0 duplicated, 0 corrupt, 0 client errors ($L)" "echo '$L' | grep -qE 'sent=[1-9][0-9]* .*lost=0 duplicated=0 corrupt=0 client_errors=0'"
+        check "$pn $d: 0 lost, 0 duplicated, 0 corrupt, 0 client errors ($L)" "echo '$L' | grep -qE 'sent=[1-9][0-9]* .*lost=0 duplicated=0 corrupt=0 client_errors=0 .* unknown=0( |\$)'"
     done
 done
 if [ "$SUP" = plms ]; then

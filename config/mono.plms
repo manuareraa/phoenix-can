@@ -2,7 +2,8 @@
 // restarted by QPLMS the moment it dies, exactly as config/phoenix.plms restarts phoenix-be.
 // Kept in its own file so that 'plms -s all /tmp/phoenix.plms' can never start it next to
 // phoenix-be on the same CAN core.
-// Start (as root): plms -v -m 10 -s mono /tmp/mono.plms
+// Start (as root): plms -v -m 10 -s mono /tmp/mono.plms      (resets the core at every start)
+//                  plms -v -m 10 -s mono-nr /tmp/mono.plms   (ctucan-mono -n: no reset, no saved state)
 // No stype: ctucan-mono is a conventional driver with no least-privilege type; untyped processes
 // keep QNX's default behaviour even with config/phoenix-secpol.txt pushed.
 // No monitor task: ctucan-mono has no heartbeat (the baseline only shows what a restart loses).
@@ -11,6 +12,21 @@ component "mono" {
     task "main" {
         command = "/tmp/ctucan-mono"
         args = "-u0"
+        options = ["PATHNAME"]
+        stderr = "/tmp/drv.log:a"
+        exec()
+    }
+    task "recovery" {
+        repair = "RESTART"
+        max_tries = 2147483647
+        wait_time = 0
+    }
+}
+
+component "mono-nr" {
+    task "main" {
+        command = "/tmp/ctucan-mono"
+        args = "-u0 -n"             // the fairer baseline: an enabled core is not reset on restart
         options = ["PATHNAME"]
         stderr = "/tmp/drv.log:a"
         exec()

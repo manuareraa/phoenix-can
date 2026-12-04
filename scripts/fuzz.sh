@@ -23,7 +23,7 @@ step "summary"; grep -E '^FUZZ|fuzz_exit|^RESULT|processes|deaths' "$LOG"
 # Verdict: front end still running, back end never died, exact traffic afterwards.
 PROCS=$(grep -oE '^phoenix-fe processes: [0-9]+' "$LOG" | grep -oE '[0-9]+$' | tail -1)
 BED=$(grep -oE '^back-end deaths: [0-9]+' "$LOG" | grep -oE '[0-9]+$' | tail -1)
-BAD=$(grep -E '^RESULT' "$LOG" | grep -cvE ' lost=0 duplicated=0 corrupt=0 ')
+BAD=$(grep -E '^RESULT' "$LOG" | grep -cvE ' lost=0 duplicated=0 corrupt=0 .* unknown=0( |$)')
 RUNS=$(grep -cE '^RESULT' "$LOG")
 step "RESULT fuzz: front ends ${PROCS:-?}, back-end deaths ${BED:-?}, $BAD of $RUNS traffic line(s) inexact"
 [ "${PROCS:-0}" -eq 1 ] && [ "${BED:-1}" -eq 0 ] && [ "$RUNS" -gt 0 ] && [ "$BAD" -eq 0 ]

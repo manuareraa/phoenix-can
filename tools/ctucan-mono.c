@@ -1,8 +1,11 @@
 /*
  * ctucan-mono: the BASELINE. A conventional single-process driver built from the same code:
  * resource manager and hardware access in one process, state in private memory, and the core
- * is reset at every start. This is what a plain HAM restart gives you.
- *   ctucan-mono [-u unit] [-c core] [-q]
+ * is reset at every start. This is what a plain HAM or QPLMS restart gives you.
+ *   ctucan-mono [-u unit] [-c core] [-n] [-q]
+ *   -n: do not reset a core that is already enabled (a fairer baseline: nothing in the FIFO is thrown
+ *       away, but the driver has no saved state, so a frame cut mid-read leaves the FIFO misaligned
+ *       and a TX frame in flight is unknown).
  * SPDX-License-Identifier: Apache-2.0
  */
 #include <stdio.h>
@@ -20,11 +23,12 @@ static void *be_thread(void *arg) { (void)arg; be_run(s, &o); exit(1); }
 int main(int argc, char **argv)
 {
     unsigned unit = 0; int opt;
-    while ((opt = getopt(argc, argv, "u:c:q")) != -1) {
+    while ((opt = getopt(argc, argv, "u:c:nq")) != -1) {
         if (opt == 'u') unit = (unsigned)strtoul(optarg, NULL, 0);
         else if (opt == 'c') o.core = atoi(optarg);
         else if (opt == 'q') o.quiet = 1;
-        else { fprintf(stderr, "usage: %s [-u unit] [-c core] [-q]\n", argv[0]); return 2; }
+        else if (opt == 'n') { o.reset_always = 0; o.reuse_hw = 1; }
+        else { fprintf(stderr, "usage: %s [-u unit] [-c core] [-n] [-q]\n", argv[0]); return 2; }
     }
     s = malloc(sizeof(*s));               /* private: dies with the process, like any driver's state */
     if (!s) return 1;

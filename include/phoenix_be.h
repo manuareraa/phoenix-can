@@ -12,6 +12,8 @@
 struct be_opts {
     int core;          /* CTU core index on the card */
     int reset_always;  /* 1 = behave like a conventional driver: reset the core at every start */
+    int reuse_hw;      /* 1 = baseline without the reset (ctucan-mono -n): keep an enabled core as it is,
+                          but with no saved state to recover from (private memory died with the process) */
     int quiet;
     int loop_n;        /* crash-loop guard: act after this many no-progress restarts in a row; 0 = off */
 };

@@ -1,5 +1,5 @@
 # Supervisor helpers shared by the test scripts (sourced, not run). Needs $V, $ROOT, $QNX_SDP and vm().
-#   SUP=plms  QNX's Process Launch and Monitor Service (QPLMS), the HAM replacement in QNX 8.0:
+#   SUP=plms  QNX's Process Launch and Monitor Service (QPLMS); QNX 8.0 documents migrating from HAM/HAF to it:
 #             plms starts /tmp/phoenix-be -u0 -c0 from config/phoenix.plms, restarts it on death
 #             and, with the watchdog on, kills and restarts it when its heartbeat stops (a hang).
 #   SUP=sup   our minimal phoenix-sup (restart on death only).

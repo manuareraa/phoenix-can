@@ -262,7 +262,9 @@ Same load, same kill schedule (`kill -9` on the hardware process), three set-ups
 1. **none**: a conventional single-process driver, no supervisor;
 2. **restart**: the same conventional driver restarted at once by QPLMS, HAM or `phoenix-sup`:
    clients reconnect, the core is reset;
-3. **phoenix**: front end + back end + supervisor.
+3. **noreset**: the same one-process driver restarted at once, but it does **not** reset an
+   enabled core (`ctucan-mono -n`); see [A fairer baseline](#a-fairer-baseline-no-reset-e2e-and-on-time-views);
+4. **phoenix**: front end + back end + supervisor.
 
 Reported per set-up: frames lost, frames duplicated, clients that saw an error, and the
 longest gap in service around a kill.
@@ -321,6 +323,68 @@ Raw logs that are not results: `compare-20261204-091506.log` is an early run fro
 one-MOVS RX fix and with a harness bug that voided its TX column (TX lost 29898 in **both**
 modes); its RX column (Phoenix lost 45 over 40 kills) is the "before" number for that fix; `compare-20261204-101834.log` is the no-kill latency
 run (`-k 0`), so nothing is lost in any set-up.
+
+## A fairer baseline: no reset, E2E and on-time views
+
+A reviewer's fair point: the "restart" baseline resets the core on every start, and that reset is
+what throws away the FIFO. So is Phoenix only beating a reset? To check, `compare.sh` now runs a
+fourth set-up, **noreset**: the same one-process driver (`ctucan-mono -n`, QPLMS component
+`mono-nr` in `config/mono.plms`) that keeps an enabled core as it is and reads on from whatever
+the FIFO holds. What it does not have is Phoenix's saved state (that died with the process's
+private memory) or Phoenix's split (so clients still lose their file descriptors).
+
+The harness now also reports two receiver-side views next to the exact frame counts:
+
+- **E2E** (`E2E ... faults faults_per_kill`): the check an AUTOSAR-E2E-style receiver would run on
+  the arrival order. Each frame's sequence number is a counter: +1 is OK, a jump of up to 2 is
+  "OK, some lost", a bigger jump is WRONG_SEQUENCE, 0 or backwards is REPEATED, and a frame whose
+  bytes fail the check or whose ID nobody sent counts as an integrity failure. Faults =
+  wrong sequence + repeated + integrity failures. This is modelled on the E2E counter check; it
+  is not an AUTOSAR implementation. `-E` sets the allowed jump.
+- **ONTIME** (`-D ms`, default 10 ms): the share of all frames sent that reached the receiver
+  within the deadline. A lost frame counts as never on time.
+- `RESULT` lines gained `unknown=` (frames with an ID nobody sent), and every script that checks
+  Phoenix is exact now also requires `unknown=0`.
+
+| run (QPLMS) | set-up | RX lost | TX lost | client errors | RX E2E faults (per kill) | RX on time ≤10 ms | RX after-kill p50 | RX normal p99 |
+|---|---|---|---|---|---|---|---|---|
+| FD 64 B, 2500/s, 20000 each way, 36 kills | restart | 651 | 36 | 36 RX / 24 TX | 36 (1.00) | 96.7% | 0.84 ms | 1.25 ms |
+| | noreset | 281 | 37 | 36 RX / 24 TX | **513 (14.25)**: 499 garbage frames + 14 jumps | 98.6% | 5.20 ms | 3.87 ms |
+| | **phoenix** | **0** | **0** | **0** | **0** | **100%** | 5.95 ms | 4.83 ms |
+| classic 8 B, 2000/s, 10000 each way, 8 kills | restart | 90 | 3 | 8 / 8 | 8 (1.00) | 99.1% | | |
+| | noreset | 3 | 2 | 8 / 8 | 4 (0.50): 4 garbage frames | 99.97% | | |
+| | **phoenix** | **0** | **0** | **0** | **0** | **100%** | | |
+
+Logs: `compare-20261204-160010.log` (FD) and `compare-20261204-160303.log` (classic). TX E2E
+faults: restart 12 and 1, noreset 13 and 0, Phoenix 0 and 0.
+
+What this shows:
+
+1. **Not resetting is better than resetting, but not enough.** noreset keeps most of the FIFO,
+   so it loses fewer frames (281 vs 651 RX in the FD run; 3 vs 90 in the classic run). But a kill
+   that lands in the middle of reading a frame leaves the FIFO's read pointer inside that frame,
+   and the new process, with no saved state, reads the rest of it as the start of a new frame.
+   That turns into **garbage frames with IDs nobody sent** (the count is measured [V]; that this
+   misaligned read is the cause is our reading of it [I]) (499 in the FD run, 4 in the classic
+   run) until it happens to line up again. To an E2E receiver that is worse than a loss: 14.25
+   faults per kill against 1.00 for the plain restart. Phoenix avoids it because its saved
+   count of words already read says exactly where the cut frame stands (see
+   [Recovery without resetting](#recovery-without-resetting-the-controller)).
+2. **Clients still see every crash** in both one-process set-ups (one error and a reconnect per
+   kill, both ways). Only the split removes that.
+3. **The latency cost is the price of not losing frames, not of Phoenix.** noreset's RX after-kill
+   median (5.20 ms) and normal p99 (3.87 ms) are close to Phoenix's (5.95 / 4.83 ms), because both
+   deliver the frames that waited in the FIFO during the restart. The plain restart looks fast
+   only because it counts survivors: the frames that would have been late are the ones it threw
+   away. The on-time view counts every frame sent, and there Phoenix is the only set-up with
+   100%.
+4. The classic run is kinder to noreset (an 8 B frame is 6 FIFO words against 20 for a 64 B frame,
+   so a kill lands mid-frame less often). Its remaining cost there is the client errors and a few garbage frames.
+
+Limits: one run of each, on QEMU; the on-time view uses the VM's clock (`CLOCK_MONOTONIC`) and
+QEMU ignores bit timing, so the 10 ms deadline is a software-path number. The `restart` set-up
+stays in every run and in the verdict (it is what a conventional driver does); `noreset` is
+reported, not judged.
 
 ## Latency (`phoenix-harness`, same VM, 2026-12-04)
 
@@ -481,6 +545,12 @@ Once the core is mapped and the interrupt attached, `be_drop_priv` (`src/phoenix
 2. switches the process to its derived type (`secpol_transition_type(NULL, NULL, 0)`, with
    `derive_type phx_be_t run phx_be_run_t;` in the policy);
 3. checks that `ThreadCtl(_NTO_TCTL_IO)` is now refused, and logs it.
+
+Only `scripts/secpol.sh` loads the policy. Every other test runs without it, so there
+`secpol_transition_type` fails and the back end logs `no type change (Security type invalid):
+io ability denied and locked`: it falls back to `procmgr_ability(DENY|LOCK)` for I/O, which is
+the expected path on a system with no policy loaded [V: the message, `src/phoenix_be.c`
+`be_drop_priv`; that the missing policy is the reason is our reading [I]].
 
 Why not `procmgr_ability(DENY|LOCK, AID_IO)`: we tried it first. It works on an untyped process,
 but under a policy type it returns EOK and leaves the policy-granted ability in place [V, tested

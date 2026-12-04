@@ -589,7 +589,7 @@ int be_run(struct ph_shm *s, const struct be_opts *o)
     for (unsigned i = 0; i < PH_STAGE_MAX; i++) __atomic_fetch_add(&s->st_words[i], 0, __ATOMIC_RELAXED);
 
     uint32_t mode = ctu_rd(b.core, CTU_MODE);
-    if (o->reset_always || !(mode & CTU_SET_ENA) || !atomic_load(&s->core_init)) {
+    if (o->reset_always || !(mode & CTU_SET_ENA) || (!atomic_load(&s->core_init) && !o->reuse_hw)) {
         /* A conventional driver start, or no back end has reset the core for this shared memory
          * yet (the core may still be enabled from an earlier run, mid-frame, with no staging to
          * match; a flag, not gen == 1, so a first start that failed early still counts): reset and
@@ -603,6 +603,12 @@ int be_run(struct ph_shm *s, const struct be_opts *o)
         snap_take(&b);
         atomic_store(&s->core_init, 1);
         logf_(&b, "core reset and enabled");
+    } else if (!atomic_load(&s->core_init)) {
+        /* ctucan-mono -n: a conventional driver that simply does not reset an enabled core. Its state
+         * died with the last process, so there is nothing to recover from: whatever the core holds
+         * (a FIFO with a half-read frame, a TX buffer in any state) is taken as it is. */
+        atomic_store(&s->core_init, 1);
+        logf_(&b, "core already enabled: no reset, no saved state (FIFO holds %u frame(s))", ctu_rx_pending(b.core));
     } else {
         logf_(&b, "core already enabled: recovering without reset (FIFO holds %u frame(s))", ctu_rx_pending(b.core));
         loop_guard(&b);

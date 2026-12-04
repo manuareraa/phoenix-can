@@ -112,7 +112,7 @@ run(){
     check "$name: no trace events dropped during any recovery window" '! grep -q TRACE_DROPPED "$LOG.$name.kills"'
     for d in rx tx; do
         local L; L=$(grep -E "^RESULT $d " "$LOG.$name.harness")
-        check "$name $d: 0 lost, 0 duplicated, 0 corrupt, 0 client errors ($L)" "echo '$L' | grep -qE 'sent=[1-9][0-9]* .*lost=0 duplicated=0 corrupt=0 client_errors=0'"
+        check "$name $d: 0 lost, 0 duplicated, 0 corrupt, 0 client errors ($L)" "echo '$L' | grep -qE 'sent=[1-9][0-9]* .*lost=0 duplicated=0 corrupt=0 client_errors=0 .* unknown=0( |\$)'"
     done
     [ "$TYPED" = 1 ] && check "$name: back end ran typed (phx_be_t, then phx_be_run_t) and front end as phx_fe_t" 'grep -qE "phx_be_(run_)?t .*phoenix-be" "$LOG.$name.types" && grep -q "phx_fe_t .*phoenix-fe" "$LOG.$name.types"'
     [ "$load" = 1 ] && check "$name: $NCPU CPU hogs were running during the run" '[ "$(tail -1 "$LOG.$name.hogs" | tr -d " \r")" -ge "$NCPU" ]'

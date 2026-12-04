@@ -2,7 +2,7 @@
  * phoenix-harness: kill -9 the driver's hardware process under load and count what clients see.
  *
  *   sudo phoenix-harness -m phoenix|mono [-u unit] [-n frames] [-r rate_hz] [-k kills]
- *                        [-K kill_every_ms] [-W warmup_ms] [-f] [-T be|fe]
+ *                        [-K kill_every_ms] [-W warmup_ms] [-f] [-T be|fe] [-E max_delta] [-D ontime_ms]
  *   -T fe: kill the front end (phoenix-fe) instead of the back end; needs a supervisor for it.
  *
  * The driver stack must already be running on core 0 (scripts/compare.sh starts it).
@@ -15,6 +15,14 @@
  *     shared memory; mono: the ctucan-mono process).
  * Every frame carries its sequence number, so loss, duplication and corruption are exact.
  * Frames are released on a fixed schedule, so per-frame latency (arrival - release) is exact too.
+ * Two receiver views on top of the exact counts (lines E2E and ONTIME):
+ *   E2E: what an AUTOSAR-E2E-style receiver would flag, frame by frame in arrival order, using the
+ *        sequence number as its counter (modelled on the E2E counter check, not an AUTOSAR
+ *        implementation): a repeat, a jump bigger than max_delta (default 2: one lost frame is
+ *        tolerated), or a failed integrity check (bad payload or an ID nobody sent).
+ *   ONTIME: of all frames sent, how many arrived within D ms of release (-D, default 10). A lost
+ *        frame counts as never on time, so this is the fair latency view: the plain latency lines
+ *        only cover frames that arrived at all.
  * SPDX-License-Identifier: Apache-2.0
  */
 #include <stdio.h>
@@ -56,7 +64,12 @@ static struct {
     struct ph_shm *shm;
     uint32_t   id_rx, id_tx, nonce;       /* per run, see ID_RXBASE */
     unsigned   rx_stale, tx_stale;
+    unsigned   rx_unknown, tx_unknown;    /* frames with an ID nobody sent: garbage made by the driver */
+    uint32_t  *rx_order, *tx_order; unsigned rx_norder, tx_norder, order_cap;   /* seqs in arrival order */
+    unsigned   e2e_max_delta, ontime_ms;
 } H;
+
+static void order_add(uint32_t *v, unsigned *n, uint32_t seq) { if (*n < H.order_cap) v[(*n)++] = seq; }
 
 static uint64_t period_ns(void) { return 1000000000ull / H.rate; }
 
@@ -98,8 +111,9 @@ static void peer_drain(volatile uint8_t *core)
     while (ctu_recv(core, &g)) {
         uint32_t seq;
         if ((g.id & ~ID_RUNMASK) == ID_TXBASE && g.id != H.id_tx) { H.tx_stale++; continue; }
-        if (g.id != H.id_tx) continue;
+        if (g.id != H.id_tx) { H.tx_unknown++; continue; }
         if (!check_payload(g.data, g.len, &seq) || seq >= H.n) { H.tx_corrupt++; continue; }
+        order_add(H.tx_order, &H.tx_norder, seq);
         if (H.tx_count[seq]++ == 0) H.tx_first_ns[seq] = ph_now_ns();
         H.tx_last_ns = ph_now_ns();
     }
@@ -157,8 +171,9 @@ static void *client_rx_thread(void *arg)
         uint32_t seq;
         uint32_t id = m.mid & 0x7FF;
         if ((id & ~ID_RUNMASK) == ID_RXBASE && id != H.id_rx) { H.rx_stale++; continue; }
-        if (id != H.id_rx) continue;
+        if (id != H.id_rx) { H.rx_unknown++; continue; }
         if (!check_payload(m.dat, m.len, &seq) || seq >= H.n) { H.rx_corrupt++; continue; }
+        order_add(H.rx_order, &H.rx_norder, seq);
         uint64_t t = ph_now_ns();
         if (H.rx_count[seq]++ == 0) H.rx_first_ns[seq] = t;
         H.rx_last_ns = t;
@@ -290,7 +305,7 @@ static void latency(const char *dir, const uint32_t *count, const uint64_t *firs
 }
 
 static void tally(const char *dir, const uint32_t *count, const uint64_t *first, unsigned sent,
-                  unsigned corrupt, unsigned errors)
+                  unsigned corrupt, unsigned errors, unsigned unknown)
 {
     unsigned uniq = 0, dup = 0, lost = 0;
     for (unsigned i = 0; i < sent; i++) {
@@ -310,16 +325,55 @@ static void tally(const char *dir, const uint32_t *count, const uint64_t *first,
         if (g > gmax) gmax = g;
         gsum += g; gn++;
     }
+    /* unknown= (frames with an ID nobody sent) goes last so the "lost=0 duplicated=0 corrupt=0 client_errors=0"
+     * pattern the scripts grep for is unchanged; scripts that must also see unknown=0 check it separately. */
     printf("RESULT %s mode=%s sent=%u delivered=%u lost=%u duplicated=%u corrupt=%u client_errors=%u "
-           "gap_max_ms=%.2f gap_mean_ms=%.2f\n",
-           dir, H.mono ? "mono" : "phoenix", sent, uniq, lost, dup, corrupt, errors, gmax, gn ? gsum / gn : 0.0);
+           "gap_max_ms=%.2f gap_mean_ms=%.2f unknown=%u\n",
+           dir, H.mono ? "mono" : "phoenix", sent, uniq, lost, dup, corrupt, errors, gmax, gn ? gsum / gn : 0.0, unknown);
+}
+
+/* E2E-style receiver over the arrival order (see the top of this file). AUTOSAR E2E counter check
+ * states: OK (delta 1), OK_SOME_LOST (1 < delta <= max_delta), WRONG_SEQUENCE (delta > max_delta),
+ * REPEATED (delta 0); a counter going backwards is also flagged (as repeated: old data again).
+ * Integrity failures are frames that failed the payload check or carried an ID nobody sent. */
+static void e2e(const char *dir, const uint32_t *v, unsigned n, unsigned corrupt, unsigned unknown)
+{
+    unsigned ok = 0, ok_lost = 0, wrong = 0, rep = 0;
+    int64_t last = -1;
+    for (unsigned i = 0; i < n; i++) {
+        int64_t d = last < 0 ? 1 : (int64_t)v[i] - last;
+        if (d == 1) ok++;
+        else if (d <= 0) { rep++; continue; }              /* keep the last good counter */
+        else if (d <= (int64_t)H.e2e_max_delta) ok_lost++;
+        else wrong++;
+        last = v[i];
+    }
+    unsigned faults = wrong + rep + corrupt + unknown;
+    printf("E2E %s max_delta=%u checked=%u ok=%u ok_some_lost=%u wrong_sequence=%u repeated=%u integrity_fail=%u "
+           "faults=%u faults_per_kill=%.2f%s\n", dir, H.e2e_max_delta, n, ok, ok_lost, wrong, rep, corrupt + unknown,
+           faults, H.nkills ? (double)faults / H.nkills : 0.0, n >= H.order_cap ? " (order log full: partial)" : "");
+}
+
+/* Of `sent` frames, how many arrived within ontime_ms of release (lost = never). */
+static void ontime(const char *dir, const uint32_t *count, const uint64_t *first, const uint64_t *released, unsigned sent)
+{
+    unsigned on = 0, late = 0, lost = 0;
+    uint64_t lim = (uint64_t)H.ontime_ms * 1000000ull;
+    for (unsigned i = 0; i < sent; i++) {
+        if (!count[i]) { lost++; continue; }
+        uint64_t rel = released ? released[i] : H.t0 + (uint64_t)i * period_ns();
+        if (first[i] <= rel + lim) on++; else late++;
+    }
+    printf("ONTIME %s deadline_ms=%u sent=%u on_time=%u late=%u lost=%u on_time_pct=%.3f\n",
+           dir, H.ontime_ms, sent, on, late, lost, sent ? 100.0 * on / sent : 0.0);
 }
 
 int main(int argc, char **argv)
 {
     H.unit = 0; H.n = 20000; H.rate = 2000; H.kills = 10; H.kill_every_ms = 800; H.warmup_ms = 1000;
+    H.e2e_max_delta = 2; H.ontime_ms = 10;
     int opt; const char *mode = NULL;
-    while ((opt = getopt(argc, argv, "m:u:n:r:k:K:W:fT:")) != -1) {
+    while ((opt = getopt(argc, argv, "m:u:n:r:k:K:W:fT:E:D:")) != -1) {
         switch (opt) {
         case 'm': mode = optarg; break;
         case 'u': H.unit = (unsigned)strtoul(optarg, NULL, 0); break;
@@ -329,12 +383,14 @@ int main(int argc, char **argv)
         case 'K': H.kill_every_ms = (unsigned)strtoul(optarg, NULL, 0); break;
         case 'W': H.warmup_ms = (unsigned)strtoul(optarg, NULL, 0); break;
         case 'f': H.fd64 = 1; break;
+        case 'E': H.e2e_max_delta = (unsigned)strtoul(optarg, NULL, 0); break;
+        case 'D': H.ontime_ms = (unsigned)strtoul(optarg, NULL, 0); break;
         case 'T': H.kill_fe = strcmp(optarg, "fe") == 0; if (!H.kill_fe && strcmp(optarg, "be")) mode = NULL, optind = argc; break;
         default: mode = NULL; optind = argc; break;
         }
     }
     if (!mode || (strcmp(mode, "phoenix") && strcmp(mode, "mono")) || H.n == 0 || H.rate == 0) {
-        fprintf(stderr, "usage: %s -m phoenix|mono [-u unit] [-n frames] [-r rate_hz] [-k kills] [-K ms] [-W ms] [-f] [-T be|fe]\n", argv[0]);
+        fprintf(stderr, "usage: %s -m phoenix|mono [-u unit] [-n frames] [-r rate_hz] [-k kills] [-K ms] [-W ms] [-f] [-T be|fe] [-E max_delta] [-D ontime_ms]\n", argv[0]);
         return 2;
     }
     H.mono = strcmp(mode, "mono") == 0;
@@ -352,7 +408,9 @@ int main(int argc, char **argv)
 
     H.rx_count = calloc(H.n, sizeof(uint32_t)); H.rx_first_ns = calloc(H.n, sizeof(uint64_t)); H.rx_sent_ns = calloc(H.n, sizeof(uint64_t));
     H.tx_count = calloc(H.n, sizeof(uint32_t)); H.tx_first_ns = calloc(H.n, sizeof(uint64_t));
-    if (!H.rx_count || !H.rx_first_ns || !H.rx_sent_ns || !H.tx_count || !H.tx_first_ns) { printf("FAIL: out of memory\n"); return 1; }
+    H.order_cap = 2 * H.n + 1024;
+    H.rx_order = calloc(H.order_cap, sizeof(uint32_t)); H.tx_order = calloc(H.order_cap, sizeof(uint32_t));
+    if (!H.rx_count || !H.rx_first_ns || !H.rx_sent_ns || !H.tx_count || !H.tx_first_ns || !H.rx_order || !H.tx_order) { printf("FAIL: out of memory\n"); return 1; }
 
     struct ctu_dev d;
     if (ctu_open_flags(&d, pci_attachFlags_e_OWNER | pci_attachFlags_e_MULTI) != 0 || d.ncores < 2) { printf("FAIL: need core 1\n"); return 1; }
@@ -400,10 +458,14 @@ int main(int argc, char **argv)
     if (H.shm)
         printf("guard: crash-loop drops rx %llu tx %llu, fifo flushes %llu\n", (unsigned long long)atomic_load(&H.shm->c_poison_rx),
                (unsigned long long)atomic_load(&H.shm->c_poison_tx), (unsigned long long)atomic_load(&H.shm->c_poison_flush));
-    tally("rx", H.rx_count, H.rx_first_ns, H.rx_sent, H.rx_corrupt, H.rx_errors);
-    tally("tx", H.tx_count, H.tx_first_ns, H.n, H.tx_corrupt, H.tx_errors);
+    tally("rx", H.rx_count, H.rx_first_ns, H.rx_sent, H.rx_corrupt, H.rx_errors, H.rx_unknown);
+    tally("tx", H.tx_count, H.tx_first_ns, H.n, H.tx_corrupt, H.tx_errors, H.tx_unknown);
     latency("rx", H.rx_count, H.rx_first_ns, H.rx_sent_ns, H.rx_sent);
     latency("tx", H.tx_count, H.tx_first_ns, NULL, H.n);
+    e2e("rx", H.rx_order, H.rx_norder, H.rx_corrupt, H.rx_unknown);
+    e2e("tx", H.tx_order, H.tx_norder, H.tx_corrupt, H.tx_unknown);
+    ontime("rx", H.rx_count, H.rx_first_ns, H.rx_sent_ns, H.rx_sent);
+    ontime("tx", H.tx_count, H.tx_first_ns, NULL, H.n);
     fflush(stdout);
     _exit(0);                                           /* the RX client may be blocked in devctl */
 }
