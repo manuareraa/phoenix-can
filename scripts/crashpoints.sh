@@ -9,15 +9,12 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; mkdir -p "$ROOT/logs"
 LOG="$ROOT/logs/crashpoints-$(date +%Y%m%d-%H%M%S).log"
 exec > >(tee -a "$LOG") 2>&1
-VM_SH="${VM_SH:-/home/manuareraa/Manu/github/hackathons/qnx-global/setup/vm.sh}"
-VM_IP="${VM_IP:-$(bash "$VM_SH" ip 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+){3}' | head -1)}"
-V="qnxuser@$VM_IP"
+. "$ROOT/scripts/env.sh"
 ARGS="${*:--n 6000 -r 1500 -k 0}"
 step(){ echo "=== [$(date '+%F %T')] $*"; }
 vm(){ ssh -o BatchMode=yes "$V" "$@"; }
 step "log: $LOG  vm: ${VM_IP:-?}  harness args: $ARGS"
-[ -n "$VM_IP" ] || { echo "FAIL: VM IP unknown (is the VM up?)"; exit 1; }
-step "build"; source ~/qnx800/qnxsdp-env.sh >/dev/null && make -C "$ROOT" >/dev/null || exit 1
+step "build"; source "$QNX_SDP/qnxsdp-env.sh" >/dev/null && make -C "$ROOT" >/dev/null || exit 1
 BE="$ROOT/build/x86_64/phoenix-be"
 if [ "${MUTANT:-0}" = 1 ]; then   # negative control: same tests against a back end with recovery compiled out
     step "MUTANT build: recovery disabled (these runs are expected to FAIL)"

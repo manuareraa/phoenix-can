@@ -24,13 +24,47 @@ Prior art: restartable drivers are an old idea (MINIX 3's reincarnation server, 
 
 Not yet handled for real silicon: bit-timing setup (BTR/BTR_FD) and waiting for bus integration. QEMU ignores both. Also, with more than one frame queued, the core picks buffers by priority, so send order is not guaranteed yet.
 
-## Quick start (QEMU)
-1. Start the QNX 8.0 QEMU image with both CAN cores on one bus:
-   `-object can-bus,id=cb0 -device ctucan_pci,canbus0=cb0,canbus1=cb0`
-2. `scripts/run-on-vm.sh ctucan-probe`: finds the chip over PCI and reads its ID registers.
-3. `scripts/run-on-vm.sh ctucan-loopback -n 1000`: sends 1000 pseudo-random frames each way between the two cores and checks every field and byte. The frames mix classic, FD and RTR, use the full 11- and 29-bit ID ranges and every valid length. One frame is in flight at a time. Add `-i` to wait on the real interrupt (`InterruptAttachEvent` + `InterruptWait`). Each wake must show RXI in the receiving core.
-4. `scripts/run-on-vm.sh ctucan-stress`: adversarial tests, each with PASS/FAIL. They cover ID edges, every DLC, FIFO order, RX overflow and recovery, reset, sending while disabled, FD padding, classic DLC>8, and interrupt on/masked/ack.
-5. `scripts/run-on-vm.sh ctucan-diag`: dumps the core registers after reset, enable and one send.
+## Requirements
+- **QNX SDP 8.0** (the free non-commercial licence works) installed on a Linux host; tested on Ubuntu 24.04 under WSL2 with the SDP in `~/qnx800`. Toolchain: `qcc` (`-Vgcc_ntox86_64`) from the SDP.
+- **Target: the QNX 8.0 x86_64 QEMU image** from the QNX Software Center package `com.qnx.qnx800.quickstart.qemu` (built and started with the SDP's `mkqnximage`), run headless in **QEMU 8.2.2** (Ubuntu 24.04's `qemu-system-x86`) with KVM. Add the two CTU CAN FD cores on one virtual bus, e.g. in `local/snippets/qemu_options.custom` of the image folder:
+  `-object can-bus,id=cb0 -device ctucan_pci,canbus0=cb0,canbus1=cb0`
+  (our image also has `-smp 4 -device kvaser_pci,canbus=cb0 -device edu`; those are not needed).
+- On the target: a user with passwordless `sudo` and SSH key login from the host (the QSTI image's `qnxuser` works). The scripts copy everything they need to `/tmp` on the target, including the SDP's own `canctl`, `ham` and `hamctrl`.
+- The scripts read three settings (see `scripts/env.sh`): `QNX_SDP` (default `~/qnx800`), `VM_IP` (the target's address, required) and `VM_USER` (default `qnxuser`).
+
+Real hardware: none yet. Everything here runs on QEMU's `ctucan_pci` model; see [Not claimed](#not-claimed).
+
+## Build
+```
+source ~/qnx800/qnxsdp-env.sh
+make            # all programs -> build/x86_64/
+```
+`make` builds the Phoenix driver (`phoenix-fe`, `phoenix-be`), the supervisors (`phoenix-sup`, `phoenix-ham`, which links the SDP's `libham` statically), the test programs (`phoenix-harness`, `phoenix-fuzz`, `ctucan-mono`) and the bring-up tools (`ctucan-probe`, `-loopback`, `-stress`, `-diag`, `-rxptr`). `make EXTRA=-DPH_MUTANT_NO_RECOVERY` builds the negative-control back end. Only x86_64 is supported (see [the RX trick](docs/DESIGN.md#rx-exactly-once-on-other-cpus)).
+
+## Quick start: run Phoenix
+One command, using stock QNX tools only (this is also the demo in the video):
+```
+VM_IP=192.168.122.146 scripts/phoenix-demo.sh          # SUP=sup to use phoenix-sup instead of HAM
+```
+It builds, copies the binaries to the target, starts Phoenix on unit 0 with its back end under **QNX HAM**, starts a second Phoenix stack on unit 1 as the other node on the bus, and sends 30 numbered frames from unit 1 while `kill -9`-ing unit 0's back end four times. Then the SDP's unmodified `canctl` reads unit 0: all 30 frames, in order, once each, and `pidin` shows a new back-end process. Expected last lines: `RESULT PASS: 30 frames, in order, no loss, no duplicate, across 4 back-end kills`. Log in `logs/demo-<time>.log`.
+
+By hand on the target (after copying `build/x86_64/*` and the SDP's `canctl` to `/tmp`):
+```
+sudo /tmp/phoenix-fe -c -u0 &                              # front end: /dev/can0/rx0, /dev/can0/tx0
+sudo /tmp/phoenix-sup -- /tmp/phoenix-be -u0 -c0 &        # back end on CTU core 0, restarted when it dies
+#   or with QNX HAM:  sudo ham & ; sudo /tmp/phoenix-ham phoenix-be '/tmp/phoenix-be -u0 -c0'
+/tmp/canctl -u0 -i                                         # stock canctl talks to the resource manager
+/tmp/canctl -u0 -w 0x123,0,hello                           # send (standard ID 0x123)
+/tmp/canctl -u0 -r                                         # blocking read
+sudo kill -9 <phoenix-be pid>                              # clients keep their fds; nothing is lost
+```
+`phoenix-fe -c` is a clean start; without `-c` it reattaches to the existing shared memory (a front-end restart).
+
+## Bring-up tools (QEMU)
+1. `scripts/run-on-vm.sh ctucan-probe`: finds the chip over PCI and reads its ID registers.
+2. `scripts/run-on-vm.sh ctucan-loopback -n 1000`: sends 1000 pseudo-random frames each way between the two cores and checks every field and byte. The frames mix classic, FD and RTR, use the full 11- and 29-bit ID ranges and every valid length. One frame is in flight at a time. Add `-i` to wait on the real interrupt (`InterruptAttachEvent` + `InterruptWait`). Each wake must show RXI in the receiving core.
+3. `scripts/run-on-vm.sh ctucan-stress`: adversarial tests, each with PASS/FAIL. They cover ID edges, every DLC, FIFO order, RX overflow and recovery, reset, sending while disabled, FD padding, classic DLC>8, and interrupt on/masked/ack.
+4. `scripts/run-on-vm.sh ctucan-diag`: dumps the core registers after reset, enable and one send.
 
 Code layout: `include/ctucan_regs.h` (register map), `src/ctucan_hw.c` (PCI attach, reset, send, receive), `tools/` (test programs).
 

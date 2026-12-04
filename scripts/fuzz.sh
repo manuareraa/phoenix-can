@@ -4,12 +4,12 @@
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; mkdir -p "$ROOT/logs"
 LOG="$ROOT/logs/fuzz-$(date +%Y%m%d-%H%M%S).log"; exec > >(tee -a "$LOG") 2>&1
-VM_IP="${VM_IP:-192.168.122.146}"; V="qnxuser@$VM_IP"
+. "$ROOT/scripts/env.sh"
 vm(){ ssh -o BatchMode=yes "$V" "$@" 2>&1 | grep -v -i 'zoxide\|configuration issue\|filing an issue\|_ZO_DOCTOR\|github.com/ajeet'; }
 step(){ echo "=== [$(date '+%F %T')] $*"; }
 SEED="${SEED:-$(date +%s)}"; ITERS="${ITERS:-20000}"
 step "log $LOG seed $SEED iterations $ITERS"
-source ~/qnx800/qnxsdp-env.sh >/dev/null && make -C "$ROOT" >/dev/null || exit 1
+source "$QNX_SDP/qnxsdp-env.sh" >/dev/null && make -C "$ROOT" >/dev/null || exit 1
 vm "mkdir -p /tmp/stage"
 scp -q "$ROOT"/build/x86_64/{phoenix-fe,phoenix-be,phoenix-sup,phoenix-harness,phoenix-fuzz} "$V:/tmp/stage/" && vm "cd /tmp/stage && for f in *; do mv -f \$f /tmp/\$f; done"
 vm "sudo slay -f -9 phoenix-harness phoenix-sup phoenix-be phoenix-fe ctucan-mono >/dev/null 2>&1; true"; sleep 0.5
