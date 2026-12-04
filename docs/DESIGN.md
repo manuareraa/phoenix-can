@@ -566,7 +566,7 @@ Results (`scripts/wedge.sh`, QEMU 8.2.2 VM, CAN FD 64 B both ways at 500/s, unde
 
 | Case | What | Result |
 |---|---|---|
-| A | one wedge 3 s into a 4000-frame run, ladder on | TX 4000/4000, 0 lost / dup / corrupt; 2 stalled starts then exactly 1 controller reset; TX outage max 2.47 s (2 × (1 s budget + about 0.2 s QPLMS detection) + restarts), 1419 TX frames late vs a 10 ms deadline, none lost; RX 4000/4000 on time; no alarm, `health` STARTED |
+| A | one wedge 3 s into a 4000-frame run, ladder on | TX 4000/4000, 0 lost / dup / corrupt; 2 stalled starts then exactly 1 controller reset; TX outage max 2.46 s (2.47 s in the earlier run; 2 × (1 s budget + about 0.2 s QPLMS detection) + restarts), 1419 TX frames late vs a 10 ms deadline, none lost; RX 4000/4000 on time; no alarm, `health` STARTED |
 | B | same wedge, ladder off (`-e 0`), negative control | TX lost 2610 of 4000: 10 stalled back ends, restarts alone never clear it; RX 4000/4000 |
 | C | wedge re-written every 1 ms, 12000 frames | 3 resets, then the alarm: TX parked (1024 queued, none dropped), RX served throughout; QPLMS put `health` in FAULT and `on_fault` wrote the report; after `phoenix-stat -c` a new 4000-frame run was lossless both ways, the backlog drained, `health` STARTED again |
 
@@ -695,7 +695,10 @@ queues, so a hardware-side crash takes them down. Phoenix keeps the libcan-style
 ## Not claimed
 
 - Real-silicon timing; QEMU sends instantly and ignores bit timing. Latency numbers here are
-  the software path on a VM.
+  the software path on a VM. Not yet written for real silicon either: bit-timing set-up
+  (BTR/BTR_FD) and waiting for bus integration, which QEMU ignores. Phoenix keeps one TX frame
+  in flight, so its send order holds; the raw test tools that queue several buffers at once rely
+  on the core's buffer priority.
 - A front-end crash invisible to clients (see [Front-end restart](#front-end-restart)).
 - Bus-level faults (bus-off, error passive) beyond counting them.
 - That keeping the controller's state is always right. A controller fault that stalls TX is
