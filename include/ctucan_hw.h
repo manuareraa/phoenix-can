@@ -25,6 +25,7 @@ struct ctu_dev {
     pci_devhdl_t       hdl;
     volatile uint8_t  *bar1;
     uint64_t           bar1_size;
+    uint64_t           bar1_phys;   /* physical address of BAR1 (for the security policy's mem_phys range) */
     volatile uint8_t  *core[CTU_MAX_CORES];
     int                ncores;
     int                irq;     /* -1 if unknown */

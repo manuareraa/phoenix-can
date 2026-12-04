@@ -13,13 +13,18 @@
 //  * back end hangs (alive but stuck): it stops calling fsp_plms_WatchdogHeartbeat(), plms kills it
 //    with SIGKILL after max_miss missed intervals and restarts it through the same path.
 //    A false trip only costs one lossless restart, so the watchdog can be aggressive.
+// stype: with config/phoenix-secpol.txt pushed, each process runs under its least-privilege type;
+// with no policy in force, stype has no effect (QPLMS docs, stype.html).
 // No depend between fe and be: the back end already waits up to 5 s for the front end's shared
 // memory, and a front-end restart must not restart the back end (or the other way round).
 
 component "fe" {
     task "main" {
         command = "/tmp/phoenix-fe"
-        args = "-c -u0"
+        args = "-u0"                // NOT -c: a restart must reuse /phoenix-can0 (queued frames,
+                                    // mailboxes); -c would wipe it on every restart. Callers remove
+                                    // /dev/shmem/phoenix-can0 before the first start for a clean run.
+        stype = "phx_fe_t"          // security policy type (config/phoenix-secpol.txt): no hardware abilities
         options = ["PATHNAME"]
         stderr = "/tmp/fe0.log:a"
         exec()
@@ -35,6 +40,7 @@ component "be" {
     task "main" {
         command = "/tmp/phoenix-be"
         args = "-u0 -c0"
+        stype = "phx_be_t"          // only io, IRQ 10 and the CTU's 64 KiB register window
         options = ["PATHNAME"]      // full path in argv[0], so 'pidin ar' shows /tmp/phoenix-be -u0
         stderr = "/tmp/be0.log:a"
         exec()

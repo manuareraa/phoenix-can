@@ -1,0 +1,46 @@
+# Phoenix least-privilege security policy (QNX 8.0 secpol language).
+# Compile: secpolcompile -m -o phoenix-secpol.bin phoenix-secpol.txt   (-m: replaceable while testing)
+# Install on a system booted without a policy: put the binary at /proc/boot/secpol.bin, run secpolpush.
+# Start: on -T phx_fe_t phoenix-fe ...   and   on -T phx_be_t phoenix-be ...
+#
+# The split: only the back end touches the CAN controller, and only its own registers and interrupt.
+# The front end (the resource manager clients talk to) gets no hardware ability at all, so a bug in
+# the code that parses client messages cannot map device memory, attach interrupts or do port I/O.
+# A typed process gets only what its type allows, even when it runs as root.
+#
+# Hardware values are this QEMU machine's CTU CAN FD (logged by phoenix-be at first start):
+#   BAR1 physical 0xfeb90000, size 0x10000; IRQ 10.
+# On real hardware these come from the board's PCI/DT enumeration; a product would use named ranges
+# (range name; plus secpolpush -r) so the policy does not hard-code addresses.
+
+# Everything not started under a Phoenix type keeps QNX's default behaviour (type id 0); these two
+# rules are the ones the secpolmonitor documentation uses to keep a policy's impact on other
+# processes minimal.
+type default;
+allow_attach default /...;
+allow_link default /...;
+
+# QPLMS's heartbeat API checks this custom ability (fsp_plms_Connect with FSP_PLMS_SETUP_PROCESS_HB);
+# custom abilities must be declared before a rule can grant them. Found with secpolmonitor:
+#   "type phx_be_t lacks ability plms/comp_heartbeat as root"
+ability plms/comp_heartbeat;
+
+type phx_fe_t;     # phoenix-fe: the resource manager at /dev/canN/{rx0,tx0}
+type phx_be_t;     # phoenix-be: the restartable hardware back end
+
+# --- front end: path names and a public channel, nothing else -----------------------------------
+allow phx_fe_t self:ability {
+    pathspace
+    public_channel
+};
+allow_attach phx_fe_t /dev/can0/*;
+# clients (untyped, so type default) may open /dev/can0/rx0 and tx0
+allow default phx_fe_t : channel connect;
+
+# --- back end: I/O privity, its own IRQ and its own 64 KiB register window -----------------------
+allow phx_be_t self:ability {
+    io
+    interrupt:10
+    mem_phys:0xfeb90000-0xfeb9ffff
+    plms/comp_heartbeat            # beat QPLMS's watchdog (hang detection)
+};

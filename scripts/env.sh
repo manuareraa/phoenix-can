@@ -11,3 +11,11 @@ VM_IP="${VM_IP:-}"
 [ -f "$QNX_SDP/qnxsdp-env.sh" ] || { echo "FAIL: $QNX_SDP/qnxsdp-env.sh not found; set QNX_SDP to your SDP 8.0 folder"; exit 1; }
 [ -n "$VM_IP" ] || { echo "FAIL: set VM_IP to the address of the QNX 8.0 QEMU target"; exit 1; }
 V="$VM_USER@$VM_IP"
+# One test at a time per target: every script stops, starts and kills Phoenix processes on the VM,
+# so two runs at once would wreck each other's results. Wait up to 15 min for the lock (held until
+# the script exits); nested scripts (campaign.sh) inherit it through PHOENIX_VM_LOCK.
+if [ "${PHOENIX_VM_LOCK:-}" != "$VM_IP" ] && command -v flock >/dev/null; then
+    exec 9>"/tmp/phoenix-vm-$VM_IP.lock"
+    flock -w 900 9 || { echo "FAIL: another Phoenix test is still using $VM_IP (lock /tmp/phoenix-vm-$VM_IP.lock)"; exit 1; }
+    export PHOENIX_VM_LOCK="$VM_IP"
+fi

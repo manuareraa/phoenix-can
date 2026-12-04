@@ -40,6 +40,8 @@ int ctu_open_flags(struct ctu_dev *d, int attach_flags)
     d->hdl = pci_device_attach(bdf, (pci_attachFlags_t)attach_flags, &err);
     if (d->hdl == NULL) { fprintf(stderr, "ctu: attach: %s\n", pci_strerror(err)); return -1; }
 
+    /* I/O privity. Tested on the QNX 8.0 VM: without it the first MMIO access to the mapped BAR
+     * faults (SIGSEGV), so the security policy must grant the back end the io ability. */
     if (ThreadCtl(_NTO_TCTL_IO, 0) == -1) { perror("ctu: ThreadCtl(IO)"); goto fail; }
 
     pci_ba_t ba[6];
@@ -52,6 +54,7 @@ int ctu_open_flags(struct ctu_dev *d, int attach_flags)
         if (p == MAP_FAILED) { perror("ctu: mmap BAR1"); goto fail; }
         d->bar1 = p;
         d->bar1_size = ba[i].size;
+        d->bar1_phys = ba[i].addr;
     }
     if (d->bar1 == NULL) { fprintf(stderr, "ctu: BAR1 not found\n"); goto fail; }
 

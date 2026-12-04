@@ -7,13 +7,13 @@
 # sup_copy: copy what the supervisor needs into /tmp/stage on the VM (the caller moves it to /tmp).
 # sup_start_be [extra env]: start unit 0's back end under the supervisor.  sup_stop: stop everything.
 # sup_be_log: the file on the VM that holds the back end's stderr.
-SUP="${SUP:-sup}"
+SUP="${SUP:-plms}"   # QPLMS by default: the supervisor QNX 8.0 ships for this job
 SDP_SBIN="$QNX_SDP/target/qnx/x86_64/usr/sbin"
 SDP_LIB="$QNX_SDP/target/qnx/x86_64/usr/lib"
 
 sup_copy(){
     case "$SUP" in
-        plms) scp -q -o BatchMode=yes "$SDP_SBIN"/{plms,plmsctrl} "$SDP_LIB/libplms.so.1" "$ROOT/config/phoenix.plms" "$V:/tmp/stage/" ;;
+        plms) scp -q -o BatchMode=yes "$SDP_SBIN"/{plms,plmsctrl} "$SDP_LIB/libplms.so.1" "$ROOT"/config/{phoenix,mono}.plms "$V:/tmp/stage/" ;;
         ham)  scp -q -o BatchMode=yes "$SDP_SBIN"/{ham,hamctrl} "$ROOT/build/x86_64/phoenix-ham" "$V:/tmp/stage/" ;;
         sup)  true ;;
         *)    echo "unknown SUP=$SUP"; return 1 ;;

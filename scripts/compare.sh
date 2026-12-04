@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Run the kill -9 comparison on the QNX QEMU VM: none / restart / phoenix, same load and kill schedule.
-# Usage (on the workhorse): [SUP=sup|ham] scripts/compare.sh [harness args...]   e.g. -n 10000 -r 2000 -k 8 -K 500
-#   SUP=sup (default): our minimal phoenix-sup restarts the driver.  SUP=ham: the real QNX HAM does
-#   (ham, hamctrl from the SDP are copied to the VM; phoenix-ham attaches the driver with a restart action).
+# Usage (on the workhorse): [SUP=plms|sup|ham] scripts/compare.sh [harness args...]   e.g. -n 10000 -r 2000 -k 8 -K 500
+#   SUP=plms (default): QNX's QPLMS restarts the driver (plms from the SDP; config/mono.plms for the
+#   baseline, config/phoenix.plms component "be" for Phoenix).  SUP=sup: our minimal phoenix-sup.
+#   SUP=ham: QNX HAM (deprecated in QNX 8.0; ham, hamctrl from the SDP, phoenix-ham attaches the driver).
 # Logs every step to logs/compare-<time>.log; the RESULT lines are the numbers.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; mkdir -p "$ROOT/logs"
@@ -10,16 +11,16 @@ LOG="$ROOT/logs/compare-$(date +%Y%m%d-%H%M%S).log"
 exec > >(tee -a "$LOG") 2>&1
 . "$ROOT/scripts/env.sh"
 ARGS="${*:--n 10000 -r 2000 -k 8 -K 500}"
-SUP="${SUP:-sup}"
-SDP_BIN="$QNX_SDP/target/qnx/x86_64/usr/sbin"
+SUP="${SUP:-plms}"
+SDP_BIN="$QNX_SDP/target/qnx/x86_64/usr/sbin"; SDP_LIB="$QNX_SDP/target/qnx/x86_64/usr/lib"
 step(){ echo "=== [$(date '+%F %T')] $*"; }
 vm(){ ssh -o BatchMode=yes "$V" "$@"; }
 step "log: $LOG  vm: ${VM_IP:-?}  supervisor: $SUP  harness args: $ARGS"
 step "build"; source "$QNX_SDP/qnxsdp-env.sh" >/dev/null && make -C "$ROOT" >/dev/null || exit 1
-stop_all(){ vm "cd /tmp; if [ -e /proc/ham/.info ]; then sudo ./phoenix-ham -d mono; sudo ./phoenix-ham -d phoenix-be; fi >/dev/null 2>&1; sudo slay -f -9 phoenix-harness phoenix-sup phoenix-be phoenix-fe ctucan-mono >/dev/null 2>&1; sleep 0.5; true"; }
+stop_all(){ vm "cd /tmp; if [ -e /proc/ham/.info ]; then sudo ./phoenix-ham -d mono; sudo ./phoenix-ham -d phoenix-be; fi >/dev/null 2>&1; sudo slay -f -9 plms phoenix-harness phoenix-sup phoenix-be phoenix-fe ctucan-mono >/dev/null 2>&1; sleep 0.5; sudo rm -f /tmp/drv.log /tmp/be0.log; true"; }
 step "stop old copies, copy binaries"; stop_all
 vm "mkdir -p /tmp/stage" || exit 1   # copy beside, then rename: works even if an old copy is still running
-scp -q -o BatchMode=yes "$ROOT"/build/x86_64/{phoenix-fe,phoenix-be,phoenix-sup,phoenix-ham,phoenix-harness,ctucan-mono} "$SDP_BIN"/{ham,hamctrl} "$V:/tmp/stage/" || { echo "FAIL: copy"; exit 1; }
+scp -q -o BatchMode=yes "$ROOT"/build/x86_64/{phoenix-fe,phoenix-be,phoenix-sup,phoenix-ham,phoenix-harness,ctucan-mono} "$SDP_BIN"/{ham,hamctrl,plms,plmsctrl} "$SDP_LIB/libplms.so.1" "$ROOT"/config/{phoenix,mono}.plms "$V:/tmp/stage/" || { echo "FAIL: copy"; exit 1; }
 vm "cd /tmp/stage && for f in *; do mv -f \$f /tmp/\$f; done" || { echo "FAIL: install"; exit 1; }
 
 if [ "$SUP" = ham ]; then
@@ -28,6 +29,10 @@ if [ "$SUP" = ham ]; then
     RESTART_MONO='sudo ./phoenix-ham mono "/tmp/ctucan-mono -u0"'
     RESTART_BE='sudo ./phoenix-ham phoenix-be "/tmp/phoenix-be -u0 -c0"'
     DRVLOG='/tmp/ham.log'          # HAM-started programs write to HAM's stderr
+elif [ "$SUP" = plms ]; then
+    RESTART_MONO='sudo sh -c "./plms -v -m 10 -s mono /tmp/mono.plms >/tmp/plms.log 2>&1 &"'
+    RESTART_BE='sudo sh -c "./plms -v -m 10 -s be /tmp/phoenix.plms >/tmp/plms.log 2>&1 &"'
+    DRVLOG='/tmp/drv.log /tmp/be0.log'   # stderr files set in the .plms configs
 else
     RESTART_MONO='sudo sh -c "./phoenix-sup -- /tmp/ctucan-mono -u0 >/tmp/drv.log 2>&1 &"'
     RESTART_BE='sudo sh -c "./phoenix-sup -- /tmp/phoenix-be -u0 -c0 >/tmp/drv.log 2>&1 &"'
@@ -40,7 +45,7 @@ run_mode(){   # $1 label  $2 harness mode  $3 start command(s) on the VM
     vm "cd /tmp && $3"; sleep 1.5
     vm "ls /dev/can0 >/dev/null 2>&1" || { echo "FAIL: /dev/can0 missing for $1"; return; }
     vm "cd /tmp && sudo ./phoenix-harness -m $2 $ARGS" | sed -E "s/^(RESULT|LATENCY) /\1 setup=$1 sup=$SUP /"
-    step "driver log for $1:"; vm "grep -Ev 'Death Pulse|Process Pid' $DRVLOG 2>/dev/null | tail -300"
+    step "driver log for $1:"; vm "cat $DRVLOG 2>/dev/null | grep -Ev 'Death Pulse|Process Pid' | tail -300"
 }
 
 run_mode none    mono    'sudo sh -c "./ctucan-mono -u0 >/tmp/drv.log 2>&1 &"'

@@ -529,6 +529,9 @@ int be_run(struct ph_shm *s, const struct be_opts *o)
         return 1;
     }
     b.core = b.dev.core[o->core];
+    if (atomic_load(&s->generation) == 1)
+        logf_(&b, "CTU CAN FD: BAR1 phys 0x%llx size 0x%llx, irq %d", (unsigned long long)b.dev.bar1_phys,
+              (unsigned long long)b.dev.bar1_size, b.dev.irq);
     /* Make sure the staging words are mapped writable before any MOVS targets them (adding 0
      * changes nothing): a page fault after the MMIO read would re-run the instruction. */
     for (unsigned i = 0; i < PH_STAGE_MAX; i++) __atomic_fetch_add(&s->st_words[i], 0, __ATOMIC_RELAXED);

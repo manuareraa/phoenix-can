@@ -17,7 +17,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; mkdir -p "$ROOT/logs"
 LOG="$ROOT/logs/live-update-$(date +%Y%m%d-%H%M%S).log"; exec > >(tee -a "$LOG") 2>&1
 . "$ROOT/scripts/env.sh"
-SUP="${SUP:-sup}"
+SUP="${SUP:-plms}"
 N=20000; R=2500
 while getopts "n:r:" o; do case $o in n) N=$OPTARG;; r) R=$OPTARG;; *) echo "usage: $0 [-n frames] [-r rate]"; exit 2;; esac; done
 vm(){ ssh -o BatchMode=yes "$V" "$@" 2>&1 | grep -v -i 'zoxide\|configuration issue\|filing an issue\|_ZO_DOCTOR\|github.com/ajeet'; }
