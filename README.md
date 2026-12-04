@@ -11,6 +11,8 @@ A CAN FD driver stack for **QNX 8.0**, aimed at surviving its own crashes.
 
 It also survives being killed at each of 7 exact crash windows in the RX and TX paths, 318 times at full load and 855 times at the very worst moments, with 0 lost, 0 duplicated and 0 corrupt frames. With recovery compiled out, the same tests lose and duplicate frames, so the tests can catch a broken driver (see [Crash-point tests](#crash-point-tests)).
 
+![Phoenix CAN architecture: clients, phoenix-fe resource manager, shared memory, phoenix-be restarted by HAM, CTU CAN FD controller not reset](docs/architecture.svg)
+
 How (details and limits in [docs/DESIGN.md](docs/DESIGN.md)):
 - `phoenix-fe`: a resource manager at `/dev/canN/rx0` and `tx0` that answers the standard `<sys/can_dcmd.h>` devctls, so stock `canctl` works. It never touches hardware.
 - `phoenix-be`: owns the CTU CAN FD core and its interrupt; it keeps every bit of state in shared memory. A new back end does **not** reset an enabled core. It reads what the hardware kept: frames waiting in the RX FIFO, and the TX buffer state that says whether the in-flight frame already left.
@@ -20,6 +22,8 @@ How (details and limits in [docs/DESIGN.md](docs/DESIGN.md)):
 - Supervisor: QNX **HAM** (`phoenix-ham` attaches a death condition with a restart action) or the tiny `phoenix-sup`. Back end restart to serving: 1.6–6.2 ms across all runs (median about 2.5 ms).
 
 **Planned, not built yet:** a Microchip MCP2518FD back end (Raspberry Pi 5 + CAN FD HAT). Waiting for hardware; the recovery design (SPI, UINC, transmit event FIFO) is in [docs/MCP2518FD.md](docs/MCP2518FD.md), untested.
+
+**Why it matters:** drivers are a large share of OS failures, real CAN drivers do get stuck under stress, and QNX's own docs say HAM restarts a driver but not that clients keep their data; a plain HAM restart lost 697 + 69 frames in our test. Sources and limits: [docs/IMPACT.md](docs/IMPACT.md).
 
 Prior art: restartable drivers are an old idea (MINIX 3's reincarnation server, Nooks and shadow drivers on Linux); nothing here is new as an idea. QNX's NXP i.MX8M Plus BSP ships `devcan-flexcan` with CAN FD support, and QNX 8.0 has HAM (High Availability Manager) for restarting processes. Phoenix targets the CTU CAN FD (QEMU) and MCP2518FD controllers, and the state that a plain restart loses, measured frame by frame.
 

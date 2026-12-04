@@ -1,0 +1,93 @@
+# Why this matters, with sources
+
+Tags: [V] read in the linked source (the FTTI items in section 5 come from secondary sources); [I] our inference. We give no CAN-driver failure rate
+because we found none. What is claimed and what is not is listed at the end.
+
+## 1. Drivers are where operating systems fail
+
+- [V] Nooks (Swift, Bershad, Levy, SOSP 2003): "In Windows XP, for example, drivers cause 85%
+  of recently reported failures" (citing Short 2003).
+  <https://pages.cs.wisc.edu/~swift/papers/improving-reliability.pdf>
+- [V] Chou et al. (SOSP 2001), as summarised by Herder et al. in ;login:: about 70% of an OS is
+  driver code, with error rates 3 to 7 times higher than other code.
+  <https://files.usenix.org/s3fs-public/cdn/618-herder.pdf>
+- Counterpoint [V]: Palix et al. found the Linux driver fault rate per line has since fallen
+  below other kernel areas; drivers still hold the most faults because there is so much driver
+  code. <https://arxiv.org/abs/1407.4346>. These are desktop/server studies from 2001–2011:
+  motivation, not a 2026 CAN statistic.
+
+## 2. Real CAN drivers do get stuck
+
+- [V] Linux `mcp251xfd` (2023, netdev): after a bus error "sometimes the system got stuck and
+  refused to send any more packets"; the interface had to be taken down and up.
+  <https://lists.openwall.net/netdev/2023/07/11/295>
+- [V] Linux `m_can` on Intel Elkhart Lake (Jan 2025 patch, "Control tx flow to avoid message
+  stuck"): at 1 Mbit/s and ~40% load, messages "sometimes never reached the receiver during
+  long test runs". <https://lkml.iu.edu/hypermail/linux/kernel/2501.1/11089.html>
+- [I] These are bugs found under stress and fixed, not field crash rates. They show the kind of
+  fault a driver process can hit in long runs.
+
+## 3. Lost communication has safety consequences
+
+- [V] NHTSA recall 22V865: 62,909 Jeep Wrangler 4xe, subject "Communication Loss May Cause
+  Engine Shutdown". <https://static.nhtsa.gov/odi/rcl/2022/RCLYLY-22V865-4187.pdf>. The
+  root cause is not stated in what we read; we do **not** say it was a CAN driver.
+- [V] Ford Bronco Sport (~230,000, Dec 2025): an internal network wake-up in a narrow timing
+  window triggers a memory protection fault and a blank instrument cluster; fixed by a
+  software update. <https://www.wardsauto.com/news/ford-recalls-230k-bronco-sport-suvs-blank-instrument-cluster-nhtsa/806733>
+- [I] So: communication-software faults reach safety recalls. Not: driver crashes cause recalls.
+
+## 4. What QNX gives today, and the gap
+
+- [V] QNX 8.0 docs: a faulty driver is stopped by the MMU, the microkernel can alert the High
+  Availability Manager, and "A HAM can then restart the driver".
+  <https://qnx.com/developers/docs/8.0/com.qnx.doc.ham/topic/intro_SOFTWARE.html>.
+  "You can usually stop and restart a driver without rebooting the system."
+  <https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.user_guide/topic/os_intro_Unique.html>
+- [V] Those pages say nothing about client sessions or data in flight. Our measurement of a
+  plain HAM restart (one-process driver, kill -9 ×40 at 2500 frames/s each way): **697 RX and
+  69 TX frames lost and 40 client errors**. Phoenix under the same test: 0 / 0 / 0
+  ([DESIGN.md](DESIGN.md#results-qemu-822-vm-scriptscomparesh-2026-12-04)).
+- [I] We are not aware of a stateful driver restart that keeps in-flight frames and client
+  sessions in QNX's documented HAM facilities. A quick search is not proof.
+
+## 5. Why a real-time OS, and why milliseconds matter
+
+- [V, secondary sources: the standard is paywalled and we did not read it] ISO 26262 defines
+  the fault tolerant time interval (FTTI) as the time from a fault to a
+  possible hazard; detection plus reaction must fit inside it. There is no universal value: it
+  comes from each item's hazard analysis. Published illustrations use about 0.5 s for steering
+  and lane keeping. <https://www.jtekt.co.jp/e/engineering-journal/assets/1017/1017e_07.pdf>,
+  <https://saemobilus.sae.org/content/2019-01-0110>
+- [I] Phoenix's back end serves again 1.6–6.2 ms after a kill, with no frame lost or doubled.
+  That leaves room inside sub-second budgets, but each item must be analysed; this is no
+  certification and no ASIL claim.
+- [I] Process isolation is the memory part of "freedom from interference" between parts of
+  different criticality, which is what a microkernel like QNX's provides by design.
+
+## 6. Who would use it
+
+- [I] High-end ECUs, gateways and robots that run QNX 8.0 on SoCs with an MMU, where a CAN
+  driver is a process. Small MCU-based AUTOSAR ECUs have no MMU and no restartable drivers,
+  so they are out of scope.
+- [I] The same back-end swap is a live-update path: replace the back-end binary while the front
+  end and every client session stay up. MINIX 3 describes the same idea for embedded systems
+  [V, Herder et al. above]. We found no source showing demand for this in vehicles.
+
+## 7. Prior art we build on
+
+Transparent driver restart is not new. [V] MINIX 3's reincarnation server (stateless drivers,
+same ;login: article); shadow drivers (Swift et al., OSDI 2004, recovery in seconds,
+<https://www.usenix.org/legacy/event/osdi04/tech/swift/swift_html/index.html>); CuriOS
+(OSDI 2008, client state kept outside the server,
+<https://usenix.org/event/osdi08/tech/full_papers/david/david.pdf>); seL4 Summit 2025
+(driver requests in shared memory kept across a driver restart,
+<https://sel4.systems/Summit/2025/slides/towards-dependable.pdf>). What Phoenix adds: the
+**controller's own state** (RX FIFO, TX buffer) survives the restart instead of being reset,
+exactly-once frames with no duplicates, on a QNX 8.0 CAN FD driver, measured frame by frame.
+
+## Not claimed
+
+No CAN-driver failure rate; no recall caused by a CAN driver; no typical FTTI value; no
+ISO 26262 or IEC 61508 compliance; no novelty for driver restart as an idea; no protection
+from bus faults, a bad controller state, or a whole-SoC failure; no timing on real silicon.

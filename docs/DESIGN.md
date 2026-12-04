@@ -15,6 +15,8 @@ HAM (or any supervisor) can restart it after a crash, but the restart is visible
 
 ## The split
 
+![Phoenix CAN architecture](architecture.svg)
+
 ```
  clients (canctl, apps)
      |  open/devctl on /dev/canN/rx0, /dev/canN/tx0  (standard <sys/can_dcmd.h> devctls)

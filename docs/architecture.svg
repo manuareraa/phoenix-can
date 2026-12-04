@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 640" width="920" height="640" font-family="Helvetica, Arial, sans-serif" font-size="14">
+  <title>Phoenix CAN architecture</title>
+  <desc>Clients talk to phoenix-fe, a QNX resource manager, by message passing. phoenix-fe and phoenix-be share state in shared memory. phoenix-be drives the CTU CAN FD controller and is restarted by HAM or phoenix-sup; the controller is not reset, so its RX FIFO and TX state survive.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
+    </marker>
+    <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#b3261e"/>
+    </marker>
+  </defs>
+  <rect width="920" height="640" fill="#ffffff"/>
+
+  <!-- clients -->
+  <rect x="200" y="20" width="420" height="56" rx="8" fill="#eef1f5" stroke="#555"/>
+  <text x="410" y="44" text-anchor="middle" font-weight="bold">Clients: stock canctl, apps</text>
+  <text x="410" y="64" text-anchor="middle" font-size="12" fill="#444">no reconnect code, never see the back end die</text>
+
+  <line x1="410" y1="76" x2="410" y2="118" stroke="#333" stroke-width="1.6" marker-end="url(#a)" marker-start="url(#a)"/>
+  <text x="422" y="102" font-size="12" fill="#333">open / read / devctl on /dev/canN/rx0, tx0 (QNX message passing, &lt;sys/can_dcmd.h&gt;)</text>
+
+  <!-- front end -->
+  <rect x="200" y="120" width="420" height="72" rx="8" fill="#dcefdc" stroke="#2e7d32" stroke-width="1.6"/>
+  <text x="410" y="146" text-anchor="middle" font-weight="bold">phoenix-fe: resource manager (stable)</text>
+  <text x="410" y="166" text-anchor="middle" font-size="12">client sessions, blocked readers (MsgReply), message ID</text>
+  <text x="410" y="182" text-anchor="middle" font-size="12">never touches hardware</text>
+
+  <line x1="410" y1="192" x2="410" y2="226" stroke="#333" stroke-width="1.6" marker-end="url(#a)" marker-start="url(#a)"/>
+
+  <!-- shared memory -->
+  <rect x="60" y="228" width="700" height="96" rx="8" fill="#fff6d6" stroke="#b28704" stroke-width="1.6"/>
+  <text x="410" y="250" text-anchor="middle" font-weight="bold">shared memory /phoenix-canN: all driver state lives here</text>
+  <g font-size="12" text-anchor="middle">
+    <rect x="76" y="262" width="150" height="48" rx="4" fill="#fff" stroke="#b28704"/>
+    <text x="151" y="282">RX ring</text><text x="151" y="298">+ FE delivery queue</text>
+    <rect x="238" y="262" width="150" height="48" rx="4" fill="#fff" stroke="#b28704"/>
+    <text x="313" y="282">TX ring</text><text x="313" y="298">+ TX journal</text>
+    <rect x="400" y="262" width="150" height="48" rx="4" fill="#fff" stroke="#b28704"/>
+    <text x="475" y="282">RX staging</text><text x="475" y="298">(cut frame's words)</text>
+    <rect x="562" y="262" width="182" height="48" rx="4" fill="#fff" stroke="#b28704"/>
+    <text x="653" y="282">recovery snapshot,</text><text x="653" y="298">crash-loop guard, counters</text>
+  </g>
+
+  <line x1="410" y1="324" x2="410" y2="358" stroke="#333" stroke-width="1.6" marker-end="url(#a)" marker-start="url(#a)"/>
+
+  <!-- back end -->
+  <rect x="200" y="360" width="420" height="76" rx="8" fill="#fde2e0" stroke="#b3261e" stroke-width="1.6"/>
+  <text x="410" y="386" text-anchor="middle" font-weight="bold">phoenix-be: small, crash-prone process</text>
+  <text x="410" y="406" text-anchor="middle" font-size="12">maps the controller (mmap_device_memory), IRQ (InterruptAttachEvent)</text>
+  <text x="410" y="424" text-anchor="middle" font-size="12">RX word: one x86 MOVS, FIFO to shared memory</text>
+
+  <!-- kill -->
+  <text x="60" y="392" font-size="13" fill="#b3261e" font-weight="bold">kill -9 / crash</text>
+  <line x1="150" y1="398" x2="198" y2="398" stroke="#b3261e" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#r)"/>
+
+  <!-- supervisor -->
+  <rect x="680" y="360" width="200" height="76" rx="8" fill="#e8e3f5" stroke="#5e35b1" stroke-width="1.6"/>
+  <text x="780" y="386" text-anchor="middle" font-weight="bold">QNX HAM</text>
+  <text x="780" y="404" text-anchor="middle" font-size="12">(or phoenix-sup)</text>
+  <text x="780" y="422" text-anchor="middle" font-size="12">death condition → restart</text>
+  <path d="M680,398 L622,398" stroke="#5e35b1" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+  <text x="651" y="455" text-anchor="middle" font-size="12" fill="#5e35b1">new back end serving</text>
+  <text x="651" y="471" text-anchor="middle" font-size="12" fill="#5e35b1">in 1.6–6.2 ms</text>
+
+  <line x1="410" y1="436" x2="410" y2="488" stroke="#333" stroke-width="1.6" marker-end="url(#a)" marker-start="url(#a)"/>
+  <text x="422" y="466" font-size="12" fill="#333">MMIO registers + interrupt</text>
+
+  <!-- controller -->
+  <rect x="140" y="490" width="540" height="76" rx="8" fill="#e3eefa" stroke="#1565c0" stroke-width="1.6"/>
+  <text x="410" y="514" text-anchor="middle" font-weight="bold">CTU CAN FD controller (QEMU ctucan_pci)</text>
+  <text x="410" y="534" text-anchor="middle" font-size="12">RX FIFO (8 KiB) + read pointer, TX buffers + TX_STATUS</text>
+  <text x="410" y="552" text-anchor="middle" font-size="12" font-weight="bold" fill="#1565c0">NOT reset on restart: the new back end reads what it kept</text>
+
+  <line x1="410" y1="566" x2="410" y2="596" stroke="#333" stroke-width="1.6"/>
+  <line x1="80" y1="600" x2="740" y2="600" stroke="#333" stroke-width="4"/>
+  <text x="410" y="624" text-anchor="middle" font-size="12">CAN FD bus (other nodes)</text>
+</svg>
