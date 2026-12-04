@@ -1,0 +1,136 @@
+=== [2026-12-04 09:46:44] log: /home/manuareraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/phoenix-core/logs/compare-20261204-094644.log  vm: 192.168.122.146  supervisor: ham  harness args: -n 10000 -r 2000 -k 8 -K 500
+=== [2026-12-04 09:46:44] build
+=== [2026-12-04 09:46:44] stop old copies, copy binaries
+=== [2026-12-04 09:46:46] make sure HAM is running on the VM
+Ham Pid            : 9744414
+Guardian Pid       : 9756701
+Ham Start Time     : 2026/12/04 09:33:31:738581633
+Ham Failures       : 0
+=== [2026-12-04 09:46:46] set-up: none
+phoenix-harness: mode mono, 10000 frames each way at 2000/s (classic 8 bytes), 8 kills every 500 ms after 1000 ms
+  kill 1: no victim to kill
+  kill 2: no victim to kill
+  kill 3: no victim to kill
+note: client TX did not finish (driver did not come back); counted as lost
+kills delivered: 1
+run ids 0x115/0x215; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 10000 of 10000 RX-test frames; peer RX overruns 0
+RESULT setup=none sup=ham rx mode=mono sent=10000 delivered=2014 lost=7986 duplicated=0 corrupt=0 client_errors=1 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT setup=none sup=ham tx mode=mono sent=10000 delivered=2013 lost=7987 duplicated=0 corrupt=0 client_errors=1 gap_max_ms=0.00 gap_mean_ms=0.00
+=== [2026-12-04 09:47:01] driver log for none:
+2026/12/04 09:48:05:736252630: Ham: Detach Other Request: phoenix-be
+2026/12/04 09:48:05:736729119: Ham: Detach Other Failed: phoenix-be
+2026/12/04 09:48:06:468547626: Ham: Detach Other Request: mono
+2026/12/04 09:48:06:468976163: Ham: Detach Other Failed: mono
+2026/12/04 09:48:06:492806017: Ham: Detach Other Request: phoenix-be
+2026/12/04 09:48:06:493242803: Ham: Detach Other Failed: phoenix-be
+2026/12/04 09:48:07:690467698: Ham: Detach Other Request: mono
+2026/12/04 09:48:07:690867977: Ham: Detach Other Failed: mono
+2026/12/04 09:48:07:712986633: Ham: Detach Other Request: phoenix-be
+2026/12/04 09:48:07:713405053: Ham: Detach Other Failed: phoenix-be
+2026/12/04 09:48:25:807767007: Ham: Detach Other Request: mono
+2026/12/04 09:48:25:808153588: Ham: Detach Other Failed: mono
+2026/12/04 09:48:25:828393551: Ham: Detach Other Request: phoenix-be
+2026/12/04 09:48:25:828830257: Ham: Detach Other Failed: phoenix-be
+2026/12/04 09:48:41:904584310: Ham: Detach Other Request: mono
+2026/12/04 09:48:41:905033598: Ham: Detach Other Failed: mono
+2026/12/04 09:48:41:926436476: Ham: Detach Other Request: phoenix-be
+2026/12/04 09:48:41:926819868: Ham: Detach Other Failed: phoenix-be
+2026/12/04 09:48:58:583674401: Ham: Detach Other Request: mono
+2026/12/04 09:48:58:584088503: Ham: Detach Other Failed: mono
+2026/12/04 09:48:58:606885262: Ham: Detach Other Request: phoenix-be
+2026/12/04 09:48:58:607390332: Ham: Detach Other Failed: phoenix-be
+2026/12/04 09:48:59:347751242: Ham: Detach Other Request: mono
+2026/12/04 09:48:59:348324587: Ham: Detach Other Failed: mono
+2026/12/04 09:48:59:369061066: Ham: Detach Other Request: phoenix-be
+2026/12/04 09:48:59:369530549: Ham: Detach Other Failed: phoenix-be
+2026/12/04 09:49:00:772883937: Ham: Detach Other Request: mono
+2026/12/04 09:49:00:773404780: Ham: Detach Other Failed: mono
+2026/12/04 09:49:00:796768657: Ham: Detach Other Request: phoenix-be
+2026/12/04 09:49:00:797251486: Ham: Detach Other Failed: phoenix-be
+=== [2026-12-04 09:47:01] set-up: restart
+phoenix-ham: HAM now runs and restarts '/tmp/ctucan-mono -u0' as entity mono
+phoenix-harness: mode mono, 10000 frames each way at 2000/s (classic 8 bytes), 8 kills every 500 ms after 1000 ms
+kills delivered: 8
+run ids 0x116/0x216; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 10000 of 10000 RX-test frames; peer RX overruns 0
+RESULT setup=restart sup=ham rx mode=mono sent=10000 delivered=9899 lost=101 duplicated=0 corrupt=0 client_errors=8 gap_max_ms=8.58 gap_mean_ms=6.27
+RESULT setup=restart sup=ham tx mode=mono sent=10000 delivered=9998 lost=2 duplicated=0 corrupt=0 client_errors=8 gap_max_ms=8.63 gap_mean_ms=6.11
+=== [2026-12-04 09:47:11] driver log for restart:
+2026/12/04 09:49:20:853052695: Ham: Entity "mono" with pid: 55988255 died
+2026/12/04 09:49:20:854982878: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[55992351]: serving /dev/can0/rx0 and /dev/can0/tx0
+phoenix-be[55992351] gen 1: core reset and enabled
+phoenix-be[55992351] gen 1: serving (recovery took 1.998 ms)
+2026/12/04 09:49:21:354044312: Ham: Entity "mono" with pid: 55992351 died
+2026/12/04 09:49:21:356297439: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[55996447]: serving /dev/can0/rx0 and /dev/can0/tx0
+phoenix-be[55996447] gen 1: core reset and enabled
+phoenix-be[55996447] gen 1: serving (recovery took 1.745 ms)
+2026/12/04 09:49:21:853527830: Ham: Entity "mono" with pid: 55996447 died
+2026/12/04 09:49:21:855927128: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[56000543]: serving /dev/can0/rx0 and /dev/can0/tx0
+phoenix-be[56000543] gen 1: core reset and enabled
+phoenix-be[56000543] gen 1: serving (recovery took 2.027 ms)
+2026/12/04 09:49:22:352540550: Ham: Entity "mono" with pid: 56000543 died
+2026/12/04 09:49:22:354584989: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[56004639]: serving /dev/can0/rx0 and /dev/can0/tx0
+phoenix-be[56004639] gen 1: core reset and enabled
+phoenix-be[56004639] gen 1: serving (recovery took 1.954 ms)
+2026/12/04 09:49:22:854313780: Ham: Entity "mono" with pid: 56004639 died
+2026/12/04 09:49:22:856390108: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[56008735]: serving /dev/can0/rx0 and /dev/can0/tx0
+phoenix-be[56008735] gen 1: core reset and enabled
+phoenix-be[56008735] gen 1: serving (recovery took 2.280 ms)
+2026/12/04 09:49:23:352809356: Ham: Entity "mono" with pid: 56008735 died
+2026/12/04 09:49:23:354634387: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[56012831]: serving /dev/can0/rx0 and /dev/can0/tx0
+phoenix-be[56012831] gen 1: core reset and enabled
+phoenix-be[56012831] gen 1: serving (recovery took 2.032 ms)
+=== [2026-12-04 09:47:11] set-up: phoenix
+phoenix-ham: HAM now runs and restarts '/tmp/phoenix-be -u0 -c0' as entity phoenix-be
+phoenix-harness: mode phoenix, 10000 frames each way at 2000/s (classic 8 bytes), 8 kills every 500 ms after 1000 ms
+kills delivered: 8
+run ids 0x117/0x217; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 10000 of 10000 RX-test frames; peer RX overruns 0
+backend: restarts during run 8, generation 9, rx_lost 0, rx_resumed 1, tx_recovered_tok 2, tx_resent 0, overruns 0, core_resets 0, last recovery 2.737 ms
+RESULT setup=phoenix sup=ham rx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=10.76 gap_mean_ms=5.24
+RESULT setup=phoenix sup=ham tx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=10.41 gap_mean_ms=6.80
+=== [2026-12-04 09:47:21] driver log for phoenix:
+2026/12/04 09:49:31:100051510: Ham: Entity "phoenix-be" with pid: 56303647 died
+2026/12/04 09:49:31:101859203: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[56307743] gen 3: core already enabled: recovering without reset (FIFO holds 14 frame(s))
+phoenix-be[56307743] gen 3: serving (recovery took 2.970 ms)
+2026/12/04 09:49:31:599642345: Ham: Entity "phoenix-be" with pid: 56307743 died
+2026/12/04 09:49:31:601626073: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[56311839] gen 4: core already enabled: recovering without reset (FIFO holds 11 frame(s))
+phoenix-be[56311839] gen 4: serving (recovery took 2.767 ms)
+2026/12/04 09:49:32:99682080: Ham: Entity "phoenix-be" with pid: 56311839 died
+2026/12/04 09:49:32:101522865: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[56315935] gen 5: core already enabled: recovering without reset (FIFO holds 12 frame(s))
+phoenix-be[56315935] gen 5: serving (recovery took 2.824 ms)
+2026/12/04 09:49:32:600088674: Ham: Entity "phoenix-be" with pid: 56315935 died
+2026/12/04 09:49:32:601719317: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[56320031] gen 6: core already enabled: recovering without reset (FIFO holds 12 frame(s))
+phoenix-be[56320031] gen 6: serving (recovery took 2.754 ms)
+2026/12/04 09:49:33:100619327: Ham: Entity "phoenix-be" with pid: 56320031 died
+2026/12/04 09:49:33:102500043: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[56324127] gen 7: core already enabled: recovering without reset (FIFO holds 14 frame(s))
+phoenix-be[56324127] gen 7: resuming a frame cut after 3 word(s) (last word already in staging)
+phoenix-be[56324127] gen 7: serving (recovery took 4.040 ms)
+2026/12/04 09:49:33:600187826: Ham: Entity "phoenix-be" with pid: 56324127 died
+2026/12/04 09:49:33:601885503: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[56328223] gen 8: core already enabled: recovering without reset (FIFO holds 12 frame(s))
+phoenix-be[56328223] gen 8: TX seq 8000 was sent before the crash: marked done, not resent
+phoenix-be[56328223] gen 8: serving (recovery took 4.006 ms)
+2026/12/04 09:49:34:99597426: Ham: Entity "phoenix-be" with pid: 56328223 died
+2026/12/04 09:49:34:101530725: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[56332319] gen 9: core already enabled: recovering without reset (FIFO holds 12 frame(s))
+phoenix-be[56332319] gen 9: serving (recovery took 2.737 ms)
+=== [2026-12-04 09:47:22] summary
+RESULT setup=none sup=ham rx mode=mono sent=10000 delivered=2014 lost=7986 duplicated=0 corrupt=0 client_errors=1 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT setup=none sup=ham tx mode=mono sent=10000 delivered=2013 lost=7987 duplicated=0 corrupt=0 client_errors=1 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT setup=restart sup=ham rx mode=mono sent=10000 delivered=9899 lost=101 duplicated=0 corrupt=0 client_errors=8 gap_max_ms=8.58 gap_mean_ms=6.27
+RESULT setup=restart sup=ham tx mode=mono sent=10000 delivered=9998 lost=2 duplicated=0 corrupt=0 client_errors=8 gap_max_ms=8.63 gap_mean_ms=6.11
+RESULT setup=phoenix sup=ham rx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=10.76 gap_mean_ms=5.24
+RESULT setup=phoenix sup=ham tx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=10.41 gap_mean_ms=6.80

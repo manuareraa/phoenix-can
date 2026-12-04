@@ -1,11 +1,11 @@
 # Build on the workhorse after: source ~/qnx800/qnxsdp-env.sh
 CC      = qcc
 ARCH   ?= x86_64
-CFLAGS  = -Vgcc_nto$(ARCH) -Wall -Wextra -O2 -g -Iinclude
-OUT     = build/$(ARCH)
+CFLAGS  = -Vgcc_nto$(ARCH) -Wall -Wextra -O2 -g -Iinclude $(EXTRA)
+OUT    ?= build/$(ARCH)
 HW      = src/ctucan_hw.c include/ctucan_hw.h include/ctucan_regs.h
 
-all: $(OUT)/phoenix-fe $(OUT)/phoenix-be $(OUT)/ctucan-mono $(OUT)/phoenix-sup $(OUT)/phoenix-harness $(OUT)/ctucan-probe $(OUT)/ctucan-loopback $(OUT)/ctucan-diag $(OUT)/ctucan-stress $(OUT)/ctucan-rxptr
+all: $(OUT)/phoenix-fe $(OUT)/phoenix-be $(OUT)/ctucan-mono $(OUT)/phoenix-sup $(OUT)/phoenix-ham $(OUT)/phoenix-harness $(OUT)/ctucan-probe $(OUT)/ctucan-loopback $(OUT)/ctucan-diag $(OUT)/ctucan-stress $(OUT)/ctucan-rxptr
 
 $(OUT)/ctucan-probe: tools/ctucan-probe.c
 	@mkdir -p $(OUT)
@@ -53,3 +53,7 @@ $(OUT)/phoenix-sup: tools/phoenix-sup.c
 $(OUT)/phoenix-harness: tools/phoenix-harness.c $(PH)
 	@mkdir -p $(OUT)
 	$(CC) $(CFLAGS) -o $@ tools/phoenix-harness.c src/phoenix_shm.c src/ctucan_hw.c -lpci
+
+$(OUT)/phoenix-ham: tools/phoenix-ham.c
+	@mkdir -p $(OUT)
+	$(CC) $(CFLAGS) -o $@ tools/phoenix-ham.c -Bstatic -lham -Bdynamic

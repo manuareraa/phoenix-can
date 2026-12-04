@@ -1,0 +1,68 @@
+=== [2026-12-04 09:44:00] log: /home/manuareraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/phoenix-core/logs/crashpoints-20261204-094400.log  vm: 192.168.122.146  harness args: -n 300 -r 50 -k 0
+=== [2026-12-04 09:44:00] build
+=== [2026-12-04 09:44:00] stop old copies, copy binaries
+=== [2026-12-04 09:44:01] crash point rx_after_pop:7
+phoenix-harness: mode phoenix, 300 frames each way at 50/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x108/0x208; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 300 of 300 RX-test frames; peer RX overruns 0
+BACKEND point=rx_after_pop:7 restarts during run 257, generation 258, rx_lost 0, rx_resumed 257, tx_recovered_tok 1, tx_resent 0, overruns 0, core_resets 0, last recovery 4.174 ms
+RESULT point=rx_after_pop:7 rx mode=phoenix sent=300 delivered=300 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT point=rx_after_pop:7 tx mode=phoenix sent=300 delivered=300 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+=== [2026-12-04 09:44:11] back-end log for rx_after_pop:7 (recovery lines):
+deaths seen by phoenix-sup: 257
+    258 core already enabled: recovering without reset (FIFO holds N frame(s))
+    257 resuming a frame cut after N word(s) (last word already in staging)
+      1 TX seq N was sent before the crash: marked done, not resent
+=== [2026-12-04 09:44:12] crash point rx_before_commit:2
+phoenix-harness: mode phoenix, 300 frames each way at 50/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x109/0x209; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 300 of 300 RX-test frames; peer RX overruns 0
+BACKEND point=rx_before_commit:2 restarts during run 299, generation 300, rx_lost 0, rx_resumed 299, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 0, last recovery 2.969 ms
+RESULT point=rx_before_commit:2 rx mode=phoenix sent=300 delivered=300 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT point=rx_before_commit:2 tx mode=phoenix sent=300 delivered=300 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+=== [2026-12-04 09:44:23] back-end log for rx_before_commit:2 (recovery lines):
+deaths seen by phoenix-sup: 299
+    300 core already enabled: recovering without reset (FIFO holds N frame(s))
+    299 resuming a frame cut after N word(s)
+=== [2026-12-04 09:44:23] crash point tx_after_journal:3
+phoenix-harness: mode phoenix, 300 frames each way at 50/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x10a/0x20a; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 300 of 300 RX-test frames; peer RX overruns 0
+BACKEND point=tx_after_journal:3 restarts during run 149, generation 150, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 149, overruns 0, core_resets 0, last recovery 3.206 ms
+RESULT point=tx_after_journal:3 rx mode=phoenix sent=300 delivered=300 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT point=tx_after_journal:3 tx mode=phoenix sent=300 delivered=300 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+=== [2026-12-04 09:44:35] back-end log for tx_after_journal:3 (recovery lines):
+deaths seen by phoenix-sup: 149
+    150 core already enabled: recovering without reset (FIFO holds N frame(s))
+    149 TX seq N never left (buffer state N): sending it again
+=== [2026-12-04 09:44:35] crash point tx_after_send:2
+phoenix-harness: mode phoenix, 300 frames each way at 50/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x10b/0x20b; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 300 of 300 RX-test frames; peer RX overruns 0
+BACKEND point=tx_after_send:2 restarts during run 150, generation 151, rx_lost 0, rx_resumed 0, tx_recovered_tok 150, tx_resent 0, overruns 0, core_resets 0, last recovery 3.696 ms
+RESULT point=tx_after_send:2 rx mode=phoenix sent=300 delivered=300 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT point=tx_after_send:2 tx mode=phoenix sent=300 delivered=300 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+=== [2026-12-04 09:44:45] back-end log for tx_after_send:2 (recovery lines):
+deaths seen by phoenix-sup: 150
+    151 core already enabled: recovering without reset (FIFO holds N frame(s))
+    150 TX seq N was sent before the crash: marked done, not resent
+      1 pphhooeenniixx--sbuep[:N ]s: tTaErStT ecdr a/tmp/phoenix-besh  ppoiint tx_after_send evedr N (stary N tp N)
+      1 phoenpihxo-esnuipx:- bset[arted /tmp/phoenix-be pid N (start N)
+      1 ass(es)
+=== [2026-12-04 09:44:46] summary
+BACKEND point=rx_after_pop:7 restarts during run 257, generation 258, rx_lost 0, rx_resumed 257, tx_recovered_tok 1, tx_resent 0, overruns 0, core_resets 0, last recovery 4.174 ms
+RESULT point=rx_after_pop:7 rx mode=phoenix sent=300 delivered=300 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT point=rx_after_pop:7 tx mode=phoenix sent=300 delivered=300 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+BACKEND point=rx_before_commit:2 restarts during run 299, generation 300, rx_lost 0, rx_resumed 299, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 0, last recovery 2.969 ms
+RESULT point=rx_before_commit:2 rx mode=phoenix sent=300 delivered=300 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT point=rx_before_commit:2 tx mode=phoenix sent=300 delivered=300 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+BACKEND point=tx_after_journal:3 restarts during run 149, generation 150, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 149, overruns 0, core_resets 0, last recovery 3.206 ms
+RESULT point=tx_after_journal:3 rx mode=phoenix sent=300 delivered=300 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT point=tx_after_journal:3 tx mode=phoenix sent=300 delivered=300 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+BACKEND point=tx_after_send:2 restarts during run 150, generation 151, rx_lost 0, rx_resumed 0, tx_recovered_tok 150, tx_resent 0, overruns 0, core_resets 0, last recovery 3.696 ms
+RESULT point=tx_after_send:2 rx mode=phoenix sent=300 delivered=300 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT point=tx_after_send:2 tx mode=phoenix sent=300 delivered=300 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00

@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Crash-point tests: make phoenix-be SIGKILL itself at each exact crash window (PHOENIX_CRASH),
+# over and over while traffic flows both ways, and check that clients lose nothing.
+# Usage (on the workhorse): [POINTS="p:n ..."] [MUTANT=1] scripts/crashpoints.sh [harness args...]
+#   default args: -n 6000 -r 1500 -k 0.  MUTANT=1 runs the same tests against a back end built with
+#   recovery compiled out (-DPH_MUTANT_NO_RECOVERY); those runs should show loss/duplicates.
+# Each line of the summary: the point, how often it fired, the backend recovery counters, RX/TX results.
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"; mkdir -p "$ROOT/logs"
+LOG="$ROOT/logs/crashpoints-$(date +%Y%m%d-%H%M%S).log"
+exec > >(tee -a "$LOG") 2>&1
+VM_SH="${VM_SH:-/home/manuareraa/Manu/github/hackathons/qnx-global/setup/vm.sh}"
+VM_IP="${VM_IP:-$(bash "$VM_SH" ip 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+){3}' | head -1)}"
+V="qnxuser@$VM_IP"
+ARGS="${*:--n 6000 -r 1500 -k 0}"
+step(){ echo "=== [$(date '+%F %T')] $*"; }
+vm(){ ssh -o BatchMode=yes "$V" "$@"; }
+step "log: $LOG  vm: ${VM_IP:-?}  harness args: $ARGS"
+[ -n "$VM_IP" ] || { echo "FAIL: VM IP unknown (is the VM up?)"; exit 1; }
+step "build"; source ~/qnx800/qnxsdp-env.sh >/dev/null && make -C "$ROOT" >/dev/null || exit 1
+BE="$ROOT/build/x86_64/phoenix-be"
+if [ "${MUTANT:-0}" = 1 ]; then   # negative control: same tests against a back end with recovery compiled out
+    step "MUTANT build: recovery disabled (these runs are expected to FAIL)"
+    make -C "$ROOT" OUT=build/mutant EXTRA=-DPH_MUTANT_NO_RECOVERY build/mutant/phoenix-be >/dev/null || exit 1
+    BE="$ROOT/build/mutant/phoenix-be"
+fi
+stop_all(){ vm "cd /tmp; if [ -e /proc/ham/.info ]; then sudo ./phoenix-ham -d mono; sudo ./phoenix-ham -d phoenix-be; fi >/dev/null 2>&1; sudo slay -f -9 phoenix-harness phoenix-sup phoenix-be phoenix-fe ctucan-mono >/dev/null 2>&1; sleep 0.5; true"; }
+step "stop old copies, copy binaries"; stop_all
+vm "mkdir -p /tmp/stage" || exit 1
+scp -q -o BatchMode=yes "$ROOT"/build/x86_64/{phoenix-fe,phoenix-sup,phoenix-harness} "$BE" "$V:/tmp/stage/" || { echo "FAIL: copy"; exit 1; }
+vm "cd /tmp/stage && for f in *; do mv -f \$f /tmp/\$f; done" || { echo "FAIL: install"; exit 1; }
+
+# point:n  (n = passes between crashes; RX word points count words, the rest count frames)
+POINTS="${POINTS:-rx_after_pop:401 rx_after_count:401 rx_before_commit:211 rx_after_commit:211 tx_after_fill:211 tx_after_journal:211 tx_after_send:211}"
+for pn in $POINTS; do
+    step "crash point $pn"
+    stop_all
+    vm "cd /tmp && sudo sh -c './phoenix-fe -u0 >/tmp/fe.log 2>&1 &'; sleep 0.5; sudo sh -c 'PHOENIX_CRASH=$pn ./phoenix-sup -- /tmp/phoenix-be -u0 -c0 >/tmp/drv.log 2>&1 &'"; sleep 1.5
+    vm "cd /tmp && sudo ./phoenix-harness -m phoenix $ARGS" | sed "s/^RESULT /RESULT ${MUTANT:+mutant=$MUTANT }point=$pn /;s/^backend: /BACKEND point=$pn /"
+    step "back-end log for $pn (recovery lines):"
+    vm "grep -c 'died' /tmp/drv.log | sed 's/^/deaths seen by phoenix-sup: /'; grep -Ev 'phoenix-sup|serving|TEST crash' /tmp/drv.log | sed 's/^phoenix-be.[0-9]*. gen [0-9]*: //; s/[0-9][0-9]*/N/g' | sort | uniq -c | sort -rn | head -8; grep -E 'unclear|lost' /tmp/drv.log | head -5"
+done
+stop_all
+step "summary"; grep '^RESULT point=\|^BACKEND point=' "$LOG"

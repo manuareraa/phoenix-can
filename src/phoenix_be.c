@@ -10,6 +10,8 @@
 #include <errno.h>
 #include <pthread.h>
 #include <unistd.h>
+#include <stdlib.h>
+#include <signal.h>
 #include <sys/neutrino.h>
 #include "ctucan_regs.h"
 #include "phoenix_shm.h"
@@ -40,6 +42,42 @@ static void logf_(const struct be *b, const char *fmt, ...)
     vfprintf(stderr, fmt, ap);
     fputc('\n', stderr);
     va_end(ap);
+}
+
+/* ---- Test-only crash points ----
+ * PHOENIX_CRASH=<point>:<n> makes this process SIGKILL itself the n-th time it passes <point>,
+ * so every crash window can be hit on purpose instead of waiting for a lucky kill -9. Each
+ * restarted back end inherits the variable and dies again n passes later. Unset = no effect
+ * (one predictable branch per point). See docs/DESIGN.md "Crash-point tests". */
+enum { CP_NONE, CP_RX_AFTER_POP, CP_RX_AFTER_COUNT, CP_RX_BEFORE_COMMIT, CP_RX_AFTER_COMMIT,
+       CP_TX_AFTER_FILL, CP_TX_AFTER_JOURNAL, CP_TX_AFTER_SEND, CP_COUNT };
+static const char *const cp_names[CP_COUNT] = { "", "rx_after_pop", "rx_after_count", "rx_before_commit",
+    "rx_after_commit", "tx_after_fill", "tx_after_journal", "tx_after_send" };
+static int cp_point;                 /* CP_NONE unless PHOENIX_CRASH names a point */
+static _Atomic unsigned long cp_left;
+
+static void cp_init(void)
+{
+    const char *e = getenv("PHOENIX_CRASH"), *c;
+    if (!e || !(c = strchr(e, ':'))) return;
+    for (int i = 1; i < CP_COUNT; i++)
+        if (strlen(cp_names[i]) == (size_t)(c - e) && strncmp(e, cp_names[i], (size_t)(c - e)) == 0) {
+            unsigned long n = strtoul(c + 1, NULL, 0);
+            if (n == 0) return;
+            cp_left = n; cp_point = i;
+            fprintf(stderr, "phoenix-be[%d]: TEST crash point %s every %lu pass(es)\n", getpid(), cp_names[i], n);
+            return;
+        }
+    fprintf(stderr, "phoenix-be: unknown PHOENIX_CRASH '%s' (ignored)\n", e);
+}
+
+static inline void cp(int point)
+{
+    if (__builtin_expect(cp_point == point, 0) && atomic_fetch_sub(&cp_left, 1) == 1) {
+        kill(getpid(), SIGKILL);     /* same as an outside kill -9, at an exact place */
+        for (;;) pause();            /* kill() can return before the process is torn down: stop this
+                                        thread here so it never runs past the crash point */
+    }
 }
 
 static uint32_t rpp_now(struct be *b) { return RPP(ctu_rd(b->core, CTU_RX_POINTERS)); }
@@ -73,7 +111,9 @@ static void publish(struct be *b, const struct ctu_frame *f)
     struct ph_slot *slot = &s->rx[head % PH_RING];
     slot->seq = head;
     slot->f = *f;
+    cp(CP_RX_BEFORE_COMMIT);
     atomic_store_explicit(&s->rx_head, head + 1, memory_order_release);   /* commit point */
+    cp(CP_RX_AFTER_COMMIT);
     atomic_store_explicit(&s->st_active, 0, memory_order_release);
     atomic_fetch_add(&s->c_rx, 1);
     sem_post(&s->rx_sem);
@@ -107,7 +147,9 @@ static void read_words(struct be *b, unsigned from)
         uint32_t w;
         if (i < PH_STAGE_MAX) { pop_word(b->core, &s->st_words[i]); w = s->st_words[i]; }
         else w = ctu_rd(b->core, CTU_RX_DATA);             /* cannot happen for a valid frame */
+        cp(CP_RX_AFTER_POP);
         atomic_store_explicit(&s->st_nwords, i + 1, memory_order_release);
+        cp(CP_RX_AFTER_COUNT);
         if (i == 0) {
             total = CTU_FF_RWCNT(w) + 1u;
             if (atomic_load(&s->ptr_unit) == 0) {
@@ -205,10 +247,12 @@ static void tx_one(struct be *b, uint64_t seq, const struct ctu_frame *f)
         unsigned st = tx_state(b);
         if (st != CTU_TXS_ETY) ctu_wr(b->core, CTU_TX_COMMAND, CTU_TXC_TXCE | CTU_TXC_TXB(TXBUF));
         if (ctu_fill(b->core, TXBUF, f) != 0) { usleep(1000); continue; }
+        cp(CP_TX_AFTER_FILL);
         atomic_store_explicit(&s->tx_journal, (seq << 4) | (TXBUF + 1), memory_order_release);
+        cp(CP_TX_AFTER_JOURNAL);
         ctu_wr(b->core, CTU_TX_COMMAND, CTU_TXC_TXCR | CTU_TXC_TXB(TXBUF));
         st = tx_wait(b);
-        if (st == CTU_TXS_TOK) break;
+        if (st == CTU_TXS_TOK) { cp(CP_TX_AFTER_SEND); break; }
         atomic_fetch_add(&s->c_tx_errors, 1);              /* ERR/ABT: try again */
         usleep(1000);
     }
@@ -257,6 +301,7 @@ static void *tx_thread(void *arg)
 int be_run(struct ph_shm *s, const struct be_opts *o)
 {
     struct be b = { .s = s, .iid = -1, .o = o };
+    cp_init();
     uint32_t gen = atomic_fetch_add(&s->generation, 1) + 1;
     atomic_store(&s->be_state, PH_BE_RECOVERING);
     atomic_store(&s->be_pid, getpid());
@@ -283,8 +328,12 @@ int be_run(struct ph_shm *s, const struct be_opts *o)
         logf_(&b, "core reset and enabled");
     } else {
         logf_(&b, "core already enabled: recovering without reset (FIFO holds %u frame(s))", ctu_rx_pending(b.core));
+#ifndef PH_MUTANT_NO_RECOVERY   /* test-only mutant: proves the crash-point tests catch a missing recovery */
         tx_recover(&b);
         rx_recover(&b);
+#else
+        atomic_store(&s->st_active, 0);
+#endif
     }
     (void)gen;
 

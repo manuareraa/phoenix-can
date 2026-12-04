@@ -1,6 +1,6 @@
 # Phoenix CAN: design
 
-Status: design for the `phoenix-core` branch, 2026-12-04. Tested only on QEMU 8.2.2's
+Status: design for the `phoenix-core` branch, 2026-12-04 (results and crash-point tests updated the same day). Tested only on QEMU 8.2.2's
 `ctucan_pci` model. Words in **bold** are the guarantee we test, nothing more.
 
 ## The problem
@@ -119,31 +119,96 @@ than the FIFO lasts, the controller's overrun flag is counted as `hw_receive_ove
 Same load, same kill schedule (`kill -9` on the hardware process), three set-ups:
 
 1. **none**: a conventional single-process driver, no supervisor;
-2. **restart**: the same conventional driver restarted at once (what HAM gives you):
+2. **restart**: the same conventional driver restarted at once by HAM or `phoenix-sup`:
    clients reconnect, the core is reset;
 3. **phoenix**: front end + back end + supervisor.
 
 Reported per set-up: frames lost, frames duplicated, clients that saw an error, and the
 longest gap in service around a kill.
 
-## Results (QEMU 8.2.2 VM, `scripts/compare.sh`)
+## Results (QEMU 8.2.2 VM, `scripts/compare.sh`, 2026-12-04)
 
-kill -9 on the hardware process; each frame carries its sequence number; raw logs in
-`docs/results/`.
+kill -9 on the hardware process; each frame carries a per-run ID, its sequence number and a
+payload checked byte by byte; raw logs in `docs/results/`. "Restart" is the same driver code
+in one process (`ctucan-mono`), respawned at once: by the real QNX HAM (`SUP=ham`, HAM from the
+SDP, a CONDDEATH condition with a restart action attached by `phoenix-ham`) or by `phoenix-sup`.
+In "phoenix" the same supervisor restarts only `phoenix-be`.
 
-| run | set-up | RX lost | TX lost | dup | client errors |
-|---|---|---|---|---|---|
-| classic 8 B, 2000/s, 10000 each way, 8 kills | none | 7988 | 7988 | 0 | 1 |
-| | restart | 83 | 3 | 0 | 8 |
-| | **phoenix** | **0** | **0** | **0** | **0** |
-| FD 64 B, 2500/s, 20000 each way, 40 kills | none | 18554 | 17489 | 0 | 1 |
-| | restart | 565 | 54 | 0 | 40 |
-| | **phoenix** | **0** | **0** | **0** | **0** |
+| run | set-up | supervisor | RX lost | TX lost | dup | client errors |
+|---|---|---|---|---|---|---|
+| classic 8 B, 2000/s, 10000 each way, 8 kills | none | – | 7986 | 7987 | 0 | 1 |
+| | restart | HAM | 101 | 2 | 0 | 8 |
+| | **phoenix** | **HAM** | **0** | **0** | **0** | **0** |
+| | restart | phoenix-sup | 93 | 3 | 0 | 8 |
+| | **phoenix** | **phoenix-sup** | **0** | **0** | **0** | **0** |
+| FD 64 B, 2500/s, 20000 each way, 40 kills | none | – | 18680 | 17488 | 0 | 1 |
+| | restart | HAM | 697 | 69 | 0 | 40 |
+| | **phoenix** | **HAM** | **0** | **0** | **0** | **0** |
+| | restart | phoenix-sup | 654 | 122 | 0 | 40 |
+| | **phoenix** | **phoenix-sup** | **0** | **0** | **0** | **0** |
 
-Phoenix back-end restart to serving: 2.4–4.4 ms, no core reset, FIFO contents delivered.
-"Restart" is the same driver code in one process, respawned at once by `phoenix-sup` (what a
-HAM restart gives you): every kill costs each client an error and a reconnect, and the core
-reset throws away the FIFO.
+Phoenix back-end restart to serving: 2.7–3.2 ms in these runs, no core reset, FIFO contents
+delivered. Every kill in "restart" costs each client an error and a reconnect, and the core
+reset throws away the FIFO. The longest client-visible gap around a kill was about 8–11 ms in
+every set-up that recovers (that is the restart time of a process on this VM), except one TX
+gap of 108 ms in the phoenix-sup FD run, with no loss; the same run under HAM had 0.7 ms. Not
+investigated; it did not repeat in the other runs [?].
+
+## Crash-point tests (`scripts/crashpoints.sh`)
+
+A random kill -9 rarely lands in the few instructions where recovery is hard, so the back end
+has test-only crash points. With `PHOENIX_CRASH=<point>:<n>` in its environment it sends
+itself SIGKILL the n-th time it passes `<point>`; every restarted back end inherits the
+variable and dies again n passes later. Unset, each point is one predictable branch.
+
+| point | between | expected recovery |
+|---|---|---|
+| `rx_after_pop` | FIFO word read (MOVS) and `st_nwords` store | read pointer shows the word was taken; resume the frame |
+| `rx_after_count` | `st_nwords` store and the next word | resume the frame |
+| `rx_before_commit` | frame copied to its ring slot and `rx_head` store | publish the staged frame |
+| `rx_after_commit` | `rx_head` store and `st_active = 0` | frame already published; just clear staging |
+| `tx_after_fill` | TX buffer filled and journal write | no journal: send the ring's frame normally |
+| `tx_after_journal` | journal write and TX_COMMAND | buffer not sent: send it again (`tx_resent`) |
+| `tx_after_send` | TX_STATUS = TOK and `tx_done` store | already on the bus: mark done, no resend (`tx_recovered_tok`) |
+
+Results, 6000 frames each way at 1500/s per point (`-k 0`, no outside kills):
+
+| point:n | crashes | lost / dup / corrupt (RX and TX) | recovery counters |
+|---|---|---|---|
+| rx_after_pop:401 | 89 | 0 / 0 / 0 | rx_resumed 89 |
+| rx_after_count:401 | 89 | 0 / 0 / 0 | rx_resumed 89 |
+| rx_before_commit:211 | 28 | 0 / 0 / 0 | rx_resumed 28 |
+| rx_after_commit:211 | 28 | 0 / 0 / 0 | rx_resumed 0 |
+| tx_after_fill:211 | 28 | 0 / 0 / 0 | tx_resent 0, tx_recovered_tok 0 |
+| tx_after_journal:211 | 28 | 0 / 0 / 0 | tx_resent 28 |
+| tx_after_send:211 | 28 | 0 / 0 / 0 | tx_recovered_tok 28 |
+
+Recovery 2.4–4.8 ms, core_resets 0, overruns 0. Crash during recovery (a new back end dies
+after 2–7 passes, often before it finishes the previous recovery), 300 frames each way at
+50/s: rx_after_pop:7 257 crashes, rx_before_commit:2 299, tx_after_journal:3 149 (149
+resends), tx_after_send:2 150 (150 TOK recoveries); all 0 lost, 0 dup, 0 overruns.
+
+**Negative control.** `MUTANT=1` builds `phoenix-be` with `-DPH_MUTANT_NO_RECOVERY` (no
+tx_recover/rx_recover; staging is just cleared). Same settings:
+rx_after_pop:401 lost 687 RX (and 6 TX duplicates), rx_before_commit:211 lost 28 RX,
+tx_after_send:211 sent 28 TX frames twice (and lost 123 RX). So the harness does catch the
+failures recovery exists to prevent.
+
+**Throughput limit.** When the back end dies every frame or two, each restart (8–10 ms on this
+VM, mostly process start) delivers about one frame, so traffic must stay below roughly one
+frame per restart. At 250/s with a crash every 2 passes the 8 KiB RX FIFO overflowed
+(overruns > 0) and frames were lost in the controller, as expected; at 50/s, none.
+
+**Findings while building the tests.**
+- [V] On QNX, `kill(getpid(), SIGKILL)` can return before the process is torn down, so the
+  thread ran a little past the crash point: `tx_after_journal` fired 28 times but showed 0
+  resends. `cp()` now follows the kill with `for (;;) pause();`; then 28/28 resends.
+- [V] Frames left in the bus from an earlier run could be counted as delivered and hide a
+  loss. The harness now uses per-run IDs (0x100|r, 0x200|r, r = run number mod 128) and a
+  per-run payload nonce; other runs' frames are counted as stale (0 in all runs above).
+- [?] One "RX state unclear, flushed FIFO" event (1 frame counted as rx_lost, never silent)
+  in 703 crashes, at rx_before_commit:2 at 250/s while the FIFO was overflowing. Not seen
+  again in the reruns above (1173 crashes); the script prints such lines in full.
 
 ## Not claimed
 

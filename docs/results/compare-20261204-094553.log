@@ -1,0 +1,104 @@
+=== [2026-12-04 09:45:53] log: /home/manuareraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/phoenix-core/logs/compare-20261204-094553.log  vm: 192.168.122.146  supervisor: sup  harness args: -n 20000 -r 2500 -k 40 -K 150 -f
+=== [2026-12-04 09:45:53] build
+=== [2026-12-04 09:45:53] stop old copies, copy binaries
+=== [2026-12-04 09:45:54] set-up: none
+phoenix-harness: mode mono, 20000 frames each way at 2500/s (FD 64 bytes), 40 kills every 150 ms after 1000 ms
+  kill 1: no victim to kill
+  kill 2: no victim to kill
+  kill 3: no victim to kill
+  kill 4: no victim to kill
+  kill 5: no victim to kill
+note: client TX did not finish (driver did not come back); counted as lost
+kills delivered: 1
+run ids 0x112/0x212; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 20000 of 20000 RX-test frames; peer RX overruns 0
+RESULT setup=none sup=sup rx mode=mono sent=20000 delivered=1338 lost=18662 duplicated=0 corrupt=0 client_errors=1 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT setup=none sup=sup tx mode=mono sent=20000 delivered=2513 lost=17487 duplicated=0 corrupt=0 client_errors=1 gap_max_ms=0.56 gap_mean_ms=0.56
+=== [2026-12-04 09:46:12] driver log for none:
+phoenix-fe[54124575]: serving /dev/can0/rx0 and /dev/can0/tx0
+phoenix-be[54124575] gen 1: core reset and enabled
+phoenix-be[54124575] gen 1: serving (recovery took 1.977 ms)
+=== [2026-12-04 09:46:13] set-up: restart
+phoenix-harness: mode mono, 20000 frames each way at 2500/s (FD 64 bytes), 40 kills every 150 ms after 1000 ms
+kills delivered: 40
+run ids 0x113/0x213; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 20000 of 20000 RX-test frames; peer RX overruns 0
+RESULT setup=restart sup=sup rx mode=mono sent=20000 delivered=19346 lost=654 duplicated=0 corrupt=0 client_errors=40 gap_max_ms=9.59 gap_mean_ms=8.19
+RESULT setup=restart sup=sup tx mode=mono sent=20000 delivered=19878 lost=122 duplicated=0 corrupt=0 client_errors=40 gap_max_ms=8.27 gap_mean_ms=2.50
+=== [2026-12-04 09:46:28] driver log for restart:
+phoenix-sup: pid 54611995 died (signal 9) at 5127568.814 ms; restarting
+phoenix-sup: started /tmp/ctucan-mono pid 54616091 (start 35)
+phoenix-fe[54616091]: serving /dev/can0/rx0 and /dev/can0/tx0
+phoenix-be[54616091] gen 1: core reset and enabled
+phoenix-be[54616091] gen 1: serving (recovery took 2.392 ms)
+phoenix-sup: pid 54616091 died (signal 9) at 5127718.623 ms; restarting
+phoenix-sup: started /tmp/ctucan-mono pid 54620187 (start 36)
+phoenix-fe[54620187]: serving /dev/can0/rx0 and /dev/can0/tx0
+phoenix-be[54620187] gen 1: core reset and enabled
+phoenix-be[54620187] gen 1: serving (recovery took 1.959 ms)
+phoenix-sup: pid 54620187 died (signal 9) at 5127868.499 ms; restarting
+phoenix-sup: started /tmp/ctucan-mono pid 54624283 (start 37)
+phoenix-fe[54624283]: serving /dev/can0/rx0 and /dev/can0/tx0
+phoenix-be[54624283] gen 1: core reset and enabled
+phoenix-be[54624283] gen 1: serving (recovery took 1.978 ms)
+phoenix-sup: pid 54624283 died (signal 9) at 5128018.695 ms; restarting
+phoenix-sup: started /tmp/ctucan-mono pid 54628379 (start 38)
+phoenix-fe[54628379]: serving /dev/can0/rx0 and /dev/can0/tx0
+phoenix-be[54628379] gen 1: core reset and enabled
+phoenix-be[54628379] gen 1: serving (recovery took 1.575 ms)
+phoenix-sup: pid 54628379 died (signal 9) at 5128168.545 ms; restarting
+phoenix-sup: started /tmp/ctucan-mono pid 54632475 (start 39)
+phoenix-fe[54632475]: serving /dev/can0/rx0 and /dev/can0/tx0
+phoenix-be[54632475] gen 1: core reset and enabled
+phoenix-be[54632475] gen 1: serving (recovery took 1.870 ms)
+phoenix-sup: pid 54632475 died (signal 9) at 5128318.826 ms; restarting
+phoenix-sup: started /tmp/ctucan-mono pid 54636571 (start 40)
+phoenix-fe[54636571]: serving /dev/can0/rx0 and /dev/can0/tx0
+phoenix-be[54636571] gen 1: core reset and enabled
+phoenix-be[54636571] gen 1: serving (recovery took 1.864 ms)
+=== [2026-12-04 09:46:28] set-up: phoenix
+phoenix-harness: mode phoenix, 20000 frames each way at 2500/s (FD 64 bytes), 40 kills every 150 ms after 1000 ms
+kills delivered: 40
+run ids 0x114/0x214; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 20000 of 20000 RX-test frames; peer RX overruns 0
+backend: restarts during run 40, generation 41, rx_lost 0, rx_resumed 7, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 0, last recovery 2.817 ms
+RESULT setup=phoenix sup=sup rx mode=phoenix sent=20000 delivered=20000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=9.32 gap_mean_ms=7.27
+RESULT setup=phoenix sup=sup tx mode=phoenix sent=20000 delivered=20000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=108.06 gap_mean_ms=6.22
+=== [2026-12-04 09:46:44] driver log for phoenix:
+phoenix-be[55062544] gen 34: serving (recovery took 2.665 ms)
+phoenix-sup: pid 55062544 died (signal 9) at 5144139.769 ms; restarting
+phoenix-sup: started /tmp/phoenix-be pid 55066640 (start 34)
+phoenix-be[55066640] gen 35: core already enabled: recovering without reset (FIFO holds 14 frame(s))
+phoenix-be[55066640] gen 35: serving (recovery took 3.141 ms)
+phoenix-sup: pid 55066640 died (signal 9) at 5144289.654 ms; restarting
+phoenix-sup: started /tmp/phoenix-be pid 55070736 (start 35)
+phoenix-be[55070736] gen 36: core already enabled: recovering without reset (FIFO holds 16 frame(s))
+phoenix-be[55070736] gen 36: serving (recovery took 2.657 ms)
+phoenix-sup: pid 55070736 died (signal 9) at 5144439.759 ms; restarting
+phoenix-sup: started /tmp/phoenix-be pid 55074832 (start 36)
+phoenix-be[55074832] gen 37: core already enabled: recovering without reset (FIFO holds 14 frame(s))
+phoenix-be[55074832] gen 37: serving (recovery took 2.561 ms)
+phoenix-sup: pid 55074832 died (signal 9) at 5144589.537 ms; restarting
+phoenix-sup: started /tmp/phoenix-be pid 55078928 (start 37)
+phoenix-be[55078928] gen 38: core already enabled: recovering without reset (FIFO holds 15 frame(s))
+phoenix-be[55078928] gen 38: serving (recovery took 2.423 ms)
+phoenix-sup: pid 55078928 died (signal 9) at 5144739.862 ms; restarting
+phoenix-sup: started /tmp/phoenix-be pid 55083024 (start 38)
+phoenix-be[55083024] gen 39: core already enabled: recovering without reset (FIFO holds 15 frame(s))
+phoenix-be[55083024] gen 39: serving (recovery took 2.747 ms)
+phoenix-sup: pid 55083024 died (signal 9) at 5144889.699 ms; restarting
+phoenix-sup: started /tmp/phoenix-be pid 55087120 (start 39)
+phoenix-be[55087120] gen 40: core already enabled: recovering without reset (FIFO holds 16 frame(s))
+phoenix-be[55087120] gen 40: resuming a frame cut after 8 word(s) (last word already in staging)
+phoenix-be[55087120] gen 40: serving (recovery took 4.195 ms)
+phoenix-sup: pid 55087120 died (signal 9) at 5145039.620 ms; restarting
+phoenix-sup: started /tmp/phoenix-be pid 55091216 (start 40)
+phoenix-be[55091216] gen 41: core already enabled: recovering without reset (FIFO holds 14 frame(s))
+phoenix-be[55091216] gen 41: serving (recovery took 2.817 ms)
+=== [2026-12-04 09:46:44] summary
+RESULT setup=none sup=sup rx mode=mono sent=20000 delivered=1338 lost=18662 duplicated=0 corrupt=0 client_errors=1 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT setup=none sup=sup tx mode=mono sent=20000 delivered=2513 lost=17487 duplicated=0 corrupt=0 client_errors=1 gap_max_ms=0.56 gap_mean_ms=0.56
+RESULT setup=restart sup=sup rx mode=mono sent=20000 delivered=19346 lost=654 duplicated=0 corrupt=0 client_errors=40 gap_max_ms=9.59 gap_mean_ms=8.19
+RESULT setup=restart sup=sup tx mode=mono sent=20000 delivered=19878 lost=122 duplicated=0 corrupt=0 client_errors=40 gap_max_ms=8.27 gap_mean_ms=2.50
+RESULT setup=phoenix sup=sup rx mode=phoenix sent=20000 delivered=20000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=9.32 gap_mean_ms=7.27
+RESULT setup=phoenix sup=sup tx mode=phoenix sent=20000 delivered=20000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=108.06 gap_mean_ms=6.22

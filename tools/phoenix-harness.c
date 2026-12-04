@@ -29,8 +29,12 @@
 #include "ctucan_regs.h"
 #include "phoenix_shm.h"
 
-#define ID_RXTEST 0x100u
-#define ID_TXTEST 0x200u
+/* Test IDs: 0x100+r (peer -> client) and 0x200+r (client -> peer), r = this run's number (0..127).
+ * Frames left over from an earlier run (still in a FIFO or ring) carry another r and are counted
+ * as stale, never as delivered; the payload is also keyed by a per-run nonce. */
+#define ID_RXBASE 0x100u
+#define ID_TXBASE 0x200u
+#define ID_RUNMASK 0x7Fu
 #define MAX_KILLS 256
 
 static struct {
@@ -48,6 +52,8 @@ static struct {
     uint64_t   kill_ns[MAX_KILLS]; int kill_pid[MAX_KILLS]; unsigned nkills;
     uint64_t   rx_last_ns, tx_last_ns;     /* last arrival on each path */
     struct ph_shm *shm;
+    uint32_t   id_rx, id_tx, nonce;       /* per run, see ID_RXBASE */
+    unsigned   rx_stale, tx_stale;
 } H;
 
 static uint64_t period_ns(void) { return 1000000000ull / H.rate; }
@@ -60,7 +66,7 @@ static void sleep_until(uint64_t t)
 
 static void fill_payload(uint8_t *d, uint8_t len, uint32_t seq)
 {
-    uint32_t x = seq ^ 0xA5A5A5A5u;
+    uint32_t x = seq ^ H.nonce;
     memcpy(d, &seq, 4); memcpy(d + 4, &x, 4);
     for (unsigned i = 8; i < len; i++) d[i] = (uint8_t)(seq + i);
 }
@@ -70,7 +76,7 @@ static int check_payload(const uint8_t *d, uint8_t len, uint32_t *seq)
     uint32_t x;
     if (len < 8) return 0;
     memcpy(seq, d, 4); memcpy(&x, d + 4, 4);
-    if (x != (*seq ^ 0xA5A5A5A5u)) return 0;
+    if (x != (*seq ^ H.nonce)) return 0;
     for (unsigned i = 8; i < len; i++) if (d[i] != (uint8_t)(*seq + i)) return 0;
     return 1;
 }
@@ -89,7 +95,8 @@ static void peer_drain(volatile uint8_t *core)
     }
     while (ctu_recv(core, &g)) {
         uint32_t seq;
-        if (g.id != ID_TXTEST) continue;
+        if ((g.id & ~ID_RUNMASK) == ID_TXBASE && g.id != H.id_tx) { H.tx_stale++; continue; }
+        if (g.id != H.id_tx) continue;
         if (!check_payload(g.data, g.len, &seq) || seq >= H.n) { H.tx_corrupt++; continue; }
         if (H.tx_count[seq]++ == 0) H.tx_first_ns[seq] = ph_now_ns();
         H.tx_last_ns = ph_now_ns();
@@ -106,7 +113,7 @@ static void *peer_thread(void *arg)
         peer_drain(core);
         if (ph_now_ns() < H.t0 + (uint64_t)i * p) continue;
         memset(&f, 0, sizeof(f));
-        f.id = ID_RXTEST; f.len = frame_len(); f.fdf = H.fd64; f.brs = H.fd64;
+        f.id = H.id_rx; f.len = frame_len(); f.fdf = H.fd64; f.brs = H.fd64;
         fill_payload(f.data, f.len, i);
         if (ctu_send(core, &f) == 0) H.rx_sent = ++i;
     }
@@ -145,7 +152,9 @@ static void *client_rx_thread(void *arg)
             continue;
         }
         uint32_t seq;
-        if (((m.mid >> 18) & 0x7FF) != ID_RXTEST) continue;
+        uint32_t id = (m.mid >> 18) & 0x7FF;
+        if ((id & ~ID_RUNMASK) == ID_RXBASE && id != H.id_rx) { H.rx_stale++; continue; }
+        if (id != H.id_rx) continue;
         if (!check_payload(m.dat, m.len, &seq) || seq >= H.n) { H.rx_corrupt++; continue; }
         uint64_t t = ph_now_ns();
         if (H.rx_count[seq]++ == 0) H.rx_first_ns[seq] = t;
@@ -165,7 +174,7 @@ static void *client_tx_thread(void *arg)
         sleep_until(H.t0 + (uint64_t)i * p);
         CAN_MSG m;
         memset(&m, 0, sizeof(m));
-        m.mid = ID_TXTEST << 18;
+        m.mid = H.id_tx << 18;
         m.len = frame_len();
         fill_payload(m.dat, m.len, i);
         int r = devctl(fd, CAN_DEVCTL_WRITE_CANMSG_EXT, &m, sizeof(m), NULL);
@@ -278,6 +287,16 @@ int main(int argc, char **argv)
     }
     H.mono = strcmp(mode, "mono") == 0;
     if (!H.mono && !(H.shm = ph_shm_open(H.unit))) { printf("FAIL: phoenix-fe not running (no /phoenix-can%u)\n", H.unit); return 1; }
+    uint32_t gen0 = H.shm ? atomic_load(&H.shm->generation) : 0;
+    {   /* this run's number: one more than the last run's, so leftovers never match */
+        unsigned r = 0;
+        FILE *rf = fopen("/tmp/phoenix-harness.run", "r");
+        if (rf) { if (fscanf(rf, "%u", &r) != 1) r = 0; fclose(rf); }
+        r = (r + 1) & ID_RUNMASK;
+        if ((rf = fopen("/tmp/phoenix-harness.run", "w"))) { fprintf(rf, "%u\n", r); fclose(rf); }
+        H.id_rx = ID_RXBASE | r; H.id_tx = ID_TXBASE | r;
+        H.nonce = (uint32_t)(ph_now_ns() ^ (r * 0x9E3779B1u)) | 1u;
+    }
 
     H.rx_count = calloc(H.n, sizeof(uint32_t)); H.rx_first_ns = calloc(H.n, sizeof(uint64_t));
     H.tx_count = calloc(H.n, sizeof(uint32_t)); H.tx_first_ns = calloc(H.n, sizeof(uint64_t));
@@ -313,12 +332,13 @@ int main(int argc, char **argv)
     pthread_join(tp, NULL);
 
     printf("kills delivered: %u\n", H.nkills);
+    printf("run ids 0x%03x/0x%03x; stale frames from earlier runs ignored: rx %u, tx %u\n", H.id_rx, H.id_tx, H.rx_stale, H.tx_stale);
     if (ctu_rd(peer, CTU_STATUS) & CTU_ST_DOR) H.peer_overruns++;
     printf("peer: sent %u of %u RX-test frames; peer RX overruns %u%s\n", H.rx_sent, H.n, H.peer_overruns,
            H.peer_overruns ? " (peer dropped frames: TX loss numbers are an upper bound)" : "");
     if (H.shm)
-        printf("backend: generation %u, rx_lost %llu, rx_resumed %llu, tx_recovered_tok %llu, tx_resent %llu, overruns %llu, core_resets %llu, last recovery %.3f ms\n",
-               atomic_load(&H.shm->generation), (unsigned long long)atomic_load(&H.shm->c_rx_lost),
+        printf("backend: restarts during run %u, generation %u, rx_lost %llu, rx_resumed %llu, tx_recovered_tok %llu, tx_resent %llu, overruns %llu, core_resets %llu, last recovery %.3f ms\n",
+               atomic_load(&H.shm->generation) - gen0, atomic_load(&H.shm->generation), (unsigned long long)atomic_load(&H.shm->c_rx_lost),
                (unsigned long long)atomic_load(&H.shm->c_rx_resumed), (unsigned long long)atomic_load(&H.shm->c_tx_recovered_tok),
                (unsigned long long)atomic_load(&H.shm->c_tx_resent), (unsigned long long)atomic_load(&H.shm->c_overrun),
                (unsigned long long)atomic_load(&H.shm->c_core_resets),
