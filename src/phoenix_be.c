@@ -80,6 +80,26 @@ static inline void cp(int point)
     }
 }
 
+/* ---- Test-only poison frame ----
+ * PHOENIX_POISON_ID=<id> makes the back end crash with a real fault (a NULL write, SIGSEGV)
+ * whenever it is about to publish an RX frame or send a TX frame with that CAN ID: the model
+ * of a driver bug that one particular frame triggers every time. Unset = no effect. */
+static int      poison_set;
+static uint32_t poison_id;
+static int *volatile poison_null;    /* NULL, but the compiler cannot prove it: a constant NULL write
+                                        is undefined behaviour and GCC deleted the whole hook */
+static void poison_init(void)
+{
+    const char *e = getenv("PHOENIX_POISON_ID");
+    if (!e || !*e) return;
+    poison_id = (uint32_t)strtoul(e, NULL, 0); poison_set = 1;
+    fprintf(stderr, "phoenix-be[%d]: TEST poison frame id 0x%x (crashes on it)\n", getpid(), poison_id);
+}
+static inline void poison_check(const struct ctu_frame *f)
+{
+    if (__builtin_expect(poison_set, 0) && f->id == poison_id) *poison_null = 0;
+}
+
 static uint32_t rpp_now(struct be *b) { return RPP(ctu_rd(b->core, CTU_RX_POINTERS)); }
 
 /* Decode a complete frame from its words: format, id, ts_l, ts_h, data... */
@@ -103,6 +123,7 @@ static void decode(const uint32_t *w, unsigned nwords, struct ctu_frame *f)
 static void publish(struct be *b, const struct ctu_frame *f)
 {
     struct ph_shm *s = b->s;
+    poison_check(f);
     uint64_t head = atomic_load_explicit(&s->rx_head, memory_order_relaxed);
     while (head - atomic_load_explicit(&s->rx_tail, memory_order_acquire) >= PH_RING) {
         sem_post(&s->rx_sem);
@@ -142,6 +163,7 @@ static inline void pop_word(volatile uint8_t *core, uint32_t *dst) { *dst = ctu_
 static void read_words(struct be *b, unsigned from)
 {
     struct ph_shm *s = b->s;
+    atomic_store_explicit(&s->rx_touch_gen, atomic_load_explicit(&s->generation, memory_order_relaxed), memory_order_relaxed);
     unsigned total = from > 0 ? CTU_FF_RWCNT(s->st_words[0]) + 1u : 0;
     for (unsigned i = from; total == 0 || i < total; i++) {
         uint32_t w;
@@ -243,6 +265,8 @@ static unsigned tx_wait(struct be *b)
 static void tx_one(struct be *b, uint64_t seq, const struct ctu_frame *f)
 {
     struct ph_shm *s = b->s;
+    atomic_store_explicit(&s->tx_touch_gen, atomic_load_explicit(&s->generation, memory_order_relaxed), memory_order_relaxed);
+    poison_check(f);
     for (;;) {
         unsigned st = tx_state(b);
         if (st != CTU_TXS_ETY) ctu_wr(b->core, CTU_TX_COMMAND, CTU_TXC_TXCE | CTU_TXC_TXB(TXBUF));
@@ -298,10 +322,104 @@ static void *tx_thread(void *arg)
     return NULL;
 }
 
+/* ---- Crash-loop guard ----
+ * Recovery keeps the frame a back end was handling when it died. If that frame is what kills
+ * it (a "poison" frame hitting a driver bug), every new back end dies on it again: a crash loop,
+ * with every later frame in that direction stuck behind it. So each start compares the RX and
+ * TX state with a snapshot taken at the previous start. A direction is "stuck" when the previous
+ * back end began handling a frame in it (read_words / tx_one entered) and died with nothing
+ * moved in that direction: no FIFO word read, no frame published or sent. Being killed from
+ * outside before touching a frame never counts. After loop_n stuck starts in a row the guard gives up on the frame in
+ * hand in that direction: the RX frame being read (its remaining FIFO words are discarded), or
+ * the head of the RX FIFO, or the TX frame in flight. If both directions are stuck it drops one,
+ * RX first, and alternates if the loop goes on, so at most one innocent frame is dropped.
+ * Every drop is counted and logged. For the dropped frame exactly-once becomes at-most-once;
+ * the frames behind it flow again. Runs before recovery, which is where a poison frame that
+ * was already staged would kill the next back end. */
+static void snap_take(struct be *b)
+{
+    struct ph_shm *s = b->s;
+    s->snap_rx_head   = atomic_load(&s->rx_head);
+    s->snap_tx_done   = atomic_load(&s->tx_done);
+    s->snap_rpp       = rpp_now(b);
+    s->snap_st_active = atomic_load(&s->st_active);
+    s->snap_st_nwords = atomic_load(&s->st_nwords);
+    s->snap_valid     = 1;
+}
+
+/* Drop the RX frame in hand: the rest of a frame being read, or the frame at the FIFO head. */
+static void drop_rx(struct be *b)
+{
+    struct ph_shm *s = b->s;
+    unsigned n = 0, consumed = 0;
+    uint32_t hdr;
+    if (atomic_load(&s->st_active)) {
+        unsigned unit = atomic_load(&s->ptr_unit);
+        if (unit == 0) unit = 4;
+        n = atomic_load(&s->st_nwords);
+        consumed = ((rpp_now(b) - atomic_load(&s->st_start_ptr)) & RPP_MASK) / unit;
+        if (consumed == n + 1 && PH_READ_STORE_ATOMIC) n = consumed;     /* last word is in staging */
+    }
+    if (consumed == 0) {
+        hdr = ctu_rd(b->core, CTU_RX_DATA);                  /* header of the frame at the FIFO head */
+        consumed = 1;
+    } else if (n >= 1) {
+        hdr = s->st_words[0];
+    } else {                                                 /* header word lost: cannot find the end */
+        unsigned pending = ctu_rx_pending(b->core);
+        ctu_wr(b->core, CTU_COMMAND, CTU_CMD_RRB);
+        atomic_fetch_add(&s->c_rx_lost, pending + 1);
+        atomic_fetch_add(&s->c_poison_flush, 1);
+        atomic_store(&s->st_active, 0);
+        logf_(b, "crash loop: RX header unknown; flushed the RX FIFO (%u frame(s) lost)", pending + 1);
+        return;
+    }
+    unsigned total = CTU_FF_RWCNT(hdr) + 1u;
+    for (unsigned i = consumed; i < total && i < PH_STAGE_MAX; i++) (void)ctu_rd(b->core, CTU_RX_DATA);
+    atomic_store(&s->st_active, 0);
+    atomic_fetch_add(&s->c_rx_lost, 1);
+    atomic_fetch_add(&s->c_poison_rx, 1);
+    logf_(b, "crash loop: %u restarts stuck on one RX frame; dropped it", s->rx_streak);
+}
+
+static void drop_tx(struct be *b)
+{
+    struct ph_shm *s = b->s;
+    uint64_t done = atomic_load(&s->tx_done);
+    if (tx_state(b) != CTU_TXS_ETY) ctu_wr(b->core, CTU_TX_COMMAND, CTU_TXC_TXCE | CTU_TXC_TXB(TXBUF));
+    atomic_store(&s->tx_journal, 0);
+    atomic_store_explicit(&s->tx_done, done + 1, memory_order_release);
+    atomic_fetch_add(&s->c_poison_tx, 1);
+    logf_(b, "crash loop: %u restarts stuck on TX seq %llu; dropped it", s->tx_streak, (unsigned long long)done);
+}
+
+static void loop_guard(struct be *b)
+{
+    struct ph_shm *s = b->s;
+    uint32_t prev = atomic_load(&s->generation) - 1;           /* the back end that just died */
+    int rx_work = atomic_load(&s->rx_touch_gen) == prev && (atomic_load(&s->st_active) || ctu_rx_pending(b->core) > 0);
+    int tx_work = atomic_load(&s->tx_touch_gen) == prev && atomic_load(&s->tx_done) != atomic_load(&s->tx_head);
+    int rx_same = s->snap_valid && s->snap_rx_head == atomic_load(&s->rx_head) && s->snap_rpp == rpp_now(b) &&
+                  s->snap_st_active == atomic_load(&s->st_active) && s->snap_st_nwords == atomic_load(&s->st_nwords);
+    int tx_same = s->snap_valid && s->snap_tx_done == atomic_load(&s->tx_done);
+    s->rx_streak = (rx_work && rx_same) ? s->rx_streak + 1 : 0;
+    s->tx_streak = (tx_work && tx_same) ? s->tx_streak + 1 : 0;
+    if (!s->rx_streak || !s->tx_streak) s->last_drop = 0;     /* not both stuck: no alternation */
+    uint32_t n = (uint32_t)b->o->loop_n;
+    if (n > 0) {
+        int rx_due = s->rx_streak >= n, tx_due = s->tx_streak >= n;
+        if (rx_due && tx_due) { if (s->last_drop == 1) rx_due = 0; else tx_due = 0; }
+        if (rx_due) { drop_rx(b); s->rx_streak = 0; s->last_drop = 1; }
+        if (tx_due) { drop_tx(b); s->tx_streak = 0; s->last_drop = 2; }
+    }
+    snap_take(b);
+}
+
 int be_run(struct ph_shm *s, const struct be_opts *o)
 {
     struct be b = { .s = s, .iid = -1, .o = o };
     cp_init();
+    poison_init();
     uint32_t gen = atomic_fetch_add(&s->generation, 1) + 1;
     atomic_store(&s->be_state, PH_BE_RECOVERING);
     atomic_store(&s->be_pid, getpid());
@@ -325,9 +443,12 @@ int be_run(struct ph_shm *s, const struct be_opts *o)
         atomic_store(&s->st_active, 0);
         atomic_store(&s->tx_journal, 0);
         atomic_fetch_add(&s->c_core_resets, 1);
+        s->rx_streak = s->tx_streak = s->last_drop = 0;
+        snap_take(&b);
         logf_(&b, "core reset and enabled");
     } else {
         logf_(&b, "core already enabled: recovering without reset (FIFO holds %u frame(s))", ctu_rx_pending(b.core));
+        loop_guard(&b);
 #ifndef PH_MUTANT_NO_RECOVERY   /* test-only mutant: proves the crash-point tests catch a missing recovery */
         tx_recover(&b);
         rx_recover(&b);

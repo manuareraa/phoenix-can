@@ -396,6 +396,9 @@ int main(int argc, char **argv)
                (unsigned long long)atomic_load(&H.shm->c_tx_resent), (unsigned long long)atomic_load(&H.shm->c_overrun),
                (unsigned long long)atomic_load(&H.shm->c_core_resets),
                (double)(atomic_load(&H.shm->be_ready_ns) - atomic_load(&H.shm->be_start_ns)) / 1e6);
+    if (H.shm)
+        printf("guard: crash-loop drops rx %llu tx %llu, fifo flushes %llu\n", (unsigned long long)atomic_load(&H.shm->c_poison_rx),
+               (unsigned long long)atomic_load(&H.shm->c_poison_tx), (unsigned long long)atomic_load(&H.shm->c_poison_flush));
     tally("rx", H.rx_count, H.rx_first_ns, H.rx_sent, H.rx_corrupt, H.rx_errors);
     tally("tx", H.tx_count, H.tx_first_ns, H.n, H.tx_corrupt, H.tx_errors);
     latency("rx", H.rx_count, H.rx_first_ns, H.rx_sent_ns, H.rx_sent);

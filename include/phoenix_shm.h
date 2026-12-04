@@ -14,7 +14,7 @@
 #include "ctucan_hw.h"
 
 #define PH_MAGIC     0x50484E58u     /* "PHNX" */
-#define PH_VERSION   2u
+#define PH_VERSION   3u
 #define PH_RING      1024u           /* entries per ring, power of two */
 #define PH_FEQ       4096u           /* front-end client receive queue (frames), power of two */
 #define PH_STAGE_MAX 20u             /* words in the largest frame: 4 header + 16 data */
@@ -69,6 +69,16 @@ struct ph_shm {
     _Atomic uint64_t q_head, q_tail, q_overflows;
     uint32_t         mbox_mid[2];    /* SET/GET_MID per mailbox [tx, rx] */
     struct ph_slot   q[PH_FEQ];
+
+    /* Crash-loop guard (docs/DESIGN.md "Poison frames"): RX and TX state when the last back end
+     * started. A new back end that finds a direction unchanged while it had work knows the last
+     * one died without moving anything in that direction. */
+    uint32_t         snap_valid, snap_rpp, snap_st_active, snap_st_nwords;
+    uint64_t         snap_rx_head, snap_tx_done;
+    _Atomic uint32_t rx_touch_gen, tx_touch_gen;   /* last back-end generation that began handling an RX / TX frame */
+    uint32_t         rx_streak, tx_streak;   /* starts in a row with that direction stuck */
+    uint32_t         last_drop;              /* 1 RX, 2 TX: when both are stuck, alternate */
+    _Atomic uint64_t c_poison_rx, c_poison_tx, c_poison_flush;   /* frames dropped / FIFO flushes by the guard */
 };
 
 static inline uint64_t ph_now_ns(void)

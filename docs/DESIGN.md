@@ -117,9 +117,79 @@ start, so the `MOVS` can't page-fault after its MMIO read. Same stress run after
 So, on x86, **every frame that reached the RX FIFO is delivered exactly once, whatever
 instant the back end is killed**. On CPUs without a memory-to-memory move (Arm), a frame
 whose read is cut between a load and its store is counted, never silently dropped or
-duplicated. Frames that arrive while no back end runs wait in the
+duplicated (see [RX exactly once on other CPUs](#rx-exactly-once-on-other-cpus)). Frames that arrive while no back end runs wait in the
 FIFO (8 KiB: about 100 FD-64 frames or 500 classic-8 frames). If the restart takes longer
 than the FIFO lasts, the controller's overrun flag is counted as `hw_receive_overflows`.
+
+### RX exactly once on other CPUs
+
+The `MOVS` trick is **x86 only**, and the build targets x86_64 only. Tags: [V] checked, [I]
+our inference, [?] not checked.
+
+- [I] Arm (AArch64) has no instruction that reads one memory location and writes another as a
+  single step the way `MOVS` does: a load and a store are two instructions, and a kill can land
+  between them. Armv8.8's `CPY*` memory-copy instructions can be interrupted part way by
+  design [?: and whether they may touch Device memory at all], so they don't close the window.
+- [V] The window can't be closed in software on the back end's side: `SIGKILL` can't be
+  blocked or deferred, and that is exactly the crash the tests use.
+- [I] So on Arm with a destructive-read FIFO like CTU's, the honest result is what the code's
+  generic path already does: when the read pointer moved by `nwords + 1`, the frame is
+  **counted as lost** (`c_rx_lost`), the rest of it is skipped, and the FIFO is back on a frame
+  boundary. Never a silent loss and never a duplicate, but not exactly once.
+- [I] Exactly once on Arm needs help from the hardware, one of:
+  1. a controller whose RX read does **not** pop the frame, with a separate "advance" write
+     (Microchip MCP2518FD's UINC works this way [?: confirm on the datasheet]). Then the risk
+     turns into a duplicate, which a "published" flag in shared memory removes; the full design
+     is in [MCP2518FD.md](MCP2518FD.md), not built;
+  2. a controller that moves received frames into memory by DMA, so no CPU read can be cut;
+  3. a controller that lets software read the FIFO head and then move the read pointer.
+- [?] We have not checked whether the CTU CAN FD core has any of these modes on real silicon.
+  QEMU's model pops on each RX_DATA read [V].
+
+## Poison frames: the crash-loop guard
+
+A "poison frame" is a frame that crashes the back end every time it handles it (think of a
+parser bug one ID triggers). Because a new back end resumes the frame it was handling, a
+poison frame makes every new back end crash at the same spot: a crash loop, and every frame
+behind it is stuck. Keeping state is what makes Phoenix lose nothing, and also what makes a
+crash loop possible, so it needs a guard.
+
+**What the guard does** (`loop_guard()` in `src/phoenix_be.c`, option `-p n`, default 3,
+`-p 0` turns it off). Every back end that starts a recovery:
+
+1. takes a small snapshot in shared memory of where each direction stood: RX read pointer,
+   `rx_head`, staging state; TX `tx_done`;
+2. at the next restart, checks for each direction (RX and TX separately) whether the dead back
+   end **started handling a frame in that direction** (a "touch generation" each path stamps
+   before it touches a frame) and still made **no progress** past the snapshot;
+3. counts such restarts in a row per direction; at `n` in a row it **drops that one frame**:
+   - RX: skips the rest of the cut frame in the FIFO (or flushes the FIFO if the frame
+     boundary is unknown), counts it in `c_rx_lost` and `c_poison_rx` (or `c_poison_flush`);
+   - TX: aborts the TX buffer, clears the journal, moves `tx_done` past the frame, counts
+     `c_poison_tx`. The client's write already returned, so the loss shows only in the counter.
+
+Per direction, because a TX poison loop must be caught while RX traffic keeps flowing; the
+touch generation, because a crash during recovery must not count against an innocent
+direction. If both directions are stuck, the guard drops one frame at a time, alternating.
+
+**Test** (`scripts/poison.sh`, 2026-12-04) [V]. The test hook `PHOENIX_POISON_ID=0x666` (an
+environment variable, like `PHOENIX_CRASH`; unset in normal use) makes the back end segfault on
+any frame with that ID, RX or TX:
+
+| case | result |
+|---|---|
+| RX: peer sends f1..f5, poison, f6..f10; guard `-p 3` | f1..f10 delivered, poison dropped after 4 crashes |
+| TX: unit sends t1..t5, poison, t6..t10 while the peer sends r1..r10 to it | peer got t1..t10, unit got r1..r10, poison dropped after 4 crashes |
+| control: RX case with `-p 0` | 31 restarts (phoenix-sup capped at 30), only f1..f5 delivered |
+
+The regression tests (crash points, kill -9 comparison, front-end crash, stock `canctl`) print
+the guard counters and must show 0 drops: a normal kill always makes progress.
+
+**Limits.** [I] The guard handles a frame that crashes the back end. It does not handle a
+**bad controller state** that crashes every new back end with no frame involved; that needs
+a "reset the core after N fast restarts" policy, not built. A frame that crashes the back
+end only some of the time is not dropped unless it fails `n` times in a row. Dropping is a
+choice: one known-bad frame is lost (counted) so that the bus keeps working.
 
 ## Front-end restart
 
@@ -299,9 +369,9 @@ frame per restart. At 250/s with a crash every 2 passes the 8 KiB RX FIFO overfl
 - That keeping the controller's state is always right. If a crash came from a bad
   controller state (a stuck buffer, a bus-off), keeping that state carries the fault into the
   new back end. A real driver needs a policy: after N restarts in a short time, reset the
-  core and accept the loss. Not built yet.
-- Protection from a frame that crashes the back end every time it is read ("poison frame"):
-  it would crash-loop. Same policy needed.
+  core and accept the loss. Not built yet. (A frame that crashes every back end is handled:
+  see [Poison frames](#poison-frames-the-crash-loop-guard).)
+- Exactly-once RX on CPUs other than x86 (see [above](#rx-exactly-once-on-other-cpus)).
 - Upgrades across a shared-memory layout change. A front end that finds a /phoenix-canN of
   another version starts clean (`ph_shm_attach` falls back to create); a back end still running
   from the old build must be restarted too. Restart both when upgrading.

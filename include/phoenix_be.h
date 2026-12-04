@@ -9,6 +9,7 @@ struct be_opts {
     int core;          /* CTU core index on the card */
     int reset_always;  /* 1 = behave like a conventional driver: reset the core at every start */
     int quiet;
+    int loop_n;        /* crash-loop guard: act after this many no-progress restarts in a row; 0 = off */
 };
 
 int be_run(struct ph_shm *s, const struct be_opts *o);   /* does not return unless it fails */

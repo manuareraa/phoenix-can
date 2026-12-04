@@ -15,7 +15,8 @@ How (details and limits in [docs/DESIGN.md](docs/DESIGN.md)):
 - `phoenix-fe`: a resource manager at `/dev/canN/rx0` and `tx0` that answers the standard `<sys/can_dcmd.h>` devctls, so stock `canctl` works. It never touches hardware.
 - `phoenix-be`: owns the CTU CAN FD core and its interrupt; it keeps every bit of state in shared memory. A new back end does **not** reset an enabled core. It reads what the hardware kept: frames waiting in the RX FIFO, and the TX buffer state that says whether the in-flight frame already left.
 - TX exactly once: one frame in flight, a journal, and TX_STATUS decide "done" or "send again".
-- RX exactly once: each FIFO word goes straight into shared memory with one x86 `MOVS` (read + store in one instruction, so a kill cannot fall between them). At restart the controller's read pointer says how far the cut frame got.
+- RX exactly once: each FIFO word goes straight into shared memory with one x86 `MOVS` (read + store in one instruction, so a kill cannot fall between them). At restart the controller's read pointer says how far the cut frame got. **x86 only:** Arm has no such instruction, so there a cut read is a counted loss; exactly once on Arm needs a controller with a non-destructive read or DMA ([details](docs/DESIGN.md#rx-exactly-once-on-other-cpus)).
+- Crash-loop guard: a "poison" frame that crashes every new back end is dropped (and counted) after 3 restarts in a row stuck on it, so the frames behind it keep flowing (`scripts/poison.sh`; [details](docs/DESIGN.md#poison-frames-the-crash-loop-guard)).
 - Supervisor: QNX **HAM** (`phoenix-ham` attaches a death condition with a restart action) or the tiny `phoenix-sup`. Back end restart to serving: 1.6–6.2 ms across all runs (median about 2.5 ms).
 
 **Planned, not built yet:** a Microchip MCP2518FD back end (Raspberry Pi 5 + CAN FD HAT). Waiting for hardware; the recovery design (SPI, UINC, transmit event FIFO) is in [docs/MCP2518FD.md](docs/MCP2518FD.md), untested.
@@ -118,9 +119,9 @@ Limit: if the back end crashes every frame or two, each restart (8–10 ms on th
 **Fuzzing** (`scripts/fuzz.sh`): about 90000 random devctls (known and unknown codes, wrong sizes, cut blocking reads, open/close churn) against an unsupervised front end: no crash, no restart, exact traffic afterwards. Review while writing it found the front end trusted the client's declared size over the received length; fixed.
 
 ## Not claimed
-Real-bus timing (QEMU); a front-end crash invisible to clients; bus-off and other bus faults; protection from a "poison" frame or bad controller state that crashes every new back end (needs an N-restarts-then-reset policy, not built); whole-SoC or power faults; any safety certification. Details in [docs/DESIGN.md](docs/DESIGN.md#not-claimed).
+Real-bus timing (QEMU); a front-end crash invisible to clients; bus-off and other bus faults; a bad controller state that crashes every new back end with no frame involved (needs an N-restarts-then-reset policy, not built; a poison *frame* is handled by the crash-loop guard); exactly-once RX on CPUs other than x86; whole-SoC or power faults; any safety certification. Details in [docs/DESIGN.md](docs/DESIGN.md#not-claimed).
 
-Code layout for Phoenix: `include/phoenix_shm.h` (shared memory), `src/phoenix_be.c`, `src/phoenix_fe.c`, `tools/phoenix-*.c` (`phoenix-ham.c` attaches HAM), `tools/ctucan-mono.c`, `tools/phoenix-fuzz.c`, `scripts/compare.sh`, `scripts/crashpoints.sh`, `scripts/campaign.sh` (random crash points), `scripts/fe-crash.sh`, `scripts/canctl-test.sh`, `scripts/fuzz.sh`.
+Code layout for Phoenix: `include/phoenix_shm.h` (shared memory), `src/phoenix_be.c`, `src/phoenix_fe.c`, `tools/phoenix-*.c` (`phoenix-ham.c` attaches HAM), `tools/ctucan-mono.c`, `tools/phoenix-fuzz.c`, `scripts/compare.sh`, `scripts/crashpoints.sh`, `scripts/campaign.sh` (random crash points), `scripts/fe-crash.sh`, `scripts/canctl-test.sh`, `scripts/fuzz.sh`, `scripts/poison.sh` (crash-loop guard), `scripts/phoenix-demo.sh` (one-command demo).
 
 ## Licence
 Apache-2.0. Written from register facts (offsets, bit positions) read from QEMU's CTU CAN FD device model. No code, structs or comments were copied from its GPL-2.0+ headers.
