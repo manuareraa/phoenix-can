@@ -92,13 +92,25 @@ staging record:
 
 - pointer moved by exactly `nwords`: the staged words are the whole truth; finish reading
   the frame and publish it;
-- pointer moved by `nwords + 1`: the kill landed between a FIFO read and its store (a
-  window of a few instructions); that frame is counted as **lost**, the rest of it is
-  skipped, and the FIFO is back on a frame boundary.
+- pointer moved by `nwords + 1`: on x86 the last word is already in staging (see below), so
+  finish the frame and publish it. On other CPUs this means the kill landed between a FIFO
+  read and its store; that frame is counted as **lost**, the rest of it is skipped, and the
+  FIFO is back on a frame boundary.
 
-So **every frame that reached the RX FIFO is delivered exactly once, except a frame whose
-read was interrupted inside a few-instruction window; such a frame is counted, never
-silently dropped or duplicated**. Frames that arrive while no back end runs wait in the
+**One instruction for read + store (x86).** The first stress run showed that the "few
+instructions" window is not rare on a VM: 46 frames lost over 40 kills. Under KVM a guest
+MMIO read traps to the host, and a pending kill is delivered as soon as the guest resumes,
+which is right after the read and before the store. The fix: pop each word with a single
+`MOVS` instruction, which reads RX_DATA and writes the staging word in shared memory as one
+instruction. Signals and interrupts are taken only between instructions, so a word that left
+the FIFO is always in shared memory. The staging page is touched with a locked add of 0 at
+start, so the `MOVS` can't page-fault after its MMIO read. Same stress run after the fix:
+0 lost, the cut frames resumed.
+
+So, on x86, **every frame that reached the RX FIFO is delivered exactly once, whatever
+instant the back end is killed**. On CPUs without a memory-to-memory move (Arm), a frame
+whose read is cut between a load and its store is counted, never silently dropped or
+duplicated. Frames that arrive while no back end runs wait in the
 FIFO (8 KiB: about 100 FD-64 frames or 500 classic-8 frames). If the restart takes longer
 than the FIFO lasts, the controller's overrun flag is counted as `hw_receive_overflows`.
 
@@ -113,6 +125,25 @@ Same load, same kill schedule (`kill -9` on the hardware process), three set-ups
 
 Reported per set-up: frames lost, frames duplicated, clients that saw an error, and the
 longest gap in service around a kill.
+
+## Results (QEMU 8.2.2 VM, `scripts/compare.sh`)
+
+kill -9 on the hardware process; each frame carries its sequence number; raw logs in
+`docs/results/`.
+
+| run | set-up | RX lost | TX lost | dup | client errors |
+|---|---|---|---|---|---|
+| classic 8 B, 2000/s, 10000 each way, 8 kills | none | 7988 | 7988 | 0 | 1 |
+| | restart | 83 | 3 | 0 | 8 |
+| | **phoenix** | **0** | **0** | **0** | **0** |
+| FD 64 B, 2500/s, 20000 each way, 40 kills | none | 18554 | 17489 | 0 | 1 |
+| | restart | 565 | 54 | 0 | 40 |
+| | **phoenix** | **0** | **0** | **0** | **0** |
+
+Phoenix back-end restart to serving: 2.4–4.4 ms, no core reset, FIFO contents delivered.
+"Restart" is the same driver code in one process, respawned at once by `phoenix-sup` (what a
+HAM restart gives you): every kill costs each client an error and a reconnect, and the core
+reset throws away the FIFO.
 
 ## Not claimed
 

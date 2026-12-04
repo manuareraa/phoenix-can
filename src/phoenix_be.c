@@ -79,14 +79,34 @@ static void publish(struct be *b, const struct ctu_frame *f)
     sem_post(&s->rx_sem);
 }
 
+/* Pop one RX_DATA word straight into staging memory.
+ * On x86 this is a single MOVS instruction: the MMIO read and the memory write belong to one
+ * instruction, so a kill -9 cannot land between them (an interrupt or signal is taken only on an
+ * instruction boundary; under KVM the MMIO-emulated MOVS also completes as a whole). A word that
+ * left the FIFO is therefore always in shared memory. Elsewhere it is a load then a store, and a
+ * kill between the two is detected and counted (see rx_recover). */
+#if defined(__x86_64__) || defined(__i386__)
+#define PH_READ_STORE_ATOMIC 1
+static inline void pop_word(volatile uint8_t *core, uint32_t *dst)
+{
+    void *d = dst;
+    const volatile void *src = core + CTU_RX_DATA;
+    __asm__ volatile("movsl" : "+D"(d), "+S"(src) : : "memory");
+}
+#else
+#define PH_READ_STORE_ATOMIC 0
+static inline void pop_word(volatile uint8_t *core, uint32_t *dst) { *dst = ctu_rd(core, CTU_RX_DATA); }
+#endif
+
 /* Read the rest of a frame into staging, starting at word `from`. total = 0 if unknown yet. */
 static void read_words(struct be *b, unsigned from)
 {
     struct ph_shm *s = b->s;
     unsigned total = from > 0 ? CTU_FF_RWCNT(s->st_words[0]) + 1u : 0;
     for (unsigned i = from; total == 0 || i < total; i++) {
-        uint32_t w = ctu_rd(b->core, CTU_RX_DATA);
-        if (i < PH_STAGE_MAX) s->st_words[i] = w;          /* store right after the read */
+        uint32_t w;
+        if (i < PH_STAGE_MAX) { pop_word(b->core, &s->st_words[i]); w = s->st_words[i]; }
+        else w = ctu_rd(b->core, CTU_RX_DATA);             /* cannot happen for a valid frame */
         atomic_store_explicit(&s->st_nwords, i + 1, memory_order_release);
         if (i == 0) {
             total = CTU_FF_RWCNT(w) + 1u;
@@ -138,6 +158,13 @@ static void rx_recover(struct be *b)
         logf_(b, "resuming a frame cut after %u word(s)", n);
         atomic_fetch_add(&s->c_rx_resumed, 1);
         read_words(b, n);
+        return;
+    }
+    if (consumed == n + 1 && PH_READ_STORE_ATOMIC) {       /* word popped and stored, count not yet bumped */
+        atomic_store(&s->st_nwords, consumed);
+        logf_(b, "resuming a frame cut after %u word(s) (last word already in staging)", consumed);
+        atomic_fetch_add(&s->c_rx_resumed, 1);
+        read_words(b, consumed);
         return;
     }
     if (consumed == n + 1 && n >= 1) {                     /* one word read but not stored */
@@ -240,6 +267,9 @@ int be_run(struct ph_shm *s, const struct be_opts *o)
         return 1;
     }
     b.core = b.dev.core[o->core];
+    /* Make sure the staging words are mapped writable before any MOVS targets them (adding 0
+     * changes nothing): a page fault after the MMIO read would re-run the instruction. */
+    for (unsigned i = 0; i < PH_STAGE_MAX; i++) __atomic_fetch_add(&s->st_words[i], 0, __ATOMIC_RELAXED);
 
     uint32_t mode = ctu_rd(b.core, CTU_MODE);
     if (o->reset_always || !(mode & CTU_SET_ENA)) {
@@ -271,11 +301,12 @@ int be_run(struct ph_shm *s, const struct be_opts *o)
     pthread_t tt;
     if (pthread_create(&tt, NULL, tx_thread, &b) != 0) { fprintf(stderr, "phoenix-be: tx thread failed\n"); return 1; }
 
-    rx_drain(&b);
+    /* Serving from here: the backlog drain below is ordinary service, not recovery. */
     atomic_store(&s->be_ready_ns, ph_now_ns());
     atomic_store(&s->be_state, PH_BE_SERVING);
     logf_(&b, "serving (recovery took %.3f ms)",
           (double)(atomic_load(&s->be_ready_ns) - atomic_load(&s->be_start_ns)) / 1e6);
+    rx_drain(&b);
 
     for (;;) {
         if (b.iid != -1) {

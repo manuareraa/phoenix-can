@@ -43,6 +43,8 @@ static struct {
     /* TX direction: client -> peer */
     uint32_t  *tx_count; uint64_t *tx_first_ns; unsigned tx_corrupt; unsigned tx_errors;
     unsigned   tx_written;
+    volatile unsigned rx_sent;          /* frames the peer actually put on the bus */
+    unsigned   peer_overruns;
     uint64_t   kill_ns[MAX_KILLS]; int kill_pid[MAX_KILLS]; unsigned nkills;
     uint64_t   rx_last_ns, tx_last_ns;     /* last arrival on each path */
     struct ph_shm *shm;
@@ -77,39 +79,39 @@ static uint8_t frame_len(void) { return H.fd64 ? 64 : 8; }
 
 /* ---- bus peer on core 1 ---- */
 
+static void peer_drain(volatile uint8_t *core)
+{
+    static unsigned pass;
+    struct ctu_frame g;
+    if ((++pass & 63) == 0 && (ctu_rd(core, CTU_STATUS) & CTU_ST_DOR)) {
+        H.peer_overruns++;                              /* the peer itself dropped frames */
+        ctu_wr(core, CTU_COMMAND, CTU_CMD_CDO);
+    }
+    while (ctu_recv(core, &g)) {
+        uint32_t seq;
+        if (g.id != ID_TXTEST) continue;
+        if (!check_payload(g.data, g.len, &seq) || seq >= H.n) { H.tx_corrupt++; continue; }
+        if (H.tx_count[seq]++ == 0) H.tx_first_ns[seq] = ph_now_ns();
+        H.tx_last_ns = ph_now_ns();
+    }
+}
+
 static void *peer_thread(void *arg)
 {
     volatile uint8_t *core = arg;
-    struct ctu_frame f, g;
+    struct ctu_frame f;
     uint64_t p = period_ns();
-    for (unsigned i = 0; i <= H.n; ) {
-        uint64_t due = H.t0 + (uint64_t)i * p;
-        while (ph_now_ns() < due) {
-            while (ctu_recv(core, &g)) {
-                uint32_t seq;
-                if (g.id != ID_TXTEST) continue;
-                if (!check_payload(g.data, g.len, &seq) || seq >= H.n) { H.tx_corrupt++; continue; }
-                if (H.tx_count[seq]++ == 0) H.tx_first_ns[seq] = ph_now_ns();
-                H.tx_last_ns = ph_now_ns();
-            }
-        }
-        if (i == H.n) break;
+    /* Drain on every pass, even when behind schedule, so the peer's own FIFO never overflows. */
+    for (unsigned i = 0; i < H.n; ) {
+        peer_drain(core);
+        if (ph_now_ns() < H.t0 + (uint64_t)i * p) continue;
         memset(&f, 0, sizeof(f));
         f.id = ID_RXTEST; f.len = frame_len(); f.fdf = H.fd64; f.brs = H.fd64;
         fill_payload(f.data, f.len, i);
-        if (ctu_send(core, &f) == 0) i++;
+        if (ctu_send(core, &f) == 0) H.rx_sent = ++i;
     }
     H.peer_done = 1;
-    while (!H.stop) {
-        while (ctu_recv(core, &g)) {
-            uint32_t seq;
-            if (g.id != ID_TXTEST) continue;
-            if (!check_payload(g.data, g.len, &seq) || seq >= H.n) { H.tx_corrupt++; continue; }
-            if (H.tx_count[seq]++ == 0) H.tx_first_ns[seq] = ph_now_ns();
-            H.tx_last_ns = ph_now_ns();
-        }
-        usleep(100);
-    }
+    while (!H.stop) { peer_drain(core); usleep(100); }
     return NULL;
 }
 
@@ -287,6 +289,7 @@ int main(int argc, char **argv)
     ctu_reset(peer);
     ctu_wr(peer, CTU_INT_ENA_CLR, CTU_INT_ALL);     /* the peer polls; keep the shared IRQ quiet */
     ctu_enable(peer, true);
+    ctu_wr(peer, CTU_COMMAND, CTU_CMD_CDO);
 
     printf("phoenix-harness: mode %s, %u frames each way at %u/s (%s), %u kills every %u ms after %u ms\n",
            mode, H.n, H.rate, H.fd64 ? "FD 64 bytes" : "classic 8 bytes", H.kills, H.kill_every_ms, H.warmup_ms);
@@ -310,6 +313,9 @@ int main(int argc, char **argv)
     pthread_join(tp, NULL);
 
     printf("kills delivered: %u\n", H.nkills);
+    if (ctu_rd(peer, CTU_STATUS) & CTU_ST_DOR) H.peer_overruns++;
+    printf("peer: sent %u of %u RX-test frames; peer RX overruns %u%s\n", H.rx_sent, H.n, H.peer_overruns,
+           H.peer_overruns ? " (peer dropped frames: TX loss numbers are an upper bound)" : "");
     if (H.shm)
         printf("backend: generation %u, rx_lost %llu, rx_resumed %llu, tx_recovered_tok %llu, tx_resent %llu, overruns %llu, core_resets %llu, last recovery %.3f ms\n",
                atomic_load(&H.shm->generation), (unsigned long long)atomic_load(&H.shm->c_rx_lost),
@@ -317,7 +323,7 @@ int main(int argc, char **argv)
                (unsigned long long)atomic_load(&H.shm->c_tx_resent), (unsigned long long)atomic_load(&H.shm->c_overrun),
                (unsigned long long)atomic_load(&H.shm->c_core_resets),
                (double)(atomic_load(&H.shm->be_ready_ns) - atomic_load(&H.shm->be_start_ns)) / 1e6);
-    tally("rx", H.rx_count, H.rx_first_ns, H.n, H.rx_corrupt, H.rx_errors);
+    tally("rx", H.rx_count, H.rx_first_ns, H.rx_sent, H.rx_corrupt, H.rx_errors);
     tally("tx", H.tx_count, H.tx_first_ns, H.n, H.tx_corrupt, H.tx_errors);
     fflush(stdout);
     _exit(0);                                           /* the RX client may be blocked in devctl */
