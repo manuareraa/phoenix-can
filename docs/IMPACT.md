@@ -45,15 +45,21 @@ because we found none. What is claimed and what is not is listed at the end.
   "You can usually stop and restart a driver without rebooting the system."
   <https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.user_guide/topic/os_intro_Unique.html>
 - [V] Those pages say nothing about client sessions or data in flight. Our measurement of a
-  plain HAM restart (one-process driver, kill -9 ×40 at 2500 frames/s each way): **697 RX and
-  69 TX frames lost and 40 client errors**. Phoenix under the same test: 0 / 0 / 0
+  plain restart (one-process driver, CAN FD at 2500 frames/s each way, 40 kill -9 scheduled 300 ms
+  apart, 33–34 landed): by HAM **644 RX and 32 TX frames lost, 34 client errors**; by QPLMS
+  **576 RX and 42 TX lost, 33 client errors**. Phoenix under both: 0 / 0 / 0
   ([DESIGN.md](DESIGN.md#results-qemu-822-vm-scriptscomparesh-2026-12-04)).
+- [V] QNX 8.0 also ships QPLMS (Process Launch and Monitor Service), which starts processes,
+  restarts them on death and kills and restarts them when their heartbeat stops
+  (<https://www.qnx.com/developers/docs/8.0/com.qnx.doc.plms/topic/config_plms.html>). Phoenix
+  uses it as its default supervisor. [I] Like HAM, it restarts the process; keeping the client
+  sessions and the frames in flight is up to the driver, which is what Phoenix adds.
 - [I] We are not aware of a stateful driver restart that keeps in-flight frames and client
-  sessions in QNX's documented HAM facilities. A quick search is not proof.
+  sessions in QNX's documented HAM or QPLMS facilities. A quick search is not proof.
 
 ## 5. Why a real-time OS, and why milliseconds matter
 
-- [V, secondary sources: the standard is paywalled and we did not read it] ISO 26262 defines
+- [S, secondary sources: the standard is paywalled and we did not read it] ISO 26262 defines
   the fault tolerant time interval (FTTI) as the time from a fault to a
   possible hazard; detection plus reaction must fit inside it. There is no universal value: it
   comes from each item's hazard analysis. Published illustrations use about 0.5 s for steering. <https://www.jtekt.co.jp/e/engineering-journal/assets/1017/1017e_07.pdf>,
@@ -62,7 +68,13 @@ because we found none. What is claimed and what is not is listed at the end.
   That leaves room inside sub-second budgets, but each item must be analysed; this is no
   certification and no ASIL claim.
 - [I] Process isolation is the memory part of "freedom from interference" between parts of
-  different criticality, which is what a microkernel like QNX's provides by design.
+  different criticality, which is what a microkernel like QNX's provides by design. Phoenix adds
+  the privilege part: under its QNX security policy only the back end may touch the controller,
+  and only while it sets up; while serving it has no hardware ability at all
+  ([DESIGN.md](DESIGN.md#least-privilege-a-qnx-security-policy)).
+- [I] A hang is as bad as a crash for a bus that needs a frame every few ms. With the QPLMS
+  heartbeat a stuck back end is replaced in a few hundred ms (two missed 100 ms beats, the
+  documented minimum interval), still lossless ([DESIGN.md](DESIGN.md#hang-recovery-the-qplms-heartbeat)).
 
 ## 6. Who would use it
 

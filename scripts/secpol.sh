@@ -15,8 +15,9 @@
 #   3. WORKS UNDER THE POLICY: QPLMS starts both processes under their types (stype in
 #      config/phoenix.plms); load both ways with the back end killed, then the front end killed,
 #      then a back-end hang caught by the QPLMS heartbeat. 0 lost / dup / corrupt / client errors.
-#   4. the abilities phoenix-be actually used are exactly IO, MEM_PHYS inside its BAR, INTERRUPT(10);
-#      no denial was logged for either Phoenix type during step 3
+#   4. the abilities phoenix-be used while set up (phx_be_t) are exactly INTERRUPT, IO, MEM_PHYS inside
+#      its BAR and SETTYPEID (the switch); while serving (phx_be_run_t) none of IO, INTERRUPT, MEM_PHYS;
+#      no denial was logged for any Phoenix type during step 3
 # The policy stays loaded on the VM afterwards (it only affects processes started under a Phoenix
 # type); reboot the VM to remove it.
 # Logs every step to logs/secpol-<time>.log.
@@ -36,6 +37,9 @@ check(){ if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; FAILS=$((FAILS+
 # mon: the Phoenix-related lines from line $MOFF on (loader mmaps and sshd noise left out).
 MOFF=1; MONPID=
 mon(){ tr -d '\r' < "$LOG.secmon" | tail -n +"$MOFF" | grep -E 'phx_|error' | grep -v -E 'MAP_FIXED|PROT_EXEC|sshd'; }
+# monwait <pattern>: the monitor's pty output can arrive a few hundred ms after the denial (battery
+# 2026-12-04 15:26 UTC read it too early once), so poll up to 5 s for a matching line before judging.
+monwait(){ local i; for i in $(seq 1 25); do mon | grep -q -- "$1" && break; sleep 0.2; done; }
 mon_stop(){ vm "sudo slay -f secpolmonitor >/dev/null 2>&1; true"; [ -n "$MONPID" ] && { kill "$MONPID" 2>/dev/null; wait "$MONPID" 2>/dev/null; }; MONPID=; }
 trap mon_stop EXIT
 step "log $LOG  target $V  load: $N frames at $R/s each way, CAN FD 64 B, $K kills per run"
@@ -63,21 +67,21 @@ check "a policy is in force ($Q)" "echo '$Q' | grep -q 'policy id:' && ! echo '$
 
 step "2a) DENIAL: the back-end binary under the front end's type must not reach the hardware"
 OUT=$(vm "cd /tmp; sudo sh -c 'on -T phx_fe_t ./phoenix-be -u0 -c0; echo rc=\$?'")
-echo "$OUT"; sleep 0.5
+echo "$OUT"; monwait 'phx_fe_t lacks ability IO'
 M=$(mon | grep 'phoenix-be' | grep 'phx_fe_t' | grep -E 'lacks|error' | head -3); echo "secpolmonitor: $M"
 check "2a: phoenix-be under phx_fe_t is refused I/O privity and exits" "echo '$OUT' | grep -q 'ThreadCtl(IO): Operation not permitted' && ! echo '$OUT' | grep -q 'rc=0'"
 check "2a: secpolmonitor names the missing ability" "echo '$M' | grep -q 'phx_fe_t lacks ability IO'"
 
 step "2c) DENIAL: the serving type phx_be_run_t holds no hardware ability (a fresh back end under it cannot even set up)"
 OUT=$(vm "cd /tmp; sudo sh -c 'on -T phx_be_run_t ./phoenix-be -u0 -c0; echo rc=\$?'")
-echo "$OUT"; sleep 0.5
+echo "$OUT"; monwait 'phx_be_run_t lacks ability IO'
 M=$(mon | grep 'phoenix-be' | grep 'phx_be_run_t' | grep -E 'lacks|error' | head -3); echo "secpolmonitor: $M"
 check "2c: phoenix-be under phx_be_run_t is refused I/O privity and exits" "echo '$OUT' | grep -q 'ThreadCtl(IO): Operation not permitted' && ! echo '$OUT' | grep -q 'rc=0'"
 check "2c: secpolmonitor names the missing ability" "echo '$M' | grep -q 'phx_be_run_t lacks ability IO'"
 
 step "2b) DENIAL: the front end may register /dev/can0/* only"
 OUT=$(vm "cd /tmp; sudo sh -c 'on -T phx_fe_t ./phoenix-fe -c -u1 & sleep 1'; ls -d /dev/can1 2>&1; sudo slay -f phoenix-fe >/dev/null 2>&1; true")
-echo "$OUT"; sleep 0.3
+echo "$OUT"; monwait 'can1'
 M=$(mon | grep -i 'can1' | head -3); echo "secpolmonitor: $M"
 check "2b: phoenix-fe -u1 under phx_fe_t cannot attach /dev/can1" "echo '$OUT' | grep -q 'Permission denied' && echo '$OUT' | grep -q 'No such file'"
 check "2b: secpolmonitor blames phx_fe_t for the /dev/can1 attach" "echo '$M' | grep -q 'phx_fe_t'"

@@ -1,0 +1,67 @@
+
+=== [2026-12-04 15:32:12] log /home/manuareraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/plus/logs/live-update-20261204-153212.log  target qnxuser@192.168.122.146  supervisor plms  load: 20000 frames at 2500/s each way, CAN FD 64 B
+
+=== [2026-12-04 15:32:12] build v1, v2 and an incompatible back end
+
+=== [2026-12-04 15:32:13] copy to the VM
+
+=== [2026-12-04 15:32:14] start Phoenix unit 0: front end, back end v1 under plms
+
+=== [2026-12-04 15:32:17] run the load (20000 frames each way) and update the back end three times while it runs
+
+=== [2026-12-04 15:32:21] 1) try an incompatible back end (layout v99): must be refused
+update: checking phoenix-be.bad
+phoenix: /phoenix-can0 is incompatible: it has magic 0x50484e58 layout v5 size 541104 (file 541104 bytes); this build needs 0x50484e58 v99 size 541104
+phoenix-be: this build is software v1, layout v99 size 541104
+update: REFUSED phoenix-be.bad (back end left running)
+rc=3
+PASS refused update left the same back end running (pid 279765026 -> 279765026)
+
+=== [2026-12-04 15:32:21] 1b) try a back end with the same layout version but a different size: must be refused
+update: checking phoenix-be.bad2
+phoenix: /phoenix-can0 is incompatible: it has magic 0x50484e58 layout v5 size 541104 (file 541104 bytes); this build needs phoenix-be: this build is software v1, layout v5 size 541168
+0x50484e58 v5 size 541168
+update: REFUSED phoenix-be.bad2 (back end left running)
+rc=3
+PASS size-mismatch update refused (rc=3) and the same back end still running (pid 279765026 -> 279765026)
+
+=== [2026-12-04 15:32:24] 2) update v1 -> v2 under load
+update: checking phoenix-be.v2
+phoenix-be: this build is software v2, layout v5 size 541104
+phoenix: /phoenix-can0 is compatible: layout v5 size 541104; running back end is software v1
+update: installed phoenix-be.v2; stopping old back end pid 279765026
+rc=0
+
+=== [2026-12-04 15:32:26] 3) roll back v2 -> v1 under load
+update: checking phoenix-be.v1
+phoenix-be: this build is software v1, layout v5 size 541104
+phoenix: /phoenix-can0 is compatible: layout v5 size 541104; running back end is software v2
+update: installed phoenix-be.v1; stopping old back end pid 280264738
+rc=0
+phoenix-harness: mode phoenix, 20000 frames each way at 2500/s (FD 64 bytes), 0 kills every 800 ms after 500 ms
+kills delivered: 0
+run ids 0x170/0x270; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 20000 of 20000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+backend: restarts during run 2, generation 3, rx_lost 0, rx_resumed 1, tx_recovered_tok 1, tx_resent 0, overruns 0, core_resets 1, last recovery 2.319 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+RESULT rx mode=phoenix sent=20000 delivered=20000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT tx mode=phoenix sent=20000 delivered=20000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+LATENCY rx normal n=20000 min_us=490.7 p50_us=727.9 p99_us=1663.7 p999_us=5256.4 max_us=7124.8 mean_us=785.8 sd_us=339.4
+LATENCY tx normal n=20000 min_us=772.0 p50_us=1345.0 p99_us=2127.6 p999_us=4942.5 max_us=6987.3 mean_us=1366.6 sd_us=278.3
+
+=== [2026-12-04 15:32:31] back-end log
+phoenix-be[279765026] gen 1: serving, software v1 (recovery took 1.913 ms; started t=26436759.340 ms, serving t=26436761.254 ms)
+phoenix-be[280264738] gen 2: core already enabled: recovering without reset (FIFO holds 10 frame(s))
+phoenix-be[280264738] gen 2: serving, software v2 (recovery took 1.635 ms; started t=26445511.882 ms, serving t=26445513.517 ms)
+phoenix-be[280391714] gen 3: core already enabled: recovering without reset (FIFO holds 14 frame(s))
+phoenix-be[280391714] gen 3: serving, software v1 (recovery took 2.319 ms; started t=26447741.040 ms, serving t=26447743.359 ms)
+PASS back end ran software v2 after the update (1 start(s))
+PASS back end ran software v1 again after the rollback (last: software v1)
+PASS rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT rx mode=phoenix sent=20000 delivered=20000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00)
+PASS tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT tx mode=phoenix sent=20000 delivered=20000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00)
+recovery took 1.913 ms
+recovery took 1.635 ms
+recovery took 2.319 ms
+
+=== [2026-12-04 15:32:32] RESULT live-update: 0 failure(s)

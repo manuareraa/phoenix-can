@@ -38,9 +38,11 @@ static int check_fd(int fd, const char *name, int verbose)
     }
     if (h.magic != PH_MAGIC || h.version != PH_VERSION || h.layout_size != sizeof(struct ph_shm)
         || st.st_size != (off_t)sizeof(struct ph_shm)) {
-        fprintf(stderr, "phoenix: %s is incompatible: it has magic 0x%08x layout v%u size %u (file %lld bytes); "
-                "this build needs 0x%08x v%u size %zu\n", name, h.magic, h.version, h.layout_size,
-                (long long)st.st_size, PH_MAGIC, PH_VERSION, sizeof(struct ph_shm));
+        char m[256];   /* one write, so it cannot interleave with stdout on a shared terminal */
+        snprintf(m, sizeof(m), "phoenix: %s is incompatible: it has magic 0x%08x layout v%u size %u (file %lld bytes); "
+                 "this build needs 0x%08x v%u size %zu\n", name, h.magic, h.version, h.layout_size,
+                 (long long)st.st_size, PH_MAGIC, PH_VERSION, sizeof(struct ph_shm));
+        fflush(stdout); fputs(m, stderr);
         return -2;
     }
     if (verbose) printf("phoenix: %s is compatible: layout v%u size %u; running back end is software v%u\n",

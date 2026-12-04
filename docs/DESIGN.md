@@ -1,6 +1,6 @@
 # Phoenix CAN: design
 
-Status: 2026-12-04 (results and crash-point tests updated the same day). Tested only on QEMU 8.2.2's
+Status: 2026-12-04 (results, crash-point tests, QPLMS, hang recovery, least privilege, live update and kernel trace added the same day). Tested only on QEMU 8.2.2's
 `ctucan_pci` model. Words in **bold** are the guarantee we test, nothing more.
 
 ## The problem
@@ -27,7 +27,7 @@ HAM (or any supervisor) can restart it after a crash, but the restart is visible
  +---v-----------------+
  | phoenix-be          |  small, crash-prone: maps the CTU core, IRQ, moves frames
  +---------------------+
-     ^ restarted by phoenix-sup (our tiny supervisor) or by HAM
+     ^ restarted by QNX QPLMS (default; also its heartbeat watchdog), HAM, or phoenix-sup
 ```
 
 - **Front end (`phoenix-fe`)**: a resource manager at `/dev/canN/rx0` and `/dev/canN/tx0`
@@ -41,14 +41,18 @@ HAM (or any supervisor) can restart it after a crash, but the restart is visible
 - **Back end (`phoenix-be`)**: maps one CTU core, waits on its interrupt, copies RX
   frames into the RX ring and sends frames from the TX ring. It holds no state that is
   not in shared memory or in the controller itself.
-- **Supervisor**: anything that restarts the back end. `phoenix-sup` (waitpid + respawn)
-  ships with the repo; HAM is the production option. The back end does its own recovery
-  at start, so the supervisor needs no special logic.
+- **Supervisor**: anything that restarts the back end. The default is QNX 8.0's QPLMS
+  (Process Launch and Monitor Service, `config/phoenix.plms`), which also runs the heartbeat
+  watchdog ([Hang recovery](#hang-recovery-the-qplms-heartbeat)) and starts each process under
+  its security type. HAM (deprecated in QNX 8.0) and `phoenix-sup` (waitpid + respawn) also work.
+  The back end does its own recovery at start, so the supervisor needs no special logic.
 
 ## Shared memory
 
 One object per unit, created by the front end (`phoenix-fe -c`) and reused when a front end
-restarts (plain `phoenix-fe`; a missing or mismatched object is created fresh). All indices are 64-bit, only increase,
+restarts (plain `phoenix-fe`). `ph_shm_attach`: no object, or one of size 0 (a create that died
+halfway), is created fresh; an object of another layout version or size is **refused**, not wiped
+("run phoenix-fe -c"), so a wrong binary can never destroy queued frames. All indices are 64-bit, only increase,
 and are published with C11 release/acquire atomics. Each ring has exactly one producer
 and one consumer.
 
@@ -221,7 +225,7 @@ choice: one known-bad frame is lost (counted) so that the bus keeps working.
 ## Front-end restart
 
 The front end is small and never touches hardware, but it can still crash. A restarted
-front end (`phoenix-sup -- phoenix-fe -uN`, or HAM) reuses the shared memory:
+front end (restarted by QPLMS, `phoenix-sup -- phoenix-fe -uN` or HAM) reuses the shared memory:
 
 - RX ring to client queue: the pump writes the slot (seq + frame), publishes `q_head`, then
   advances the RX ring's `rx_tail`. At start, if the last queued frame's seq + 1 is past
@@ -256,7 +260,7 @@ acceptance filter: the single RX mailbox receives every ID.
 Same load, same kill schedule (`kill -9` on the hardware process), three set-ups:
 
 1. **none**: a conventional single-process driver, no supervisor;
-2. **restart**: the same conventional driver restarted at once by HAM or `phoenix-sup`:
+2. **restart**: the same conventional driver restarted at once by QPLMS, HAM or `phoenix-sup`:
    clients reconnect, the core is reset;
 3. **phoenix**: front end + back end + supervisor.
 
@@ -267,22 +271,37 @@ longest gap in service around a kill.
 
 kill -9 on the hardware process; each frame carries a per-run ID, its sequence number and a
 payload checked byte by byte; raw logs in `docs/results/`. "Restart" is the same driver code
-in one process (`ctucan-mono`), respawned at once: by the real QNX HAM (`SUP=ham`, HAM from the
+in one process (`ctucan-mono`), respawned at once: by QNX QPLMS (`SUP=plms`), by the real QNX HAM (`SUP=ham`, HAM from the
 SDP, a CONDDEATH condition with a restart action attached by `phoenix-ham`) or by `phoenix-sup`.
 In "phoenix" the same supervisor restarts only `phoenix-be`.
 
 | run | set-up | supervisor | RX lost | TX lost | dup | client errors |
 |---|---|---|---|---|---|---|
-| classic 8 B, 2000/s, 10000 each way, 8 kills | none | – | 7986 | 7987 | 0 | 1 |
+| classic 8 B, 2000/s, 10000 each way, 8 kills 500 ms apart | none | – | 7986 | 7987 | 0 | 1 |
 | | restart | HAM | 101 | 2 | 0 | 8 |
 | | **phoenix** | **HAM** | **0** | **0** | **0** | **0** |
 | | restart | phoenix-sup | 93 | 3 | 0 | 8 |
 | | **phoenix** | **phoenix-sup** | **0** | **0** | **0** | **0** |
-| FD 64 B, 2500/s, 20000 each way, 40 kills | none | – | 18680 | 17488 | 0 | 1 |
+| | restart | QPLMS | 95 | 4 | 0 | 8 |
+| | **phoenix** | **QPLMS** | **0** | **0** | **0** | **0** |
+| FD 64 B, 2500/s, 20000 each way, 40 kills 150 ms apart (all 40 land) | none | – | 18680 | 17488 | 0 | 1 |
 | | restart | HAM | 697 | 69 | 0 | 40 |
 | | **phoenix** | **HAM** | **0** | **0** | **0** | **0** |
 | | restart | phoenix-sup | 654 | 122 | 0 | 40 |
 | | **phoenix** | **phoenix-sup** | **0** | **0** | **0** | **0** |
+| FD as above, 40 kills 300 ms apart (traffic ends after 33–34) | restart | QPLMS | 576 | 42 | 0 | 33 RX / 24 TX |
+| | **phoenix** | **QPLMS** | **0** | **0** | **0** | **0** |
+| | restart | HAM | 644 | 32 | 0 | 34 RX / 24 TX |
+| | **phoenix** | **HAM** | **0** | **0** | **0** | **0** |
+| | restart | phoenix-sup | 550 | 25 | 0 | 33 RX / 24 TX |
+| | **phoenix** | **phoenix-sup** | **0** | **0** | **0** | **0** |
+
+QPLMS rows (`SUP=plms`, the default; `config/mono.plms` / `config/phoenix.plms`):
+`compare-20261204-152836.log` and `compare-20261204-153711.log`. With kills 300 ms apart the
+8 s of traffic ends after 33–34 of the 40 scheduled kills, in every supervisor. The 300 ms HAM
+and phoenix-sup rows are `compare-20261204-122509.log` and `compare-20261204-102013.log`; the
+150 ms rows are `094553`/`094722`, the classic rows `094516`/`094644`. The "none" rows come
+from the HAM runs (the other runs' none rows differ by under 1%).
 
 Phoenix back-end restart to serving: 2.7–3.2 ms in these runs (1.6–6.2 ms across all later
 runs, 129-kill rerun min/median/max 1.89/2.54/5.19 ms), no core reset, FIFO contents
@@ -293,7 +312,8 @@ gap of 108 ms in the phoenix-sup FD run, with no loss; the same run under HAM ha
 investigated; it did not repeat in the other runs [?].
 
 Run-to-run variance: the baseline's losses change between runs of the same command (FD/HAM:
-697/69, 284/13 and 616/35 (compare-20261204-121159, after the guard fixes); FD/phoenix-sup: 654/122 and 565/54); Phoenix lost 0 in every run. The
+300 ms apart: 629/38, 616/35 and 644/32 in `102358`, `121159` and `122509`; FD/phoenix-sup, 150 ms apart:
+654/122 and 565/54 in `094553` and `092011`); Phoenix lost 0 in every comparison run reported here. The
 baseline resets the core on every start (`tools/ctucan-mono.c`, `reset_always = 1`), which is
 what a conventional driver does and why its FIFO contents are lost.
 
@@ -398,6 +418,151 @@ frame per restart. At 250/s with a crash every 2 passes the 8 KiB RX FIFO overfl
   in 703 crashes, at rx_before_commit:2 at 250/s while the FIFO was overflowing. Not seen
   again in the reruns above (1173 crashes); the script prints such lines in full.
 
+## QPLMS as the supervisor
+
+QNX 8.0 ships QPLMS (Process Launch and Monitor Service, `plms`) for starting, restarting and
+watching processes; HAM is deprecated in 8.0. `config/phoenix.plms` declares two components:
+
+- `fe`: `phoenix-fe -u0` (not `-c`, so a restart reuses the shared memory), restart on death.
+- `be`: `phoenix-be -u0 -c0`, `repair = "RESTART"`, `max_tries` = INT_MAX, `wait_time = 0`; a
+  `monitor` task (heartbeat interval 100 ms, `max_miss = 2`, `start_delay = 300` ms) and a
+  `stop` task with signal 9 (a hung driver will not handle SIGTERM).
+- `stype` on each task: the security type each process starts under when the policy is loaded.
+
+There is no `depend` between the two: the back end already waits up to 5 s for the front end's
+shared memory, and a restart of one must not restart the other. All test scripts take
+`SUP=plms` (default), `SUP=ham` or `SUP=sup` (`scripts/sup-lib.sh`), so every result can be
+reproduced under any of the three.
+
+## Hang recovery: the QPLMS heartbeat
+
+A crash is easy to see; a hang (alive, stuck in a loop or a wait) is not. The back end connects to
+QPLMS first thing at start (`fsp_plms_Connect`, so a hang during start-up is also covered) and calls
+`fsp_plms_WatchdogHeartbeat` at most every 20 ms from its main loop and from inside the RX drain.
+It beats **only if the TX thread has also moved** since the last beat (a frame finished, an idle
+pass at least every 10 ms, or a hardware wait still inside its 1 s budget). So beats stop when the
+RX side is stuck, or the TX thread is stuck. QPLMS then kills the back end (SIGKILL) after two
+missed 100 ms intervals and restarts it through the same no-reset recovery as a crash. A false
+trip costs one lossless restart, so the watchdog can be aggressive.
+
+Test (`scripts/hang.sh`): `PHOENIX_HANG=<point>:<n>` makes the back end spin forever at an exact
+point on every n-th pass (every restarted back end inherits it). Points: `rx_after_pop` (main
+loop stuck mid-frame) and `tx_after_journal` (TX thread stuck with a frame half done), plus
+`be_start` (stuck before the first beat). Results: in the battery run of 2026-12-04 15:31 UTC
+(`docs/results/hang-20261204-153128.log`, CAN FD 64 B, 3000 frames each way at 250/s) every hang
+was caught: 2 hangs at each mid-run point, hang → serving again 214.6–226.4 ms, of which
+214–225 ms is QPLMS detecting the missed beats and 1.6–1.9 ms is the restart. Detection is
+two 100 ms monitor intervals (100 ms is the documented minimum `interval`; [V]
+[QPLMS `interval`](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.plms/topic/interval.html))
+plus up to one poll of QPLMS's watchdog thread, which we run every 10 ms (`plms -m 10`; default
+100 ms, minimum 10) plus the time since the last beat (beats at most every 20 ms); 0 lost, 0 duplicated, 0 corrupt, 0 client errors in both directions.
+The start-up hang was killed and restarted 10 times in 4 s (about one try every 0.5 s: the
+300 ms start delay plus two missed intervals), so a back end that can never start does not
+wedge QPLMS. The outage is set by the monitor interval, not by Phoenix; a shorter interval
+gives a shorter outage at the cost of more beats.
+Negative control (`SUP=sup`, restart on death only; `docs/results/hang-20261204-143311.log`):
+the hang happened and was never recovered (hangs 1, starts 1), so the traffic stopped.
+
+## Least privilege: a QNX security policy
+
+`config/phoenix-secpol.txt` (compiled with `secpolcompile -m`, loaded with `secpolpush`):
+
+| type | who | abilities |
+|---|---|---|
+| `phx_fe_t` | `phoenix-fe` | path names under `/dev/can0` only, a public channel; **no** hardware ability |
+| `phx_be_t` | `phoenix-be` while it sets up | `io`, `interrupt:10`, `mem_phys` inside the CTU BAR (0xfeb90000–0xfeb9ffff), `plms/comp_heartbeat`, `settypeid:phx_be_run_t` |
+| `phx_be_run_t` | `phoenix-be` while it serves | `plms/comp_heartbeat` only; **no** hardware ability |
+
+Set-up needs `io` only because libpci reads PCI config space with port I/O [V: without
+`ThreadCtl(_NTO_TCTL_IO)`, `pci_device_read_ba` faults; MMIO register access works without it].
+Once the core is mapped and the interrupt attached, `be_drop_priv` (`src/phoenix_be.c`):
+
+1. drops the thread's I/O privity level;
+2. switches the process to its derived type (`secpol_transition_type(NULL, NULL, 0)`, with
+   `derive_type phx_be_t run phx_be_run_t;` in the policy);
+3. checks that `ThreadCtl(_NTO_TCTL_IO)` is now refused, and logs it.
+
+Why not `procmgr_ability(DENY|LOCK, AID_IO)`: we tried it first. It works on an untyped process,
+but under a policy type it returns EOK and leaves the policy-granted ability in place [V, tested
+on the VM]. That matches the QNX 8.0 docs: by default "calls to procmgr_ability() that specify
+locked abilities do not fail" ([migration guide](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.qnxsdp.migration/topic/kernel.html)),
+and a process may change policy-granted abilities only if a rule `unlock`s them
+([policy language](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.security.system/topic/manual/secpol_language.html)).
+Our policy unlocks nothing; changing type is the documented way
+([`secpol_transition_type`](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.security.system/topic/secpol_transition_type.html):
+called once after initialization, it fails with ENOTSUP when no policy is in effect). With no policy loaded (`secpol_transition_type`
+fails), the back end falls back to `procmgr_ability` deny+lock, which does work there.
+
+Every restart sets up again as `phx_be_t` (QPLMS starts it with `stype`), so recovery keeps
+working. The drop takes 0.05–0.4 ms per start.
+
+Test (`scripts/secpol.sh`, 24 checks): three denials must fail and `secpolmonitor` must name the
+type and the missing ability: the back-end binary under `phx_fe_t` (no I/O), the front end asked to
+register `/dev/can1` (no path ability), and the back-end binary started directly as
+`phx_be_run_t` (no I/O). Then Phoenix runs under its types with the back end killed, the front
+end killed and a hang caught: 0 lost and 0 corrupt every time, 0 duplicated for the back-end
+kills and the hangs (front-end kills may resend a TX frame, see [Front-end restart](#front-end-restart);
+one run had 2 such duplicates). `secpolmonitor` shows
+`phx_be_t` used exactly INTERRUPT, IO, MEM_PHYS (inside the BAR) and SETTYPEID, and `phx_be_run_t`
+used none of IO, INTERRUPT or MEM_PHYS; no denial for any Phoenix type during the run. (By
+default `secpolmonitor` reports only the first use of each ability per process, so these are
+lists of abilities used, not counts; [doc](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.utilities/topic/s/secpolmonitor.html).)
+One battery run failed check 2c (`all-tests-20261204-152655.log`, `secpol-20261204-152655.log`):
+the kernel did refuse the I/O ability, but `secpolmonitor`'s line reached its log a few hundred
+ms after the script looked. The script now polls up to 5 s for the line; since then every run
+passed (`secpol-20261204-153517`, `153605`, and the full battery `all-tests-20261204-154037.log`,
+11 of 11 tests, 0 failures). Both failed logs are kept on purpose.
+
+## Live back-end update
+
+Because a back-end restart is lossless, an update is just a restart into a new binary
+(`scripts/live-update.sh`): run the new binary with `-C` (it attaches read-only, compares the live
+`/phoenix-can0` layout version and size with its own, prints compatible or not, and touches
+nothing); only if compatible, install it in place of `/tmp/phoenix-be` and `kill -9` the running
+back end; the supervisor starts the new one, which recovers through the normal path. Clients are
+not told anything.
+
+Test, under one run of 20000 CAN FD 64 B frames each way at 2500/s: a build with layout version
+99 is refused and the same back-end pid keeps running; a build with the same version but a
+different size (`-DPH_TEST_PAD=64`) is refused too (rc 3, same pid); then v1 → v2 and v2 → v1
+(rollback) under load. Result (battery run 2026-12-04 15:32 UTC, `docs/results/live-update-20261204-153212.log`): both bad
+builds refused with the same pid still serving; v2 then v1 started and served (recovery 1.64 ms
+and 2.32 ms); 20000 of 20000 frames delivered each way, 0 lost, 0 duplicated, 0 corrupt,
+0 client errors.
+Limit: a same-size field reorder without a `PH_VERSION` bump is not detected (see Not claimed).
+
+## Kernel-trace proof of bounded recovery
+
+Our own recovery times come from our own code. `scripts/trace.sh` instead uses QNX's kernel event
+log: `tracelogger` on the instrumented kernel records process destroy/create, and four
+`trace_logf` user events mark the harness's kill and the new back end's start and serving
+(`include/phoenix_shm.h`). For every kill the script pairs, in kernel timestamp order:
+kill → PROCDESTROY of the victim → PROCCREATE of the next `phoenix-be` → "be start" →
+"be serving", and checks that no trace events were dropped in any recovery window.
+
+| run (20 kills, 8000 classic frames each way at 500/s, under QPLMS and the policy types) | kill → serving min / median / p95 / max | lost / dup / corrupt |
+|---|---|---|
+| idle, run 1 | 3.64 / 4.87 / 5.63 / 5.93 ms | 0 / 0 / 0 |
+| loaded, run 1: 4 busy-loop processes at priority 9, one per CPU | 2.34 / 2.78 / 3.00 / 3.21 ms | 0 / 0 / 0 |
+| idle, run 2 (full battery) | 4.78 / 5.58 / 6.58 / 7.69 ms | 0 / 0 / 0 |
+| loaded, run 2 (full battery) | 2.68 / 3.29 / 3.69 / 6.43 ms | 0 / 0 / 0 |
+
+(Run 1: `docs/results/trace-20261204-150625.log`; run 2: `docs/results/trace-20261204-152739.log`.
+Every one of the 80 kills is under 8 ms. The two runs differ by up to about 2 ms at the same
+settings, which is how much the emulated timing moves between runs.) Under QNX's priority scheduling the back end
+(priority 10) preempts the hogs, so load does not stretch recovery. That the loaded run is
+faster is [I] most likely the virtual CPUs never going idle (no wake-up latency); not
+investigated. **Caveat:** these are real kernel timestamps on an emulated CPU that shares the
+host with other work; they are QEMU numbers, not a hardware latency claim.
+
+## How Phoenix fits the QNX DDK
+
+The client side is the DDK's CAN contract (`/dev/canN/rx0`, `tx0`, `<sys/can_dcmd.h>`), tested
+with the SDP's unmodified `canctl`. What Phoenix does not use is `libcan`'s built-in resource
+manager, because there the hardware callbacks run in the same process as the client sessions and
+queues, so a hardware-side crash takes them down. Phoenix keeps the libcan-style client side in
+`phoenix-fe` and moves the hardware half into `phoenix-be`, with all state in shared memory.
+
 ## Not claimed
 
 - Real-silicon timing; QEMU sends instantly and ignores bit timing. Latency numbers here are
@@ -410,9 +575,17 @@ frame per restart. At 250/s with a crash every 2 passes the 8 KiB RX FIFO overfl
   core and accept the loss. Not built yet. (A frame that crashes every back end is handled:
   see [Poison frames](#poison-frames-the-crash-loop-guard).)
 - Exactly-once RX on CPUs other than x86 (see [above](#rx-exactly-once-on-other-cpus)).
-- Upgrades across a shared-memory layout change. A front end that finds a /phoenix-canN of
-  another version starts clean (`ph_shm_attach` falls back to create); a back end still running
-  from the old build must be restarted too. Restart both when upgrading.
+- Live upgrades across a shared-memory layout change. A binary built for another layout is
+  refused (see [Live back-end update](#live-back-end-update)); such an upgrade needs a clean
+  start of both halves (`phoenix-fe -c`). The check compares layout version and size, so a
+  same-size field reorder without a `PH_VERSION` bump would not be caught: any layout change
+  must bump `PH_VERSION`.
+- That the watchdog catches every fault. It catches a back end that stops making progress (main
+  loop or TX thread stuck), not one that keeps beating while doing the wrong thing. On a real
+  bus where a frame is never ACKed, the TX liveness check (1 s budget for the controller to
+  finish a frame) would restart the back end about once a second; not tested (QEMU always delivers).
+- Hardware latency from the kernel trace: the timestamps are the kernel's, but the CPU is
+  emulated and shares the host with other work.
 - Whole-SoC or power faults, or any safety certification (ISO 26262 or other). Nothing here
   is first or new as an idea: restartable drivers go back to MINIX 3, Nooks/shadow drivers
   and others; what Phoenix adds is doing it for a QNX CAN FD driver while keeping the

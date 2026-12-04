@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 640" width="920" height="640" font-family="Helvetica, Arial, sans-serif" font-size="14">
   <title>Phoenix CAN architecture</title>
-  <desc>Clients talk to phoenix-fe, a QNX resource manager, by message passing. phoenix-fe and phoenix-be share state in shared memory. phoenix-be drives the CTU CAN FD controller and is restarted by HAM or phoenix-sup; the controller is not reset, so its RX FIFO and TX state survive.</desc>
+  <desc>Clients talk to phoenix-fe, a QNX resource manager, by message passing. phoenix-fe and phoenix-be share state in shared memory. phoenix-be drives the CTU CAN FD controller and is restarted by QNX QPLMS (also on a missed heartbeat), HAM or phoenix-sup; the controller is not reset, so its RX FIFO and TX state survive.</desc>
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
@@ -55,9 +55,9 @@
 
   <!-- supervisor -->
   <rect x="680" y="360" width="200" height="76" rx="8" fill="#e8e3f5" stroke="#5e35b1" stroke-width="1.6"/>
-  <text x="780" y="386" text-anchor="middle" font-weight="bold">QNX HAM</text>
-  <text x="780" y="404" text-anchor="middle" font-size="12">(or phoenix-sup)</text>
-  <text x="780" y="422" text-anchor="middle" font-size="12">death condition → restart</text>
+  <text x="780" y="386" text-anchor="middle" font-weight="bold">QNX QPLMS</text>
+  <text x="780" y="404" text-anchor="middle" font-size="12">(or HAM, phoenix-sup)</text>
+  <text x="780" y="422" text-anchor="middle" font-size="12">death or hang → restart</text>
   <path d="M680,398 L622,398" stroke="#5e35b1" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
   <text x="651" y="455" text-anchor="middle" font-size="12" fill="#5e35b1">new back end serving</text>
   <text x="651" y="471" text-anchor="middle" font-size="12" fill="#5e35b1">in 1.6–6.2 ms</text>

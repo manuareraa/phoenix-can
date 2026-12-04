@@ -1,0 +1,1507 @@
+=== [2026-12-04 15:40:37] all tests on 192.168.122.146: secpol trace compare phoenix-demo crashpoints fe-crash canctl-test fuzz poison hang live-update   log /home/manuareraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/plus/logs/all-tests-20261204-154037.log
+
+=== [2026-12-04 15:40:37] secpol
+
+=== [2026-12-04 15:40:37] log /home/manuareraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/plus/logs/secpol-20261204-154037.log  target qnxuser@192.168.122.146  load: 3000 frames at 500/s each way, CAN FD 64 B, 8 kills per run
+
+=== [2026-12-04 15:40:37] build and compile the policy
+-rw-rw-r-- 1 manu manu 832 Dec  4 15:40 /home/manuareraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/plus/build/phoenix-secpol.bin
+
+=== [2026-12-04 15:40:37] copy to the VM
+
+=== [2026-12-04 15:40:37] 1) push the policy and start secpolmonitor
+lrwxrwxrwx  1 root root 23 2026-12-04 15:52 /proc/boot/secpol.bin -> /tmp/phoenix-secpol.bin
+pushed
+policy id:3c950dd4
+PASS a policy is in force (policy id:3c950dd4)
+
+=== [2026-12-04 15:40:40] 2a) DENIAL: the back-end binary under the front end's type must not reach the hardware
+phoenix-be[287989796] gen 4: QPLMS watchdog: NOT connected (No such file or directory): no hang detection (normal when not run by plms)
+ctu: ThreadCtl(IO): Operation not permitted
+phoenix-be: no CTU core 0
+rc=1
+secpolmonitor: error: ./phoenix-be (pid:287989796) type phx_fe_t lacks ability IO(0) as root
+PASS 2a: phoenix-be under phx_fe_t is refused I/O privity and exits
+PASS 2a: secpolmonitor names the missing ability
+
+=== [2026-12-04 15:40:42] 2c) DENIAL: the serving type phx_be_run_t holds no hardware ability (a fresh back end under it cannot even set up)
+phoenix-be[288043044] gen 5: QPLMS watchdog: NOT connected (No such file or directory): no hang detection (normal when not run by plms)
+ctu: ThreadCtl(IO): Operation not permitted
+phoenix-be: no CTU core 0
+rc=1
+secpolmonitor: error: ./phoenix-be (pid:288043044) type phx_be_run_t lacks ability IO(0) as root
+PASS 2c: phoenix-be under phx_be_run_t is refused I/O privity and exits
+PASS 2c: secpolmonitor names the missing ability
+
+=== [2026-12-04 15:40:42] 2b) DENIAL: the front end may register /dev/can0/* only
+phoenix-fe: attach rx0: Permission denied
+ls: /dev/can1: No such file or directory
+secpolmonitor: error: ./phoenix-fe (pid:288096293) of type phx_fe_t failed to attach to path /dev/can1/rx0: no rule
+PASS 2b: phoenix-fe -u1 under phx_fe_t cannot attach /dev/can1
+PASS 2b: secpolmonitor blames phx_fe_t for the /dev/can1 attach
+
+=== [2026-12-04 15:40:44] 3) QPLMS starts both processes under their types
+288354342 phx_be_run_t     tmp/phoenix-be                                                                   
+288354343 phx_fe_t         tmp/phoenix-fe                                                                   
+PASS 3: phoenix-fe runs as phx_fe_t and the serving phoenix-be as phx_be_run_t (started as phx_be_t)
+
+=== [2026-12-04 15:40:46] 3) load with 8 kills of the be (restarted by QPLMS under its type)
+phoenix-harness: mode phoenix, 3000 frames each way at 500/s (FD 64 bytes), 8 kills every 800 ms after 500 ms
+kills delivered: 7
+run ids 0x17b/0x27b; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 3000 of 3000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+backend: restarts during run 7, generation 8, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 1.666 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=7.71 gap_mean_ms=6.87
+RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=8.72 gap_mean_ms=7.99
+LATENCY rx normal n=2825 min_us=522.4 p50_us=662.3 p99_us=941.5 p999_us=4955.5 max_us=6572.8 mean_us=684.6 sd_us=253.3
+LATENCY rx after_kill n=175 min_us=547.3 p50_us=693.4 p99_us=5889.2 p999_us=6298.5 max_us=6371.5 mean_us=1072.9 sd_us=1152.1
+LATENCY tx normal n=2825 min_us=1331.3 p50_us=1424.2 p99_us=3783.4 p999_us=8520.9 max_us=9699.7 mean_us=1494.5 sd_us=575.5
+LATENCY tx after_kill n=175 min_us=781.9 p50_us=1425.7 p99_us=5982.1 p999_us=6517.1 max_us=6632.8 mean_us=1756.0 sd_us=1011.8
+PASS 3 kill-be rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=7.71 gap_mean_ms=6.87)
+PASS 3 kill-be tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=8.72 gap_mean_ms=7.99)
+PASS 3 kill-be: QPLMS restarted the be for every kill (0 kill(s) found no process)
+
+=== [2026-12-04 15:40:55] 3) load with 8 kills of the fe (restarted by QPLMS under its type)
+phoenix-harness: mode phoenix, 3000 frames each way at 500/s (FD 64 bytes), 8 kills every 800 ms after 500 ms
+kills delivered: 7
+run ids 0x17c/0x27c; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 3000 of 3000 RX-test frames; peer RX overruns 0
+frontend: generation 8, queue overflows 0
+backend: restarts during run 0, generation 8, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 1.666 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=7 gap_max_ms=12.44 gap_mean_ms=8.79
+RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=7 gap_max_ms=14.31 gap_mean_ms=8.99
+LATENCY rx normal n=2825 min_us=543.8 p50_us=681.0 p99_us=959.5 p999_us=4985.9 max_us=10975.3 mean_us=703.3 sd_us=293.7
+LATENCY rx after_kill n=175 min_us=556.8 p50_us=711.1 p99_us=8364.1 p999_us=9709.2 max_us=11162.8 mean_us=1198.6 sd_us=1564.0
+LATENCY tx normal n=2825 min_us=1198.9 p50_us=1301.1 p99_us=2211.2 p999_us=10447.3 max_us=13627.1 mean_us=1366.2 sd_us=588.3
+LATENCY tx after_kill n=175 min_us=1225.1 p50_us=1337.6 p99_us=10148.7 p999_us=10664.2 max_us=11871.3 mean_us=2062.8 sd_us=1955.0
+PASS 3 kill-fe rx: 0 lost, 0 corrupt (RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=7 gap_max_ms=12.44 gap_mean_ms=8.79)
+PASS 3 kill-fe tx: 0 lost, 0 corrupt (RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=7 gap_max_ms=14.31 gap_mean_ms=8.99)
+PASS 3 kill-fe: clients saw the front-end crashes (client_errors rx+tx = 14)
+PASS 3 kill-fe: QPLMS restarted the fe for every kill (0 kill(s) found no process)
+PASS 3: the restarted processes kept their types
+
+=== [2026-12-04 15:41:04] 3) a back-end hang under the policy: the QPLMS heartbeat still works for a typed process
+phoenix-harness: mode phoenix, 3000 frames each way at 250/s (FD 64 bytes), 0 kills every 800 ms after 500 ms
+kills delivered: 0
+run ids 0x17d/0x27d; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 3000 of 3000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+backend: restarts during run 2, generation 3, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 2, overruns 0, core_resets 1, last recovery 2.084 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+LATENCY rx normal n=3000 min_us=531.9 p50_us=683.5 p99_us=953.4 p999_us=5013.7 max_us=10788.3 mean_us=704.3 sd_us=265.8
+LATENCY tx normal n=3000 min_us=1207.8 p50_us=1314.6 p99_us=177246.9 p999_us=227488.0 max_us=235002.7 mean_us=6166.0 sd_us=26984.1
+phoenix-be[288821283]: TEST hanging at tx_after_journal (t=26985936.225 ms)
+phoenix-be[288858151] gen 2: QPLMS watchdog: connected, heartbeat on
+phoenix-be[288858151] gen 2: serving, software v1 (recovery took 1.586 ms; started t=26986162.098 ms, serving t=26986163.684 ms)
+phoenix-be[288858151]: TEST hanging at tx_after_journal (t=26989936.130 ms)
+phoenix-be[288862243] gen 3: QPLMS watchdog: connected, heartbeat on
+phoenix-be[288862243] gen 3: serving, software v1 (recovery took 2.084 ms; started t=26990167.470 ms, serving t=26990169.554 ms)
+PASS 3 hang: heartbeat connected under phx_be_t (3) and every hang restarted (hangs=2 starts=3)
+PASS 3 least privilege: every typed back end switched to phx_be_run_t after set-up (3 of 3 starts)
+PASS 3 hang rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00)
+PASS 3 hang tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00)
+
+=== [2026-12-04 15:41:20] 4) what the Phoenix types used, and any denial, per secpolmonitor during step 3
+     11 info: tmp/phoenix-be type phx_be_t uses ability plms/comp_heartbeat as root
+     11 info: tmp/phoenix-be type phx_be_t uses ability SETTYPEID(3) (phx_be_run_t) as root
+     11 info: tmp/phoenix-be type phx_be_t uses ability MEM_PHYS(4273537024 - 4273602559) as root
+     11 info: tmp/phoenix-be type phx_be_t uses ability IO(0) as root
+     11 info: tmp/phoenix-be type phx_be_t uses ability INTERRUPT(10) as root
+      9 info: tmp/phoenix-fe type phx_fe_t uses ability PUBLIC_CHANNEL as root
+      9 info: tmp/phoenix-fe type phx_fe_t uses ability PATHSPACE as root
+      9 info: tmp/phoenix-fe of type phx_fe_t attached channel to path /dev/can0/tx0
+      9 info: tmp/phoenix-fe of type phx_fe_t attached channel to path /dev/can0/rx0
+      3 info: ./phoenix-harness type default uses ability CHANNEL_CONNECT(1) (phx_fe_t) as root
+      2 info: ./plms type default uses ability SETTYPEID(2) (phx_be_t) as root
+      2 info: ./plms type default uses ability SETTYPEID(1) (phx_fe_t) as root
+phoenix-be set-up (phx_be_t) used: INTERRUPT IO MEM_PHYS SETTYPEID 
+phoenix-be serving (phx_be_run_t) used: nothing
+MEM_PHYS ranges: MEM_PHYS(4273537024 - 4273602559) 
+PASS 4: no denial for phx_fe_t, phx_be_t or phx_be_run_t while Phoenix ran (none)
+PASS 4: phoenix-be used no hardware ability after the switch to phx_be_run_t (nothing)
+PASS 4: phoenix-be set-up used exactly the abilities IO, INTERRUPT, MEM_PHYS, SETTYPEID (INTERRUPT IO MEM_PHYS SETTYPEID )
+PASS 4: every MEM_PHYS use is inside the CTU BAR 0xfeb90000-0xfeb9ffff (yes)
+
+=== [2026-12-04 15:41:21] summary
+PASS a policy is in force (policy id:3c950dd4)
+PASS 2a: phoenix-be under phx_fe_t is refused I/O privity and exits
+PASS 2a: secpolmonitor names the missing ability
+PASS 2c: phoenix-be under phx_be_run_t is refused I/O privity and exits
+PASS 2c: secpolmonitor names the missing ability
+PASS 2b: phoenix-fe -u1 under phx_fe_t cannot attach /dev/can1
+PASS 2b: secpolmonitor blames phx_fe_t for the /dev/can1 attach
+PASS 3: phoenix-fe runs as phx_fe_t and the serving phoenix-be as phx_be_run_t (started as phx_be_t)
+PASS 3 kill-be rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=7.71 gap_mean_ms=6.87)
+PASS 3 kill-be tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=8.72 gap_mean_ms=7.99)
+PASS 3 kill-be: QPLMS restarted the be for every kill (0 kill(s) found no process)
+PASS 3 kill-fe rx: 0 lost, 0 corrupt (RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=7 gap_max_ms=12.44 gap_mean_ms=8.79)
+PASS 3 kill-fe tx: 0 lost, 0 corrupt (RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=7 gap_max_ms=14.31 gap_mean_ms=8.99)
+PASS 3 kill-fe: clients saw the front-end crashes (client_errors rx+tx = 14)
+PASS 3 kill-fe: QPLMS restarted the fe for every kill (0 kill(s) found no process)
+PASS 3: the restarted processes kept their types
+PASS 3 hang: heartbeat connected under phx_be_t (3) and every hang restarted (hangs=2 starts=3)
+PASS 3 least privilege: every typed back end switched to phx_be_run_t after set-up (3 of 3 starts)
+PASS 3 hang rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00)
+PASS 3 hang tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00)
+PASS 4: no denial for phx_fe_t, phx_be_t or phx_be_run_t while Phoenix ran (none)
+PASS 4: phoenix-be used no hardware ability after the switch to phx_be_run_t (nothing)
+PASS 4: phoenix-be set-up used exactly the abilities IO, INTERRUPT, MEM_PHYS, SETTYPEID (INTERRUPT IO MEM_PHYS SETTYPEID )
+PASS 4: every MEM_PHYS use is inside the CTU BAR 0xfeb90000-0xfeb9ffff (yes)
+
+=== [2026-12-04 15:41:21] RESULT secpol: 0 failure(s)
+=== [2026-12-04 15:41:21] secpol exit 0
+
+=== [2026-12-04 15:41:21] trace
+
+=== [2026-12-04 15:41:21] log /home/manuareraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/plus/logs/trace-20261204-154121.log  target qnxuser@192.168.122.146  kills 20 every 600 ms  load 8000 frames at 500/s each way  trace 19 s
+
+=== [2026-12-04 15:41:21] build
+
+=== [2026-12-04 15:41:21] copy to the VM
+
+=== [2026-12-04 15:41:23] target facts
+CPU:X86_64 Release:8.0.0  FreeMem:3820MB/4095MB BootTime:Dec 04 08:23:07 UTC 2026
+QNX qnxqemu 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64
+procnto-smp-instr
+policy id:3c950dd4
+CPUs: 4
+config: /tmp/phoenix.plms (typed=1)
+
+=== [2026-12-04 15:41:23] run idle: config /tmp/phoenix.plms, CPU hogs: 0
+     pid tid name                         prio STATE          Blocked                     
+289935394   1 tmp/phoenix-be                10r INTR                                       
+289935394   2 tmp/phoenix-be                10r SEM            f80000701818103c            
+289935393 phx_fe_t         tmp/phoenix-fe                                                                   
+289935394 phx_be_run_t     tmp/phoenix-be                                                                   
+phoenix-harness: mode phoenix, 8000 frames each way at 500/s (classic 8 bytes), 20 kills every 600 ms after 500 ms
+kills delivered: 20
+run ids 0x17e/0x27e; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 8000 of 8000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+backend: restarts during run 20, generation 21, rx_lost 0, rx_resumed 0, tx_recovered_tok 1, tx_resent 0, overruns 0, core_resets 1, last recovery 2.184 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+RESULT rx mode=phoenix sent=8000 delivered=8000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=8.21 gap_mean_ms=6.64
+RESULT tx mode=phoenix sent=8000 delivered=8000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=8.81 gap_mean_ms=7.37
+LATENCY rx normal n=7500 min_us=250.0 p50_us=390.8 p99_us=539.2 p999_us=637.1 max_us=8353.4 mean_us=396.8 sd_us=103.4
+LATENCY rx after_kill n=500 min_us=262.0 p50_us=403.3 p99_us=5352.3 p999_us=5932.9 max_us=6604.8 mean_us=721.5 sd_us=1051.9
+LATENCY tx normal n=7500 min_us=354.0 p50_us=1236.8 p99_us=1414.0 p999_us=7198.7 max_us=9792.3 mean_us=1263.2 sd_us=364.3
+LATENCY tx after_kill n=500 min_us=1123.4 p50_us=1240.5 p99_us=5311.6 p999_us=5834.0 max_us=6097.2 mean_us=1478.0 sd_us=834.7
+-rw-r--r--  1 root root 18994809 2026-12-04 15:53 /tmp/phx-idle.kev
+  TRACE_CYCLES_PER_SEC:: 2842395017
+KILL victim=289935394 destroyed_ms=0.616 created_ms=1.854 start_ms=4.192 serving_ms=5.946
+KILL victim=290086943 destroyed_ms=0.548 created_ms=1.428 start_ms=3.118 serving_ms=4.633
+KILL victim=290091039 destroyed_ms=1.243 created_ms=3.595 start_ms=5.110 serving_ms=6.736
+KILL victim=290095135 destroyed_ms=0.939 created_ms=2.181 start_ms=3.674 serving_ms=5.651
+KILL victim=290099231 destroyed_ms=0.916 created_ms=2.307 start_ms=3.451 serving_ms=4.801
+KILL victim=290103327 destroyed_ms=0.752 created_ms=2.280 start_ms=3.641 serving_ms=5.893
+KILL victim=290107423 destroyed_ms=0.934 created_ms=2.216 start_ms=3.788 serving_ms=5.527
+KILL victim=290111519 destroyed_ms=0.797 created_ms=2.027 start_ms=3.651 serving_ms=5.188
+KILL victim=290115615 destroyed_ms=0.985 created_ms=2.268 start_ms=4.035 serving_ms=6.267
+KILL victim=290119711 destroyed_ms=0.837 created_ms=2.258 start_ms=4.292 serving_ms=6.534
+KILL victim=290123807 destroyed_ms=0.790 created_ms=2.003 start_ms=3.436 serving_ms=5.386
+KILL victim=290127903 destroyed_ms=0.858 created_ms=2.004 start_ms=3.640 serving_ms=5.356
+KILL victim=290131999 destroyed_ms=0.726 created_ms=1.804 start_ms=3.673 serving_ms=5.338
+KILL victim=290136095 destroyed_ms=0.690 created_ms=1.730 start_ms=3.591 serving_ms=5.457
+KILL victim=290140191 destroyed_ms=0.844 created_ms=2.025 start_ms=3.629 serving_ms=5.050
+KILL victim=290144287 destroyed_ms=1.025 created_ms=2.088 start_ms=4.604 serving_ms=6.519
+KILL victim=290148383 destroyed_ms=1.189 created_ms=3.155 start_ms=4.558 serving_ms=6.077
+KILL victim=290152479 destroyed_ms=0.685 created_ms=1.578 start_ms=3.375 serving_ms=5.368
+KILL victim=290156575 destroyed_ms=0.733 created_ms=2.381 start_ms=3.407 serving_ms=5.086
+KILL victim=290160671 destroyed_ms=1.059 created_ms=2.481 start_ms=4.013 serving_ms=6.196
+TRACE run=idle recoveries=20 kill_to_serving_ms min=4.633 median=5.457 p95=6.534 max=6.736 mean=5.650
+PASS idle: the kernel trace holds all 20 kills (20) and a serving event after each (20)
+PASS idle: every kill is followed by the kernel's PROCDESTROY and PROCCREATE of phoenix-be and by be start
+PASS idle: no trace events dropped during any recovery window
+PASS idle rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT rx mode=phoenix sent=8000 delivered=8000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=8.21 gap_mean_ms=6.64)
+PASS idle tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT tx mode=phoenix sent=8000 delivered=8000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=8.81 gap_mean_ms=7.37)
+PASS idle: back end ran typed (phx_be_t, then phx_be_run_t) and front end as phx_fe_t
+
+=== [2026-12-04 15:41:50] run loaded: config /tmp/phoenix.plms, CPU hogs: 1
+     pid tid name                         prio STATE          Blocked                     
+290471970   1 tmp/phoenix-be                10r INTR                                       
+290471970   2 tmp/phoenix-be                10r SEM            f80000706702103c            
+290471969 phx_fe_t         tmp/phoenix-fe                                                                   
+290471970 phx_be_run_t     tmp/phoenix-be                                                                   
+     pid tid name                         prio STATE          Blocked                     
+290562076   1 tmp/phx-hog                    9r RUNNING                                    
+290603039   1 tmp/phx-hog                    9r READY                                      
+290644003   1 tmp/phx-hog                    9r RUNNING                                    
+290684964   1 tmp/phx-hog                    9r RUNNING                                    
+4
+phoenix-harness: mode phoenix, 8000 frames each way at 500/s (classic 8 bytes), 20 kills every 600 ms after 500 ms
+kills delivered: 20
+run ids 0x17f/0x27f; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 8000 of 8000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+backend: restarts during run 20, generation 21, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 0.968 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+RESULT rx mode=phoenix sent=8000 delivered=8000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=4.91 gap_mean_ms=4.40
+RESULT tx mode=phoenix sent=8000 delivered=8000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=5.73 gap_mean_ms=5.12
+LATENCY rx normal n=7500 min_us=315.5 p50_us=363.5 p99_us=1361.5 p999_us=3247.3 max_us=4391.0 mean_us=451.8 sd_us=299.4
+LATENCY rx after_kill n=500 min_us=288.1 p50_us=366.4 p99_us=2905.3 p999_us=3192.9 max_us=3303.7 mean_us=592.9 sd_us=563.1
+LATENCY tx normal n=7500 min_us=337.7 p50_us=1209.6 p99_us=1788.1 p999_us=4481.1 max_us=5022.0 mean_us=1236.1 sd_us=214.6
+LATENCY tx after_kill n=500 min_us=589.4 p50_us=1214.8 p99_us=2728.7 p999_us=3009.1 max_us=3176.3 mean_us=1292.1 sd_us=310.5
+-rw-r--r--  1 root root 11490253 2026-12-04 15:53 /tmp/phx-loaded.kev
+  TRACE_CYCLES_PER_SEC:: 2842395017
+KILL victim=290471970 destroyed_ms=1.036 created_ms=1.872 start_ms=2.561 serving_ms=3.522
+KILL victim=290848802 destroyed_ms=0.778 created_ms=1.350 start_ms=2.065 serving_ms=2.961
+KILL victim=290852898 destroyed_ms=0.784 created_ms=1.530 start_ms=2.247 serving_ms=3.228
+KILL victim=290856994 destroyed_ms=0.723 created_ms=1.255 start_ms=2.075 serving_ms=2.933
+KILL victim=290861090 destroyed_ms=0.916 created_ms=1.641 start_ms=2.464 serving_ms=3.533
+KILL victim=290865186 destroyed_ms=0.773 created_ms=1.445 start_ms=2.215 serving_ms=3.152
+KILL victim=290869282 destroyed_ms=0.437 created_ms=1.169 start_ms=1.844 serving_ms=2.984
+KILL victim=290873378 destroyed_ms=0.810 created_ms=1.386 start_ms=2.235 serving_ms=3.167
+KILL victim=290877474 destroyed_ms=0.812 created_ms=1.549 start_ms=2.226 serving_ms=3.416
+KILL victim=290881570 destroyed_ms=0.848 created_ms=1.491 start_ms=2.217 serving_ms=3.248
+KILL victim=290885666 destroyed_ms=0.790 created_ms=1.555 start_ms=2.252 serving_ms=3.274
+KILL victim=290889762 destroyed_ms=0.883 created_ms=1.567 start_ms=2.290 serving_ms=3.190
+KILL victim=290893858 destroyed_ms=0.827 created_ms=1.464 start_ms=2.123 serving_ms=3.243
+KILL victim=290897954 destroyed_ms=0.783 created_ms=1.425 start_ms=2.262 serving_ms=3.044
+KILL victim=290902050 destroyed_ms=0.853 created_ms=1.404 start_ms=2.203 serving_ms=3.173
+KILL victim=290906146 destroyed_ms=0.506 created_ms=1.227 start_ms=1.893 serving_ms=2.891
+KILL victim=290910242 destroyed_ms=0.751 created_ms=1.332 start_ms=1.994 serving_ms=2.875
+KILL victim=290914338 destroyed_ms=0.821 created_ms=1.476 start_ms=2.132 serving_ms=3.127
+KILL victim=290918434 destroyed_ms=0.794 created_ms=1.501 start_ms=2.231 serving_ms=3.645
+KILL victim=290922530 destroyed_ms=1.136 created_ms=1.822 start_ms=2.725 serving_ms=3.692
+TRACE run=loaded recoveries=20 kill_to_serving_ms min=2.875 median=3.173 p95=3.645 max=3.692 mean=3.215
+PASS loaded: the kernel trace holds all 20 kills (20) and a serving event after each (20)
+PASS loaded: every kill is followed by the kernel's PROCDESTROY and PROCCREATE of phoenix-be and by be start
+PASS loaded: no trace events dropped during any recovery window
+PASS loaded rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT rx mode=phoenix sent=8000 delivered=8000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=4.91 gap_mean_ms=4.40)
+PASS loaded tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT tx mode=phoenix sent=8000 delivered=8000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=5.73 gap_mean_ms=5.12)
+PASS loaded: back end ran typed (phx_be_t, then phx_be_run_t) and front end as phx_fe_t
+PASS loaded: 4 CPU hogs were running during the run
+
+=== [2026-12-04 15:42:18] summary (QEMU timing: real kernel timestamps on an emulated CPU, not a hardware claim)
+PASS idle rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT rx mode=phoenix sent=8000 delivered=8000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=8.21 gap_mean_ms=6.64)
+PASS idle tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT tx mode=phoenix sent=8000 delivered=8000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=8.81 gap_mean_ms=7.37)
+PASS idle: back end ran typed (phx_be_t, then phx_be_run_t) and front end as phx_fe_t
+PASS idle: every kill is followed by the kernel's PROCDESTROY and PROCCREATE of phoenix-be and by be start
+PASS idle: no trace events dropped during any recovery window
+PASS idle: the kernel trace holds all 20 kills (20) and a serving event after each (20)
+PASS loaded rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT rx mode=phoenix sent=8000 delivered=8000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=4.91 gap_mean_ms=4.40)
+PASS loaded tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT tx mode=phoenix sent=8000 delivered=8000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=5.73 gap_mean_ms=5.12)
+PASS loaded: 4 CPU hogs were running during the run
+PASS loaded: back end ran typed (phx_be_t, then phx_be_run_t) and front end as phx_fe_t
+PASS loaded: every kill is followed by the kernel's PROCDESTROY and PROCCREATE of phoenix-be and by be start
+PASS loaded: no trace events dropped during any recovery window
+PASS loaded: the kernel trace holds all 20 kills (20) and a serving event after each (20)
+TRACE run=idle recoveries=20 kill_to_serving_ms min=4.633 median=5.457 p95=6.534 max=6.736 mean=5.650
+TRACE run=loaded recoveries=20 kill_to_serving_ms min=2.875 median=3.173 p95=3.645 max=3.692 mean=3.215
+config: /tmp/phoenix.plms (typed=1)
+
+=== [2026-12-04 15:42:18] RESULT trace: 0 failure(s)
+=== [2026-12-04 15:42:18] trace exit 0
+
+=== [2026-12-04 15:42:18] compare
+=== [2026-12-04 15:42:18] log: /home/manuareraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/plus/logs/compare-20261204-154218.log  vm: 192.168.122.146  supervisor: plms  harness args: -n 10000 -r 2000 -k 8 -K 500
+=== [2026-12-04 15:42:18] build
+=== [2026-12-04 15:42:18] stop old copies, copy binaries
+=== [2026-12-04 15:42:19] set-up: none
+phoenix-harness: mode mono, 10000 frames each way at 2000/s (classic 8 bytes), 8 kills every 500 ms after 1000 ms
+  kill 1: no victim to kill
+  kill 2: no victim to kill
+  kill 3: no victim to kill
+note: client TX did not finish (driver did not come back); counted as lost
+kills delivered: 1
+run ids 0x100/0x200; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 10000 of 10000 RX-test frames; peer RX overruns 0
+RESULT setup=none sup=plms rx mode=mono sent=10000 delivered=2013 lost=7987 duplicated=0 corrupt=0 client_errors=1 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT setup=none sup=plms tx mode=mono sent=10000 delivered=2013 lost=7987 duplicated=0 corrupt=0 client_errors=1 gap_max_ms=0.00 gap_mean_ms=0.00
+LATENCY setup=none sup=plms rx normal n=2013 min_us=267.7 p50_us=373.1 p99_us=508.9 p999_us=683.3 max_us=1388.9 mean_us=380.0 sd_us=55.1
+LATENCY setup=none sup=plms rx after_kill n=0
+LATENCY setup=none sup=plms tx normal n=2013 min_us=278.1 p50_us=700.9 p99_us=1220.2 p999_us=1391.8 max_us=2236.8 mean_us=584.5 sd_us=211.3
+LATENCY setup=none sup=plms tx after_kill n=0
+=== [2026-12-04 15:42:34] driver log for none:
+phoenix-be[291627039] gen 1: QPLMS watchdog: NOT connected (No such file or directory): no hang detection (normal when not run by plms)
+phoenix-fe[291627039] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[291627039] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[291627039] gen 1: core reset and enabled
+phoenix-be[291627039] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.121 ms): ThreadCtl(IO) now refused
+phoenix-be[291627039] gen 1: serving, software v1 (recovery took 1.600 ms; started t=27058133.715 ms, serving t=27058135.315 ms)
+=== [2026-12-04 15:42:35] set-up: restart
+phoenix-harness: mode mono, 10000 frames each way at 2000/s (classic 8 bytes), 8 kills every 500 ms after 1000 ms
+kills delivered: 8
+run ids 0x101/0x201; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 10000 of 10000 RX-test frames; peer RX overruns 0
+RESULT setup=restart sup=plms rx mode=mono sent=10000 delivered=9914 lost=86 duplicated=0 corrupt=0 client_errors=8 gap_max_ms=7.14 gap_mean_ms=6.23
+RESULT setup=restart sup=plms tx mode=mono sent=10000 delivered=9996 lost=4 duplicated=0 corrupt=0 client_errors=8 gap_max_ms=7.26 gap_mean_ms=6.46
+LATENCY setup=restart sup=plms rx normal n=9194 min_us=273.6 p50_us=396.4 p99_us=503.7 p999_us=582.3 max_us=1017.3 mean_us=398.7 sd_us=46.3
+LATENCY setup=restart sup=plms rx after_kill n=720 min_us=286.7 p50_us=398.4 p99_us=601.5 p999_us=898.7 max_us=1039.4 mean_us=404.9 sd_us=58.2
+LATENCY setup=restart sup=plms tx normal n=9196 min_us=320.6 p50_us=903.9 p99_us=1310.0 p999_us=5755.2 max_us=7242.3 mean_us=921.0 sd_us=250.3
+LATENCY setup=restart sup=plms tx after_kill n=800 min_us=384.2 p50_us=998.6 p99_us=5871.6 p999_us=6423.2 max_us=6768.4 mean_us=1308.4 sd_us=1118.7
+=== [2026-12-04 15:42:43] driver log for restart:
+phoenix-fe[291930128] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[291930128] gen 1: QPLMS watchdog: NOT connected (No such process): no hang detection (normal when not run by plms)
+phoenix-be[291930128] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[291930128] gen 1: core reset and enabled
+phoenix-be[291930128] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.197 ms): ThreadCtl(IO) now refused
+phoenix-be[291930128] gen 1: serving, software v1 (recovery took 2.865 ms; started t=27073352.644 ms, serving t=27073355.508 ms)
+phoenix-be[291995664] gen 1: QPLMS watchdog: NOT connected (No such process): no hang detection (normal when not run by plms)
+phoenix-fe[291995664] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[291995664] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[291995664] gen 1: core reset and enabled
+phoenix-be[291995664] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.236 ms): ThreadCtl(IO) now refused
+phoenix-be[291995664] gen 1: serving, software v1 (recovery took 2.071 ms; started t=27076393.964 ms, serving t=27076396.035 ms)
+phoenix-be[291999760] gen 1: QPLMS watchdog: NOT connected (No such process): no hang detection (normal when not run by plms)
+phoenix-fe[291999760] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[291999760] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[291999760] gen 1: core reset and enabled
+phoenix-be[291999760] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.185 ms): ThreadCtl(IO) now refused
+phoenix-be[291999760] gen 1: serving, software v1 (recovery took 1.945 ms; started t=27076893.643 ms, serving t=27076895.587 ms)
+phoenix-be[292003856] gen 1: QPLMS watchdog: NOT connected (No such process): no hang detection (normal when not run by plms)
+phoenix-fe[292003856] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[292003856] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[292003856] gen 1: core reset and enabled
+phoenix-be[292003856] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.147 ms): ThreadCtl(IO) now refused
+phoenix-be[292003856] gen 1: serving, software v1 (recovery took 1.999 ms; started t=27077393.626 ms, serving t=27077395.624 ms)
+phoenix-be[292007952] gen 1: QPLMS watchdog: NOT connected (No such process): no hang detection (normal when not run by plms)
+phoenix-fe[292007952] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[292007952] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[292007952] gen 1: core reset and enabled
+phoenix-be[292007952] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.135 ms): ThreadCtl(IO) now refused
+phoenix-be[292007952] gen 1: serving, software v1 (recovery took 1.834 ms; started t=27077893.661 ms, serving t=27077895.495 ms)
+phoenix-be[292012048] gen 1: QPLMS watchdog: NOT connected (No such process): no hang detection (normal when not run by plms)
+phoenix-fe[292012048] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[292012048] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[292012048] gen 1: core reset and enabled
+phoenix-be[292012048] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.122 ms): ThreadCtl(IO) now refused
+phoenix-be[292012048] gen 1: serving, software v1 (recovery took 1.725 ms; started t=27078392.818 ms, serving t=27078394.543 ms)
+phoenix-be[292016144] gen 1: QPLMS watchdog: NOT connected (No such process): no hang detection (normal when not run by plms)
+phoenix-fe[292016144] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[292016144] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[292016144] gen 1: core reset and enabled
+phoenix-be[292016144] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.263 ms): ThreadCtl(IO) now refused
+phoenix-be[292016144] gen 1: serving, software v1 (recovery took 2.412 ms; started t=27078893.985 ms, serving t=27078896.397 ms)
+phoenix-be[292020240] gen 1: QPLMS watchdog: NOT connected (No such process): no hang detection (normal when not run by plms)
+phoenix-fe[292020240] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[292020240] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[292020240] gen 1: core reset and enabled
+phoenix-be[292020240] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.130 ms): ThreadCtl(IO) now refused
+phoenix-be[292020240] gen 1: serving, software v1 (recovery took 1.786 ms; started t=27079393.230 ms, serving t=27079395.015 ms)
+phoenix-be[292024336] gen 1: QPLMS watchdog: NOT connected (No such process): no hang detection (normal when not run by plms)
+phoenix-fe[292024336] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[292024336] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[292024336] gen 1: core reset and enabled
+phoenix-be[292024336] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.181 ms): ThreadCtl(IO) now refused
+phoenix-be[292024336] gen 1: serving, software v1 (recovery took 1.925 ms; started t=27079893.831 ms, serving t=27079895.756 ms)
+=== [2026-12-04 15:42:44] set-up: phoenix
+phoenix-harness: mode phoenix, 10000 frames each way at 2000/s (classic 8 bytes), 8 kills every 500 ms after 1000 ms
+kills delivered: 8
+run ids 0x102/0x202; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 10000 of 10000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+backend: restarts during run 8, generation 9, rx_lost 0, rx_resumed 3, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 2.201 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+RESULT setup=phoenix sup=plms rx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=7.38 gap_mean_ms=3.29
+RESULT setup=phoenix sup=plms tx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=7.59 gap_mean_ms=6.54
+LATENCY setup=phoenix sup=plms rx normal n=9200 min_us=281.7 p50_us=405.3 p99_us=512.1 p999_us=2245.5 max_us=7546.6 mean_us=410.9 sd_us=154.3
+LATENCY setup=phoenix sup=plms rx after_kill n=800 min_us=287.0 p50_us=397.6 p99_us=5684.8 p999_us=6799.9 max_us=7179.1 mean_us=809.0 sd_us=1201.6
+LATENCY setup=phoenix sup=plms tx normal n=9200 min_us=286.8 p50_us=932.3 p99_us=1317.8 p999_us=6383.9 max_us=8010.8 mean_us=929.4 sd_us=288.2
+LATENCY setup=phoenix sup=plms tx after_kill n=800 min_us=415.8 p50_us=998.5 p99_us=6014.6 p999_us=6944.1 max_us=7338.7 mean_us=1322.3 sd_us=1178.0
+=== [2026-12-04 15:42:54] driver log for phoenix:
+phoenix-be[292282384] gen 1: QPLMS watchdog: connected, heartbeat on
+phoenix-be[292282384] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[292282384] gen 1: core reset and enabled
+phoenix-be[292282384] gen 1: privilege dropped after set-up (security type switched to derived type "run", id 3; took 0.184 ms): ThreadCtl(IO) now refused
+phoenix-be[292282384] gen 1: serving, software v1 (recovery took 1.958 ms; started t=27084042.245 ms, serving t=27084044.203 ms)
+phoenix-be[292347920] gen 2: QPLMS watchdog: connected, heartbeat on
+phoenix-be[292347920] gen 2: core already enabled: recovering without reset (FIFO holds 12 frame(s))
+phoenix-be[292347920] gen 2: resuming a frame cut after 3 word(s) (last word already in staging)
+phoenix-be[292347920] gen 2: privilege dropped after set-up (security type switched to derived type "run", id 3; took 0.239 ms): ThreadCtl(IO) now refused
+phoenix-be[292347920] gen 2: serving, software v1 (recovery took 1.911 ms; started t=27087096.247 ms, serving t=27087098.158 ms)
+phoenix-be[292352016] gen 3: QPLMS watchdog: connected, heartbeat on
+phoenix-be[292352016] gen 3: core already enabled: recovering without reset (FIFO holds 10 frame(s))
+phoenix-be[292352016] gen 3: privilege dropped after set-up (security type switched to derived type "run", id 3; took 0.257 ms): ThreadCtl(IO) now refused
+phoenix-be[292352016] gen 3: serving, software v1 (recovery took 1.895 ms; started t=27087595.472 ms, serving t=27087597.367 ms)
+phoenix-be[292356112] gen 4: QPLMS watchdog: connected, heartbeat on
+phoenix-be[292356112] gen 4: core already enabled: recovering without reset (FIFO holds 10 frame(s))
+phoenix-be[292356112] gen 4: resuming a frame cut after 1 word(s) (last word already in staging)
+phoenix-be[292356112] gen 4: privilege dropped after set-up (security type switched to derived type "run", id 3; took 0.204 ms): ThreadCtl(IO) now refused
+phoenix-be[292356112] gen 4: serving, software v1 (recovery took 1.905 ms; started t=27088095.554 ms, serving t=27088097.459 ms)
+phoenix-be[292360208] gen 5: QPLMS watchdog: connected, heartbeat on
+phoenix-be[292360208] gen 5: core already enabled: recovering without reset (FIFO holds 11 frame(s))
+phoenix-be[292360208] gen 5: resuming a frame cut after 5 word(s) (last word already in staging)
+phoenix-be[292360208] gen 5: privilege dropped after set-up (security type switched to derived type "run", id 3; took 0.185 ms): ThreadCtl(IO) now refused
+phoenix-be[292360208] gen 5: serving, software v1 (recovery took 1.663 ms; started t=27088595.924 ms, serving t=27088597.587 ms)
+phoenix-be[292364304] gen 6: QPLMS watchdog: connected, heartbeat on
+phoenix-be[292364304] gen 6: core already enabled: recovering without reset (FIFO holds 11 frame(s))
+phoenix-be[292364304] gen 6: privilege dropped after set-up (security type switched to derived type "run", id 3; took 0.311 ms): ThreadCtl(IO) now refused
+phoenix-be[292364304] gen 6: serving, software v1 (recovery took 1.987 ms; started t=27089096.260 ms, serving t=27089098.247 ms)
+phoenix-be[292368400] gen 7: QPLMS watchdog: connected, heartbeat on
+phoenix-be[292368400] gen 7: core already enabled: recovering without reset (FIFO holds 9 frame(s))
+phoenix-be[292368400] gen 7: privilege dropped after set-up (security type switched to derived type "run", id 3; took 0.270 ms): ThreadCtl(IO) now refused
+phoenix-be[292368400] gen 7: serving, software v1 (recovery took 1.683 ms; started t=27089595.656 ms, serving t=27089597.339 ms)
+phoenix-be[292372496] gen 8: QPLMS watchdog: connected, heartbeat on
+phoenix-be[292372496] gen 8: core already enabled: recovering without reset (FIFO holds 9 frame(s))
+phoenix-be[292372496] gen 8: privilege dropped after set-up (security type switched to derived type "run", id 3; took 0.166 ms): ThreadCtl(IO) now refused
+phoenix-be[292372496] gen 8: serving, software v1 (recovery took 1.472 ms; started t=27090095.331 ms, serving t=27090096.803 ms)
+phoenix-be[292376592] gen 9: QPLMS watchdog: connected, heartbeat on
+phoenix-be[292376592] gen 9: core already enabled: recovering without reset (FIFO holds 13 frame(s))
+phoenix-be[292376592] gen 9: privilege dropped after set-up (security type switched to derived type "run", id 3; took 0.297 ms): ThreadCtl(IO) now refused
+phoenix-be[292376592] gen 9: serving, software v1 (recovery took 2.201 ms; started t=27090596.700 ms, serving t=27090598.900 ms)
+=== [2026-12-04 15:42:55] summary
+RESULT setup=none sup=plms rx mode=mono sent=10000 delivered=2013 lost=7987 duplicated=0 corrupt=0 client_errors=1 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT setup=none sup=plms tx mode=mono sent=10000 delivered=2013 lost=7987 duplicated=0 corrupt=0 client_errors=1 gap_max_ms=0.00 gap_mean_ms=0.00
+LATENCY setup=none sup=plms rx normal n=2013 min_us=267.7 p50_us=373.1 p99_us=508.9 p999_us=683.3 max_us=1388.9 mean_us=380.0 sd_us=55.1
+LATENCY setup=none sup=plms rx after_kill n=0
+LATENCY setup=none sup=plms tx normal n=2013 min_us=278.1 p50_us=700.9 p99_us=1220.2 p999_us=1391.8 max_us=2236.8 mean_us=584.5 sd_us=211.3
+LATENCY setup=none sup=plms tx after_kill n=0
+RESULT setup=restart sup=plms rx mode=mono sent=10000 delivered=9914 lost=86 duplicated=0 corrupt=0 client_errors=8 gap_max_ms=7.14 gap_mean_ms=6.23
+RESULT setup=restart sup=plms tx mode=mono sent=10000 delivered=9996 lost=4 duplicated=0 corrupt=0 client_errors=8 gap_max_ms=7.26 gap_mean_ms=6.46
+LATENCY setup=restart sup=plms rx normal n=9194 min_us=273.6 p50_us=396.4 p99_us=503.7 p999_us=582.3 max_us=1017.3 mean_us=398.7 sd_us=46.3
+LATENCY setup=restart sup=plms rx after_kill n=720 min_us=286.7 p50_us=398.4 p99_us=601.5 p999_us=898.7 max_us=1039.4 mean_us=404.9 sd_us=58.2
+LATENCY setup=restart sup=plms tx normal n=9196 min_us=320.6 p50_us=903.9 p99_us=1310.0 p999_us=5755.2 max_us=7242.3 mean_us=921.0 sd_us=250.3
+LATENCY setup=restart sup=plms tx after_kill n=800 min_us=384.2 p50_us=998.6 p99_us=5871.6 p999_us=6423.2 max_us=6768.4 mean_us=1308.4 sd_us=1118.7
+RESULT setup=phoenix sup=plms rx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=7.38 gap_mean_ms=3.29
+RESULT setup=phoenix sup=plms tx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=7.59 gap_mean_ms=6.54
+LATENCY setup=phoenix sup=plms rx normal n=9200 min_us=281.7 p50_us=405.3 p99_us=512.1 p999_us=2245.5 max_us=7546.6 mean_us=410.9 sd_us=154.3
+LATENCY setup=phoenix sup=plms rx after_kill n=800 min_us=287.0 p50_us=397.6 p99_us=5684.8 p999_us=6799.9 max_us=7179.1 mean_us=809.0 sd_us=1201.6
+LATENCY setup=phoenix sup=plms tx normal n=9200 min_us=286.8 p50_us=932.3 p99_us=1317.8 p999_us=6383.9 max_us=8010.8 mean_us=929.4 sd_us=288.2
+LATENCY setup=phoenix sup=plms tx after_kill n=800 min_us=415.8 p50_us=998.5 p99_us=6014.6 p999_us=6944.1 max_us=7338.7 mean_us=1322.3 sd_us=1178.0
+=== [2026-12-04 15:42:55] back-end recovery times (start to serving)
+recoveries=19 min_ms=1.472 median_ms=1.911 max_ms=2.865
+=== [2026-12-04 15:42:55] RESULT compare: phoenix 0 of 4 line(s) inexact; restarted one-process driver hurt in 4 line(s)
+=== [2026-12-04 15:42:55] compare exit 0
+
+=== [2026-12-04 15:42:55] phoenix-demo
+
+=== [2026-12-04 15:42:55] log /home/manuareraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/plus/logs/demo-20261204-154255.log  target qnxuser@192.168.122.146  supervisor plms
+
+=== [2026-12-04 15:42:55] build with qcc (QNX SDP 8.0)
+
+=== [2026-12-04 15:42:55] copy to the VM
+
+=== [2026-12-04 15:42:57] start the front ends (resource managers at /dev/can0 and /dev/can1)
+/dev/can0:
+rx0
+tx0
+
+/dev/can1:
+rx0
+tx0
+
+=== [2026-12-04 15:42:57] start the back ends: unit 1 under phoenix-sup, unit 0 under plms
+
+=== [2026-12-04 15:43:00] unit 0 back end pid before:
+293015589
+
+=== [2026-12-04 15:43:00] stock canctl: info for unit 0
+Message queue size: 4096
+Wait queue size:    64
+Mode:               IO
+Bitrate:            0 Baud
+Bitrate prescaler:  0
+Sync jump width:    0
+Time segment 1:     0
+Time segment 2:     0
+TX mailboxes:       1
+RX mailboxes:       1
+Loopback:           NONE
+Autobus:            OFF
+Silent mode:        OFF
+
+=== [2026-12-04 15:43:00] unit 1 sends frames 1..30 (id 0x123); kill -9 unit 0's back end after frames 6, 12, 18, 24
+frame 6 sent; kill -9 back end pid 293015589
+frame 12 sent; kill -9 back end pid 293318691
+frame 18 sent; kill -9 back end pid 293486626
+frame 24 sent; kill -9 back end pid 293646370
+
+=== [2026-12-04 15:43:02] unit 0 back end pid after (a new process):
+293814307
+
+=== [2026-12-04 15:43:02] unit 0 reads with stock canctl (40 nonblocking reads; an empty queue prints nothing)
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x4F576036
+   dat len = 3
+   dat =  66 31 00
+          f1.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x4F5777BF
+   dat len = 3
+   dat =  66 32 00
+          f2.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x4F578E8F
+   dat len = 3
+   dat =  66 33 00
+          f3.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x4F57A42C
+   dat len = 3
+   dat =  66 34 00
+          f4.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x4F57BDF6
+   dat len = 3
+   dat =  66 35 00
+          f5.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x4F57D382
+   dat len = 3
+   dat =  66 36 00
+          f6.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x4F57EAC0
+   dat len = 3
+   dat =  66 37 00
+          f7.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x4F5800BA
+   dat len = 3
+   dat =  66 38 00
+          f8.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x4F5816F9
+   dat len = 3
+   dat =  66 39 00
+          f9.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x4F582D0E
+   dat len = 4
+   dat =  66 31 30 00
+          f10.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x4F58433D
+   dat len = 4
+   dat =  66 31 31 00
+          f11.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x4F58580B
+   dat len = 4
+   dat =  66 31 32 00
+          f12.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x4F586EBB
+   dat len = 4
+   dat =  66 31 33 00
+          f13.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x4F58837A
+   dat len = 4
+   dat =  66 31 34 00
+          f14.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x4F5899FD
+   dat len = 4
+   dat =  66 31 35 00
+          f15.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x4F58AF37
+   dat len = 4
+   dat =  66 31 36 00
+          f16.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x4F58C56D
+   dat len = 4
+   dat =  66 31 37 00
+          f17.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x4F58DAB6
+   dat len = 4
+   dat =  66 31 38 00
+          f18.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x4F58EE7F
+   dat len = 4
+   dat =  66 31 39 00
+          f19.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x4F5904FB
+   dat len = 4
+   dat =  66 32 30 00
+          f20.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x4F591B38
+   dat len = 4
+   dat =  66 32 31 00
+          f21.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x4F593145
+   dat len = 4
+   dat =  66 32 32 00
+          f22.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x4F594864
+   dat len = 4
+   dat =  66 32 33 00
+          f23.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x4F595DA4
+   dat len = 4
+   dat =  66 32 34 00
+          f24.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x4F5974D9
+   dat len = 4
+   dat =  66 32 35 00
+          f25.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x4F598BDC
+   dat len = 4
+   dat =  66 32 36 00
+          f26.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x4F59A3CB
+   dat len = 4
+   dat =  66 32 37 00
+          f27.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x4F59BA43
+   dat len = 4
+   dat =  66 32 38 00
+          f28.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x4F59CFA5
+   dat len = 4
+   dat =  66 32 39 00
+          f29.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x4F59E575
+   dat len = 4
+   dat =  66 33 30 00
+          f30.
+
+=== [2026-12-04 15:43:02] check
+want: f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12 f13 f14 f15 f16 f17 f18 f19 f20 f21 f22 f23 f24 f25 f26 f27 f28 f29 f30 
+got:  f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12 f13 f14 f15 f16 f17 f18 f19 f20 f21 f22 f23 f24 f25 f26 f27 f28 f29 f30 
+RESULT PASS: 30 frames, in order, no loss, no duplicate, across 4 back-end kills
+
+=== [2026-12-04 15:43:02] unit 0 stats
+Transmitted frames:    0
+Received frames:       30
+Missing ACK:           0
+Total frame errors:    0
+Stuff errors:          0
+Form errors:           0
+Dominant bit recessiv: 0
+Recessiv bit dominant: 0
+Parity errors:         0
+CRC errors:            0
+RX FIFO overflow:      0
+RX queue overflow:     0
+Error warning state #: 0
+Error passive state #: 0
+Bus off state #:       0
+Bus idle state #:      0
+Power down #:          0
+Wake up #:             0
+RX interrupts #:       30
+TX interrupts #:       0
+Total interrupts #:    30
+
+=== [2026-12-04 15:43:03] clean up
+
+=== [2026-12-04 15:43:03] done (log /home/manuareraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/plus/logs/demo-20261204-154255.log)
+=== [2026-12-04 15:43:03] phoenix-demo exit 0
+
+=== [2026-12-04 15:43:03] crashpoints
+=== [2026-12-04 15:43:03] log: /home/manuareraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/plus/logs/crashpoints-20261204-154303.log  vm: 192.168.122.146  harness args: -n 6000 -r 1500 -k 0
+=== [2026-12-04 15:43:03] build
+=== [2026-12-04 15:43:03] stop old copies, copy binaries
+=== [2026-12-04 15:43:04] crash point rx_after_pop:401
+phoenix-harness: mode phoenix, 6000 frames each way at 1500/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x103/0x203; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 6000 of 6000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+BACKEND point=rx_after_pop:401 restarts during run 89, generation 90, rx_lost 0, rx_resumed 89, tx_recovered_tok 4, tx_resent 0, overruns 0, core_resets 1, last recovery 1.838 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+RESULT point=rx_after_pop:401 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT point=rx_after_pop:401 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+LATENCY rx normal n=6000 min_us=258.1 p50_us=420.3 p99_us=6631.0 p999_us=7318.3 max_us=7827.7 mean_us=1019.2 sd_us=1539.4
+LATENCY tx normal n=6000 min_us=262.4 p50_us=625.5 p99_us=6973.8 p999_us=7880.9 max_us=8465.7 mean_us=1250.5 sd_us=1542.0
+=== [2026-12-04 15:43:13] back-end log for rx_after_pop:401 (recovery lines):
+deaths seen by phoenix-sup: 89
+     90 privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took N.N ms): ThreadCtl(IO) now refused
+     90 QPLMS watchdog: NOT connected (No such file or directory): no hang detection (normal when not run by plms)
+     89 resuming a frame cut after N word(s) (last word already in staging)
+     89 core already enabled: recovering without reset (FIFO holds N frame(s))
+      4 TX seq N was sent before the crash: marked done, not resent
+      1 core reset and enabled
+      1 CTU CAN FD: BARN phys NxfebN size NxN, irq N
+=== [2026-12-04 15:43:14] crash point rx_after_count:401
+phoenix-harness: mode phoenix, 6000 frames each way at 1500/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x104/0x204; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 6000 of 6000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+BACKEND point=rx_after_count:401 restarts during run 89, generation 90, rx_lost 0, rx_resumed 89, tx_recovered_tok 1, tx_resent 0, overruns 0, core_resets 1, last recovery 2.314 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+RESULT point=rx_after_count:401 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT point=rx_after_count:401 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+LATENCY rx normal n=6000 min_us=204.7 p50_us=410.0 p99_us=6582.4 p999_us=8010.5 max_us=13741.1 mean_us=1004.8 sd_us=1532.8
+LATENCY tx normal n=6000 min_us=225.7 p50_us=901.5 p99_us=7293.3 p999_us=11083.5 max_us=14648.9 mean_us=1484.4 sd_us=1625.5
+=== [2026-12-04 15:43:22] back-end log for rx_after_count:401 (recovery lines):
+deaths seen by phoenix-sup: 89
+     90 privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took N.N ms): ThreadCtl(IO) now refused
+     90 QPLMS watchdog: NOT connected (No such file or directory): no hang detection (normal when not run by plms)
+     89 resuming a frame cut after N word(s)
+     89 core already enabled: recovering without reset (FIFO holds N frame(s))
+      1 core reset and enabled
+      1 TX seq N was sent before the crash: marked done, not resent
+      1 CTU CAN FD: BARN phys NxfebN size NxN, irq N
+=== [2026-12-04 15:43:22] crash point rx_before_commit:211
+phoenix-harness: mode phoenix, 6000 frames each way at 1500/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x105/0x205; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 6000 of 6000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+BACKEND point=rx_before_commit:211 restarts during run 28, generation 29, rx_lost 0, rx_resumed 28, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 1.561 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+RESULT point=rx_before_commit:211 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT point=rx_before_commit:211 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+LATENCY rx normal n=6000 min_us=250.6 p50_us=427.5 p99_us=6335.7 p999_us=8494.0 max_us=8990.5 mean_us=664.6 sd_us=1070.5
+LATENCY tx normal n=6000 min_us=270.4 p50_us=727.5 p99_us=6875.4 p999_us=8958.1 max_us=9744.7 mean_us=1024.0 sd_us=1078.8
+=== [2026-12-04 15:43:32] back-end log for rx_before_commit:211 (recovery lines):
+deaths seen by phoenix-sup: 28
+     29 privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took N.N ms): ThreadCtl(IO) now refused
+     29 QPLMS watchdog: NOT connected (No such file or directory): no hang detection (normal when not run by plms)
+     28 resuming a frame cut after N word(s)
+     28 core already enabled: recovering without reset (FIFO holds N frame(s))
+      1 core reset and enabled
+      1 CTU CAN FD: BARN phys NxfebN size NxN, irq N
+=== [2026-12-04 15:43:32] crash point rx_after_commit:211
+phoenix-harness: mode phoenix, 6000 frames each way at 1500/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x106/0x206; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 6000 of 6000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+BACKEND point=rx_after_commit:211 restarts during run 28, generation 29, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 1.742 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+RESULT point=rx_after_commit:211 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT point=rx_after_commit:211 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+LATENCY rx normal n=6000 min_us=239.6 p50_us=417.0 p99_us=6569.4 p999_us=8368.0 max_us=10102.1 mean_us=647.6 sd_us=1039.5
+LATENCY tx normal n=6000 min_us=256.1 p50_us=888.1 p99_us=6875.4 p999_us=8225.2 max_us=10311.5 mean_us=1032.4 sd_us=1046.6
+=== [2026-12-04 15:43:41] back-end log for rx_after_commit:211 (recovery lines):
+deaths seen by phoenix-sup: 28
+     29 privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took N.N ms): ThreadCtl(IO) now refused
+     29 QPLMS watchdog: NOT connected (No such file or directory): no hang detection (normal when not run by plms)
+     28 core already enabled: recovering without reset (FIFO holds N frame(s))
+      1 core reset and enabled
+      1 CTU CAN FD: BARN phys NxfebN size NxN, irq N
+=== [2026-12-04 15:43:41] crash point tx_after_fill:211
+phoenix-harness: mode phoenix, 6000 frames each way at 1500/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x107/0x207; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 6000 of 6000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+BACKEND point=tx_after_fill:211 restarts during run 28, generation 29, rx_lost 0, rx_resumed 7, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 1.649 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+RESULT point=tx_after_fill:211 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT point=tx_after_fill:211 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+LATENCY rx normal n=6000 min_us=226.2 p50_us=416.5 p99_us=5785.4 p999_us=7257.2 max_us=8015.9 mean_us=601.5 sd_us=879.5
+LATENCY tx normal n=6000 min_us=260.8 p50_us=862.7 p99_us=6578.0 p999_us=8062.6 max_us=8639.8 mean_us=953.4 sd_us=1039.6
+=== [2026-12-04 15:43:50] back-end log for tx_after_fill:211 (recovery lines):
+deaths seen by phoenix-sup: 28
+     29 privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took N.N ms): ThreadCtl(IO) now refused
+     29 QPLMS watchdog: NOT connected (No such file or directory): no hang detection (normal when not run by plms)
+     28 core already enabled: recovering without reset (FIFO holds N frame(s))
+      7 resuming a frame cut after N word(s) (last word already in staging)
+      1 core reset and enabled
+      1 CTU CAN FD: BARN phys NxfebN size NxN, irq N
+=== [2026-12-04 15:43:50] crash point tx_after_journal:211
+phoenix-harness: mode phoenix, 6000 frames each way at 1500/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x108/0x208; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 6000 of 6000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+BACKEND point=tx_after_journal:211 restarts during run 28, generation 29, rx_lost 0, rx_resumed 7, tx_recovered_tok 0, tx_resent 28, overruns 0, core_resets 1, last recovery 1.778 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+RESULT point=tx_after_journal:211 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT point=tx_after_journal:211 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+LATENCY rx normal n=6000 min_us=241.8 p50_us=400.9 p99_us=5836.1 p999_us=6934.6 max_us=7973.7 mean_us=589.1 sd_us=890.8
+LATENCY tx normal n=6000 min_us=260.7 p50_us=885.6 p99_us=7062.4 p999_us=8336.1 max_us=9408.8 mean_us=1089.8 sd_us=1097.0
+=== [2026-12-04 15:43:59] back-end log for tx_after_journal:211 (recovery lines):
+deaths seen by phoenix-sup: 28
+     29 privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took N.N ms): ThreadCtl(IO) now refused
+     29 QPLMS watchdog: NOT connected (No such file or directory): no hang detection (normal when not run by plms)
+     28 core already enabled: recovering without reset (FIFO holds N frame(s))
+     28 TX seq N never left (buffer state N): sending it again
+      7 resuming a frame cut after N word(s) (last word already in staging)
+      1 core reset and enabled
+      1 CTU CAN FD: BARN phys NxfebN size NxN, irq N
+=== [2026-12-04 15:43:59] crash point tx_after_send:211
+phoenix-harness: mode phoenix, 6000 frames each way at 1500/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x109/0x209; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 6000 of 6000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+BACKEND point=tx_after_send:211 restarts during run 28, generation 29, rx_lost 0, rx_resumed 4, tx_recovered_tok 28, tx_resent 0, overruns 0, core_resets 1, last recovery 1.749 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+RESULT point=tx_after_send:211 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT point=tx_after_send:211 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+LATENCY rx normal n=6000 min_us=259.0 p50_us=406.2 p99_us=6046.7 p999_us=11006.0 max_us=14310.5 mean_us=610.3 sd_us=1012.6
+LATENCY tx normal n=6000 min_us=283.2 p50_us=601.9 p99_us=6213.2 p999_us=11170.7 max_us=14398.4 mean_us=852.2 sd_us=1020.9
+=== [2026-12-04 15:44:09] back-end log for tx_after_send:211 (recovery lines):
+deaths seen by phoenix-sup: 28
+     29 privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took N.N ms): ThreadCtl(IO) now refused
+     29 QPLMS watchdog: NOT connected (No such file or directory): no hang detection (normal when not run by plms)
+     28 core already enabled: recovering without reset (FIFO holds N frame(s))
+     28 TX seq N was sent before the crash: marked done, not resent
+      4 resuming a frame cut after N word(s) (last word already in staging)
+      1 core reset and enabled
+      1 CTU CAN FD: BARN phys NxfebN size NxN, irq N
+=== [2026-12-04 15:44:10] summary
+BACKEND point=rx_after_pop:401 restarts during run 89, generation 90, rx_lost 0, rx_resumed 89, tx_recovered_tok 4, tx_resent 0, overruns 0, core_resets 1, last recovery 1.838 ms
+RESULT point=rx_after_pop:401 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT point=rx_after_pop:401 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+BACKEND point=rx_after_count:401 restarts during run 89, generation 90, rx_lost 0, rx_resumed 89, tx_recovered_tok 1, tx_resent 0, overruns 0, core_resets 1, last recovery 2.314 ms
+RESULT point=rx_after_count:401 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT point=rx_after_count:401 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+BACKEND point=rx_before_commit:211 restarts during run 28, generation 29, rx_lost 0, rx_resumed 28, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 1.561 ms
+RESULT point=rx_before_commit:211 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT point=rx_before_commit:211 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+BACKEND point=rx_after_commit:211 restarts during run 28, generation 29, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 1.742 ms
+RESULT point=rx_after_commit:211 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT point=rx_after_commit:211 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+BACKEND point=tx_after_fill:211 restarts during run 28, generation 29, rx_lost 0, rx_resumed 7, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 1.649 ms
+RESULT point=tx_after_fill:211 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT point=tx_after_fill:211 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+BACKEND point=tx_after_journal:211 restarts during run 28, generation 29, rx_lost 0, rx_resumed 7, tx_recovered_tok 0, tx_resent 28, overruns 0, core_resets 1, last recovery 1.778 ms
+RESULT point=tx_after_journal:211 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT point=tx_after_journal:211 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+BACKEND point=tx_after_send:211 restarts during run 28, generation 29, rx_lost 0, rx_resumed 4, tx_recovered_tok 28, tx_resent 0, overruns 0, core_resets 1, last recovery 1.749 ms
+RESULT point=tx_after_send:211 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT point=tx_after_send:211 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+=== [2026-12-04 15:44:10] RESULT crashpoints: 28 result line(s), 0 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 guard line(s)
+=== [2026-12-04 15:44:10] crashpoints exit 0
+
+=== [2026-12-04 15:44:10] fe-crash
+=== [2026-12-04 15:44:10] log: /home/manuareraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/plus/logs/fe-crash-20261204-154410.log  vm: 192.168.122.146  harness args: -n 10000 -r 1000 -k 20 -K 400
+=== [2026-12-04 15:44:10] build
+=== [2026-12-04 15:44:10] stop old copies, copy binaries
+=== [2026-12-04 15:44:11] clean start: remove /dev/shmem/phoenix-can0, front end under phoenix-sup, back end under phoenix-sup
+=== [2026-12-04 15:44:14] harness: kill the FRONT END
+phoenix-harness: mode phoenix, 10000 frames each way at 1000/s (classic 8 bytes), 20 kills every 400 ms after 1000 ms
+kills delivered: 20
+run ids 0x10a/0x20a; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 10000 of 10000 RX-test frames; peer RX overruns 0
+frontend: generation 21, queue overflows 0
+backend: restarts during run 0, generation 1, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 1.799 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+RESULT victim=fe rx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=20 gap_max_ms=7.37 gap_mean_ms=6.69
+RESULT victim=fe tx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=20 gap_max_ms=8.27 gap_mean_ms=5.96
+LATENCY rx normal n=8999 min_us=257.4 p50_us=383.6 p99_us=548.8 p999_us=6295.6 max_us=6701.0 mean_us=403.9 sd_us=282.4
+LATENCY rx after_kill n=1001 min_us=239.9 p50_us=391.5 p99_us=5306.0 p999_us=5708.1 max_us=5909.3 mean_us=663.6 sd_us=952.3
+LATENCY tx normal n=9000 min_us=259.9 p50_us=1194.4 p99_us=1443.6 p999_us=6753.2 max_us=7728.0 mean_us=883.1 sd_us=543.5
+LATENCY tx after_kill n=1000 min_us=301.8 p50_us=1251.1 p99_us=5452.5 p999_us=6007.4 max_us=6221.2 mean_us=1163.1 sd_us=1052.2
+=== [2026-12-04 15:44:25] front-end log (restarts, frames still queued at each restart):
+front-end deaths seen by phoenix-sup: 20
+phoenix-fe[298733599] gen 9: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[298737695] gen 10: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[298741791] gen 11: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+oenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[298745887] gen 12: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[298749983] gen 13: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[298754079] gen 14: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[298758175] gen 15: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[298762271] gen 16: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[298766367] gen 17: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[298770463] gen 18: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[298774559] gen 19: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[298778655] gen 20: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[298782751] gen 21: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+=== [2026-12-04 15:44:25] back-end log (must show no back-end restart):
+back-end deaths: 0
+=== [2026-12-04 15:44:26] summary
+frontend: generation 21, queue overflows 0
+RESULT victim=fe rx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=20 gap_max_ms=7.37 gap_mean_ms=6.69
+RESULT victim=fe tx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=20 gap_max_ms=8.27 gap_mean_ms=5.96
+LATENCY rx normal n=8999 min_us=257.4 p50_us=383.6 p99_us=548.8 p999_us=6295.6 max_us=6701.0 mean_us=403.9 sd_us=282.4
+LATENCY rx after_kill n=1001 min_us=239.9 p50_us=391.5 p99_us=5306.0 p999_us=5708.1 max_us=5909.3 mean_us=663.6 sd_us=952.3
+LATENCY tx normal n=9000 min_us=259.9 p50_us=1194.4 p99_us=1443.6 p999_us=6753.2 max_us=7728.0 mean_us=883.1 sd_us=543.5
+LATENCY tx after_kill n=1000 min_us=301.8 p50_us=1251.1 p99_us=5452.5 p999_us=6007.4 max_us=6221.2 mean_us=1163.1 sd_us=1052.2
+front-end deaths seen by phoenix-sup: 20
+back-end deaths: 0
+=== [2026-12-04 15:44:26] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+=== [2026-12-04 15:44:26] fe-crash exit 0
+
+=== [2026-12-04 15:44:26] canctl-test
+=== [2026-12-04 15:44:26] log /home/manuareraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/plus/logs/canctl-20261204-154426.log
+=== [2026-12-04 15:44:27] start two stacks
+/dev/can0:
+total 0
+crw-rw-rw-  1 root root 0,   1 2026-12-04 15:56 rx0
+crw-rw-rw-  1 root root 0,   1 2026-12-04 15:56 tx0
+
+/dev/can1:
+total 0
+crw-rw-rw-  1 root root 0,   1 2026-12-04 15:56 rx0
+crw-rw-rw-  1 root root 0,   1 2026-12-04 15:56 tx0
+=== [2026-12-04 15:44:29] canctl help
+Utility to send devctl's to a CAN device
+usage: /tmp/canctl -u#[,rx#][,tx#] [options]
+
+Options:
+-b                     use blocking IO calls
+-c freq,brp,t1,t2,sjw  set reference clock frequency in Hz and bit timings
+-d                     print debug info (for specified device or all)
+-e                     print error info
+-f 0x########          set message filter
+-F                     get message filter
+-h                     print use message
+-i                     get device info
+-m 0x########          set message ID
+-M                     get message ID
+-n                     use non-blocking IO calls
+-p 0x########          set tx message priority
+-P                     get tx message priority
+-r                     read extended CAN message
+-R delay_ms            read extended CAN messages continuously, with delay in ms between each read
+-s                     get device statistics
+-t 0x########          set timestamp
+-T                     get timestamp
+-u #[,rx#][,tx#]       CAN device to operate on (default /dev/can1/rx0)
+-w 0x<mid>,<mid_type=std(0)/ext(1)>,<data_str>  write CAN message (in string format for test purpose)
+-y 0x<mid>,<mid_type=std(0)/ext(1)>,<data_str>  write CAN message in raw mode (in string format for test purpose)
+
+=== [2026-12-04 15:44:29] info / stats / message ID
+Message queue size: 4096
+Wait queue size:    64
+Mode:               IO
+Bitrate:            0 Baud
+Bitrate prescaler:  0
+Sync jump width:    0
+Time segment 1:     0
+Time segment 2:     0
+TX mailboxes:       1
+RX mailboxes:       1
+Loopback:           NONE
+Autobus:            OFF
+Silent mode:        OFF
+Message queue size: 4096
+Wait queue size:    64
+Mode:               IO
+Bitrate:            0 Baud
+Bitrate prescaler:  0
+Sync jump width:    0
+Time segment 1:     0
+Time segment 2:     0
+TX mailboxes:       1
+RX mailboxes:       1
+Loopback:           NONE
+Autobus:            OFF
+Silent mode:        OFF
+GET_MID = 0x0
+GET_MID from a new canctl (must be 0x48C0000, standard 0x123 in bits 18-28):
+GET_MID = 0x48C0000
+Transmitted frames:    0
+Received frames:       0
+Missing ACK:           0
+Total frame errors:    0
+Stuff errors:          0
+Form errors:           0
+Dominant bit recessiv: 0
+Recessiv bit dominant: 0
+Parity errors:         0
+CRC errors:            0
+RX FIFO overflow:      0
+RX queue overflow:     0
+Error warning state #: 0
+Error passive state #: 0
+Bus off state #:       0
+Bus idle state #:      0
+Power down #:          0
+Wake up #:             0
+RX interrupts #:       0
+TX interrupts #:       0
+Total interrupts #:    0
+=== [2026-12-04 15:44:29] write on unit 0 (WRITE_CANMSG_EXT), read on unit 1
+mid = 0x123
+dat = hello
+dat len = 6
+mid type = standard
+WRITE_CANMSG_EXT: OK
+mid = 0x1ABCDEF
+dat = ext29
+dat len = 6
+mid type = extended
+WRITE_CANMSG_EXT: OK
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x54B49D6F
+   dat len = 6
+   dat =  68 65 6c 6c 6f 00
+          hello.
+READ_CANMSG_EXT 1:
+   mid = 0x1ABCDEF
+   timestamp = 0x54B4BCEB
+   dat len = 6
+   dat =  65 78 74 32 39 00
+          ext29.
+=== [2026-12-04 15:44:30] raw write on unit 1 (TX_FRAME_RAW), read on unit 0
+mid = 0x7FF
+dat = raw01
+dat len = 6
+mid type = standard
+TX_FRAME_RAW: OK
+READ_CANMSG_EXT 1:
+   mid = 0x7FF
+   timestamp = 0x54BA3050
+   dat len = 6
+   dat =  72 61 77 30 31 00
+          raw01.
+=== [2026-12-04 15:44:30] kill -9 the unit-0 back end between a write and the read; canctl must still work
+mid = 0x111
+dat = before
+dat len = 7
+mid type = standard
+WRITE_CANMSG_EXT: OK
+mid = 0x222
+dat = during
+dat len = 7
+mid type = standard
+WRITE_CANMSG_EXT: OK
+READ_CANMSG_EXT 1:
+   mid = 0x111
+   timestamp = 0x54C26C48
+   dat len = 7
+   dat =  62 65 66 6f 72 65 00
+          before.
+READ_CANMSG_EXT 1:
+   mid = 0x222
+   timestamp = 0x54C2884C
+   dat len = 7
+   dat =  64 75 72 69 6e 67 00
+          during.
+mid = 0x333
+dat = after
+dat len = 6
+mid type = standard
+WRITE_CANMSG_EXT: OK
+READ_CANMSG_EXT 1:
+   mid = 0x333
+   timestamp = 0x54C5EA0A
+   dat len = 6
+   dat =  61 66 74 65 72 00
+          after.
+=== [2026-12-04 15:44:31] empty queue: a nonblocking read must print nothing (no stale or repeated frame)
+exit=0
+=== [2026-12-04 15:44:31] front-end restart: frames queued for nobody, and the mailbox ID, must survive kill -9 of phoenix-fe
+mid = 0x101
+dat = q1
+dat len = 3
+mid type = standard
+WRITE_CANMSG_EXT: OK
+mid = 0x102
+dat = q2
+dat len = 3
+mid type = standard
+WRITE_CANMSG_EXT: OK
+mid = 0x103
+dat = q3
+dat len = 3
+mid type = standard
+WRITE_CANMSG_EXT: OK
+front end down:
+ls: /dev/can0: No such file or directory
+mid = 0x104
+dat = q4_while_fe_down
+dat len = 17
+mid type = standard
+WRITE_CANMSG_EXT: OK
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[299864101] gen 2: serving /dev/can0/rx0 and /dev/can0/tx0 (3 frame(s) queued)
+GET_MID after restart (must be 0x2220000):
+GET_MID = 0x2220000
+reads (must be q1 q2 q3 q4_while_fe_down, then nothing):
+READ_CANMSG_EXT 1:
+   mid = 0x101
+   timestamp = 0x54E3F5BA
+   dat len = 3
+   dat =  71 31 00
+          q1.
+READ_CANMSG_EXT 1:
+   mid = 0x102
+   timestamp = 0x54E40B1F
+   dat len = 3
+   dat =  71 32 00
+          q2.
+READ_CANMSG_EXT 1:
+   mid = 0x103
+   timestamp = 0x54E4212C
+   dat len = 3
+   dat =  71 33 00
+          q3.
+READ_CANMSG_EXT 1:
+   mid = 0x104
+   timestamp = 0x54E43642
+   dat len = 20
+   dat =  71 34 5f 77 68 69 6c 65
+          5f 66 65 5f 64 6f 77 6e
+          00 00 00 00
+          q4_while_fe_down....
+Message queue size: 4096
+Wait queue size:    64
+Mode:               IO
+Bitrate:            0 Baud
+Bitrate prescaler:  0
+Sync jump width:    0
+Time segment 1:     0
+Time segment 2:     0
+TX mailboxes:       1
+RX mailboxes:       1
+Loopback:           NONE
+Autobus:            OFF
+Silent mode:        OFF
+=== [2026-12-04 15:44:33] back-end logs
+phoenix-sup: started /tmp/phoenix-be pid 299212831 (start 0)
+phoenix-be[299212831] gen 1: QPLMS watchdog: NOT connected (No such file or directory): no hang detection (normal when not run by plms)
+phoenix-be[299212831] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[299212831] gen 1: core reset and enabled
+phoenix-be[299212831] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.138 ms): ThreadCtl(IO) now refused
+phoenix-be[299212831] gen 1: serving, software v1 (recovery took 1.402 ms; started t=27189263.773 ms, serving t=27189265.174 ms)
+phoenix-sup: pid 299212831 died (signal 9) at 27191502.097 ms; restarting
+phoenix-sup: started /tmp/phoenix-be pid 299581471 (start 1)
+phoenix-be[299581471] gen 2: QPLMS watchdog: NOT connected (No such file or directory): no hang detection (normal when not run by plms)
+phoenix-be[299581471] gen 2: core already enabled: recovering without reset (FIFO holds 0 frame(s))
+phoenix-be[299581471] gen 2: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.242 ms): ThreadCtl(IO) now refused
+phoenix-be[299581471] gen 2: serving, software v1 (recovery took 2.008 ms; started t=27191506.300 ms, serving t=27191508.308 ms)
+phoenix-sup: started /tmp/phoenix-be pid 299221028 (start 0)
+phoenix-be[299221028] gen 1: QPLMS watchdog: NOT connected (No such file or directory): no hang detection (normal when not run by plms)
+phoenix-be[299221028] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[299221028] gen 1: core reset and enabled
+phoenix-be[299221028] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.134 ms): ThreadCtl(IO) now refused
+phoenix-be[299221028] gen 1: serving, software v1 (recovery took 1.287 ms; started t=27189265.247 ms, serving t=27189266.534 ms)
+=== [2026-12-04 15:44:33] stats after
+Transmitted frames:    3
+Received frames:       7
+Missing ACK:           0
+Total frame errors:    0
+Stuff errors:          0
+Form errors:           0
+Dominant bit recessiv: 0
+Recessiv bit dominant: 0
+Parity errors:         0
+CRC errors:            0
+RX FIFO overflow:      0
+RX queue overflow:     0
+Error warning state #: 0
+Error passive state #: 0
+Bus off state #:       0
+Bus idle state #:      0
+Power down #:          0
+Wake up #:             0
+RX interrupts #:       10
+TX interrupts #:       0
+Total interrupts #:    10
+ERROR drvr1 = 0x2
+ERROR drvr2 = 0x0
+ERROR drvr3 = 0x0
+ERROR drvr4 = 0x0
+=== [2026-12-04 15:44:33] RESULT canctl-test: GET_MID 1 match(es); reads after the front-end restart: 4 (0x101 0x102 0x103 0x104 )
+=== [2026-12-04 15:44:33] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+=== [2026-12-04 15:44:33] canctl-test exit 0
+
+=== [2026-12-04 15:44:33] fuzz
+=== [2026-12-04 15:44:33] log /home/manuareraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/plus/logs/fuzz-20261204-154433.log seed 1796399073 iterations 20000
+=== [2026-12-04 15:44:34] start: phoenix-fe -c (no supervisor, so a crash is visible), back end under phoenix-sup
+=== [2026-12-04 15:44:36] fuzz
+errno counts: EOK 21264, Interrupted function call 954, Resource temporarily unavailable 4681, Invalid argument 9997, Inappropriate I/O control operation 53056, other 0, opens failed 0
+FUZZ iterations=20000 seed=1796399073 fe_alive=1 fe_gen_change=0 be_gen_change=0 q_overflows=0
+fuzz_exit=0
+=== [2026-12-04 15:44:45] front end still serving? back-end deaths?
+phoenix-fe processes: 1
+back-end deaths: 0
+phoenix-fe[300318752] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+=== [2026-12-04 15:44:46] traffic after fuzzing (must be exact)
+frontend: generation 1, queue overflows 0
+backend: restarts during run 0, generation 1, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 1.659 ms
+RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+=== [2026-12-04 15:44:50] summary
+FUZZ iterations=20000 seed=1796399073 fe_alive=1 fe_gen_change=0 be_gen_change=0 q_overflows=0
+fuzz_exit=0
+=== [2026-12-04 15:44:45] front end still serving? back-end deaths?
+phoenix-fe processes: 1
+back-end deaths: 0
+RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+=== [2026-12-04 15:44:50] RESULT fuzz: front ends 1, back-end deaths 0, 0 of 4 traffic line(s) inexact
+=== [2026-12-04 15:44:50] fuzz exit 0
+
+=== [2026-12-04 15:44:50] poison
+
+=== [2026-12-04 15:44:50] log /home/manuareraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/plus/logs/poison-20261204-154450.log  target qnxuser@192.168.122.146
+
+=== [2026-12-04 15:44:50] build
+
+=== [2026-12-04 15:44:51] RX case, guard on (-p 3)
+PASS rx guard: unit 0 got everything but the poison frame: f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 
+phoenix-be[300838949]: TEST poison frame id 0x666 (crashes on it)
+phoenix-sup: pid 300838949 died (signal 11) at 27215768.304 ms; restarting
+phoenix-be[300978212]: TEST poison frame id 0x666 (crashes on it)
+phoenix-sup: pid 300978212 died (signal 11) at 27215774.085 ms; restarting
+phoenix-be[300982308]: TEST poison frame id 0x666 (crashes on it)
+phoenix-sup: pid 300982308 died (signal 11) at 27215779.584 ms; restarting
+phoenix-be[300990500]: TEST poison frame id 0x666 (crashes on it)
+phoenix-sup: pid 300990500 died (signal 11) at 27215785.158 ms; restarting
+phoenix-be[300994596]: TEST poison frame id 0x666 (crashes on it)
+phoenix-be[300994596] gen 5: crash loop: 3 restarts stuck on one RX frame; dropping it
+phoenix-be[300994596] gen 5: crash loop: dropped one RX frame (5 words)
+restarts: 4
+PASS rx guard: exactly one frame dropped: 1
+
+=== [2026-12-04 15:44:55] TX case, guard on, RX traffic flowing the other way at the same time
+PASS tx guard: unit 1 got everything but the poison frame: t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 
+PASS tx guard: unit 0 still got all its RX: r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 
+phoenix-sup: pid 301592613 died (signal 11) at 27220152.277 ms; restarting
+phoenix-sup: pid 301854760 died (signal 11) at 27220158.373 ms; restarting
+phoenix-sup: pid 301862952 died (signal 11) at 27220164.417 ms; restarting
+phoenix-sup: pid 301871144 died (signal 11) at 27220171.604 ms; restarting
+phoenix-be[301883433] gen 5: crash loop: dropped TX seq 5 after 3 stuck restarts
+restarts: 4
+PASS tx guard: exactly one frame dropped: 1
+
+=== [2026-12-04 15:45:00] RX case, poison hits mid-read, guard on, back end also killed after every word it discards while dropping
+PASS drop killed: unit 0 got everything but the poison frame: f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 
+phoenix-sup: pid 302833701 died (signal 11) at 27224808.544 ms; restarting
+phoenix-be[302972964] gen 2: resuming a frame cut after 2 word(s)
+phoenix-sup: pid 302972964 died (signal 11) at 27224815.961 ms; restarting
+phoenix-be[302981156] gen 3: resuming a frame cut after 2 word(s)
+phoenix-sup: pid 302981156 died (signal 11) at 27224821.640 ms; restarting
+phoenix-be[302989348] gen 4: resuming a frame cut after 2 word(s)
+phoenix-sup: pid 302989348 died (signal 11) at 27224827.519 ms; restarting
+phoenix-be[302993444] gen 5: crash loop: 3 restarts stuck on one RX frame; dropping it
+phoenix-sup: pid 302993444 died (signal 9) at 27224834.255 ms; restarting
+phoenix-be[302997540] gen 6: resuming a frame cut after 3 word(s) (a drop in progress)
+phoenix-sup: pid 302997540 died (signal 9) at 27224840.263 ms; restarting
+phoenix-be[303001636] gen 7: resuming a frame cut after 4 word(s) (a drop in progress)
+phoenix-sup: pid 303001636 died (signal 9) at 27224846.311 ms; restarting
+phoenix-be[303005732] gen 8: resuming a frame cut after 5 word(s) (a drop in progress)
+restarts: 7
+PASS drop killed: exactly one frame dropped: 1
+PASS drop killed: the drop was killed and resumed 3 time(s)
+
+=== [2026-12-04 15:45:05] control: RX case with the guard off (-p 0), phoenix-sup gives up after 30 restarts
+unit 0 got: [f1 f2 f3 f4 f5 ]
+restarts: 31
+phoenix-be[303931428] gen 31: resuming a frame cut after 5 word(s)
+phoenix-sup: pid 303931428 died (signal 11) at 27230034.046 ms; restarting
+PASS control: crash loop without the guard; f6..f10 stuck behind the poison frame
+
+=== [2026-12-04 15:45:11] RESULT poison: 0 failure(s)
+=== [2026-12-04 15:45:11] poison exit 0
+
+=== [2026-12-04 15:45:11] hang
+
+=== [2026-12-04 15:45:11] log /home/manuareraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/plus/logs/hang-20261204-154511.log  target qnxuser@192.168.122.146  supervisor plms  points: rx_after_pop:20011 tx_after_journal:1001  load: 3000 frames at 250/s each way, CAN FD 64 B
+
+=== [2026-12-04 15:45:11] build
+
+=== [2026-12-04 15:45:11] copy to the VM
+
+=== [2026-12-04 15:45:12] hang point rx_after_pop:20011 under plms
+phoenix-harness: mode phoenix, 3000 frames each way at 250/s (FD 64 bytes), 0 kills every 800 ms after 500 ms
+kills delivered: 0
+run ids 0x10c/0x20c; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 3000 of 3000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+backend: restarts during run 2, generation 3, rx_lost 0, rx_resumed 2, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 1.740 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+LATENCY rx normal n=3000 min_us=531.8 p50_us=674.3 p99_us=147884.2 p999_us=196630.8 max_us=207325.7 mean_us=4388.3 sd_us=22111.1
+LATENCY tx normal n=3000 min_us=1387.3 p50_us=1504.8 p99_us=1734.1 p999_us=8575.3 max_us=12757.7 mean_us=1539.9 sd_us=422.2
+
+=== [2026-12-04 15:45:29] back-end log for rx_after_pop:20011
+phoenix-be[304840738] gen 1: QPLMS watchdog: connected, heartbeat on
+phoenix-be[304840738] gen 1: serving, software v1 (recovery took 1.556 ms; started t=27235888.523 ms, serving t=27235890.079 ms)
+phoenix-be[304840738]: TEST hanging at rx_after_pop (t=27242326.314 ms)
+phoenix-be[304889887] gen 2: QPLMS watchdog: connected, heartbeat on
+phoenix-be[304889887] gen 2: serving, software v1 (recovery took 3.133 ms; started t=27242519.346 ms, serving t=27242522.479 ms)
+phoenix-be[304889887]: TEST hanging at rx_after_pop (t=27246330.285 ms)
+phoenix-be[304893986] gen 3: QPLMS watchdog: connected, heartbeat on
+phoenix-be[304893986] gen 3: serving, software v1 (recovery took 1.740 ms; started t=27246535.861 ms, serving t=27246537.601 ms)
+HANG point=rx_after_pop:20011 recoveries=2 outage_ms min=196.165 median=196.165 max=207.316 (detect_ms of max: 205.576)
+PASS rx_after_pop:20011: the back end connected to the QPLMS watchdog
+PASS rx_after_pop:20011: hung at least once (2) and every finished hang was followed by a restart (2)
+PASS rx_after_pop:20011 rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00)
+PASS rx_after_pop:20011 tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00)
+
+=== [2026-12-04 15:45:30] hang point tx_after_journal:1001 under plms
+phoenix-harness: mode phoenix, 3000 frames each way at 250/s (FD 64 bytes), 0 kills every 800 ms after 500 ms
+kills delivered: 0
+run ids 0x10d/0x20d; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 3000 of 3000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+backend: restarts during run 2, generation 3, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 2, overruns 0, core_resets 1, last recovery 2.124 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+LATENCY rx normal n=3000 min_us=544.2 p50_us=689.7 p99_us=969.2 p999_us=8571.1 max_us=9186.5 mean_us=718.2 sd_us=349.7
+LATENCY tx normal n=3000 min_us=1213.0 p50_us=1337.5 p99_us=182342.1 p999_us=233512.1 max_us=237486.3 mean_us=6456.1 sd_us=27980.5
+
+=== [2026-12-04 15:45:48] back-end log for tx_after_journal:1001
+phoenix-be[305184802] gen 1: QPLMS watchdog: connected, heartbeat on
+phoenix-be[305184802] gen 1: serving, software v1 (recovery took 2.098 ms; started t=27254240.814 ms, serving t=27254242.912 ms)
+phoenix-be[305184802]: TEST hanging at tx_after_journal (t=27260661.178 ms)
+phoenix-be[305233951] gen 2: QPLMS watchdog: connected, heartbeat on
+phoenix-be[305233951] gen 2: serving, software v1 (recovery took 1.783 ms; started t=27260894.939 ms, serving t=27260896.721 ms)
+phoenix-be[305233951]: TEST hanging at tx_after_journal (t=27264661.158 ms)
+phoenix-be[305238050] gen 3: QPLMS watchdog: connected, heartbeat on
+phoenix-be[305238050] gen 3: serving, software v1 (recovery took 2.124 ms; started t=27264894.669 ms, serving t=27264896.793 ms)
+HANG point=tx_after_journal:1001 recoveries=2 outage_ms min=235.543 median=235.543 max=235.635 (detect_ms of max: 233.511)
+PASS tx_after_journal:1001: the back end connected to the QPLMS watchdog
+PASS tx_after_journal:1001: hung at least once (2) and every finished hang was followed by a restart (2)
+PASS tx_after_journal:1001 rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00)
+PASS tx_after_journal:1001 tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00)
+
+=== [2026-12-04 15:45:48] start-up hang (before the first heartbeat) under plms
+phoenix-be[305578000] gen 8: QPLMS watchdog: connected, heartbeat on
+phoenix-be[305578000]: TEST hanging at be_start (t=27276200.457 ms)
+phoenix-be[305582101] gen 9: QPLMS watchdog: connected, heartbeat on
+phoenix-be[305582101]: TEST hanging at be_start (t=27276721.146 ms)
+phoenix-be[305586192] gen 10: QPLMS watchdog: connected, heartbeat on
+phoenix-be[305586192]: TEST hanging at be_start (t=27277241.781 ms)
+PASS start-up hang: QPLMS killed and restarted a back end that hung before its first heartbeat (10 hung starts in 4 s)
+plmsctrl: 	 component             	 status               	 pid 
+plmsctrl: 	 fe                    	 IDLE                 	 -1 
+plmsctrl: 	 be                    	 STARTED              	 305623061 
+
+=== [2026-12-04 15:45:55] summary
+HANG point=rx_after_pop:20011 recoveries=2 outage_ms min=196.165 median=196.165 max=207.316 (detect_ms of max: 205.576)
+HANG point=tx_after_journal:1001 recoveries=2 outage_ms min=235.543 median=235.543 max=235.635 (detect_ms of max: 233.511)
+PASS rx_after_pop:20011 rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00)
+PASS rx_after_pop:20011 tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00)
+PASS rx_after_pop:20011: hung at least once (2) and every finished hang was followed by a restart (2)
+PASS rx_after_pop:20011: the back end connected to the QPLMS watchdog
+PASS start-up hang: QPLMS killed and restarted a back end that hung before its first heartbeat (10 hung starts in 4 s)
+PASS tx_after_journal:1001 rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00)
+PASS tx_after_journal:1001 tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00)
+PASS tx_after_journal:1001: hung at least once (2) and every finished hang was followed by a restart (2)
+PASS tx_after_journal:1001: the back end connected to the QPLMS watchdog
+
+=== [2026-12-04 15:45:55] RESULT hang (plms): 0 failure(s)
+=== [2026-12-04 15:45:55] hang exit 0
+
+=== [2026-12-04 15:45:55] live-update
+
+=== [2026-12-04 15:45:55] log /home/manuareraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/plus/logs/live-update-20261204-154555.log  target qnxuser@192.168.122.146  supervisor plms  load: 20000 frames at 2500/s each way, CAN FD 64 B
+
+=== [2026-12-04 15:45:55] build v1, v2 and an incompatible back end
+
+=== [2026-12-04 15:45:55] copy to the VM
+
+=== [2026-12-04 15:45:56] start Phoenix unit 0: front end, back end v1 under plms
+
+=== [2026-12-04 15:45:59] run the load (20000 frames each way) and update the back end three times while it runs
+
+=== [2026-12-04 15:46:02] 1) try an incompatible back end (layout v99): must be refused
+update: checking phoenix-be.bad
+phoenix-be: this build is software v1, layout v99 size 541104
+phoenix: /phoenix-can0 is incompatible: it has magic 0x50484e58 layout v5 size 541104 (file 541104 bytes); this build needs 0x50484e58 v99 size 541104
+update: REFUSED phoenix-be.bad (back end left running)
+rc=3
+PASS refused update left the same back end running (pid 306159650 -> 306159650)
+
+=== [2026-12-04 15:46:03] 1b) try a back end with the same layout version but a different size: must be refused
+update: checking phoenix-be.bad2
+phoenix-be: this build is software v1, layout v5 size 541168
+phoenix: /phoenix-can0 is incompatible: it has magic 0x50484e58 layout v5 size 541104 (file 541104 bytes); this build needs 0x50484e58 v5 size 541168
+update: REFUSED phoenix-be.bad2 (back end left running)
+rc=3
+PASS size-mismatch update refused (rc=3) and the same back end still running (pid 306159650 -> 306159650)
+
+=== [2026-12-04 15:46:06] 2) update v1 -> v2 under load
+update: checking phoenix-be.v2
+phoenix-be: this build is software v2, layout v5 size 541104
+phoenix: /phoenix-can0 is compatible: layout v5 size 541104; running back end is software v1
+update: installed phoenix-be.v2; stopping old back end pid 306159650
+rc=0
+
+=== [2026-12-04 15:46:08] 3) roll back v2 -> v1 under load
+update: checking phoenix-be.v1
+phoenix-be: this build is software v1, layout v5 size 541104
+phoenix: /phoenix-can0 is compatible: layout v5 size 541104; running back end is software v2
+update: installed phoenix-be.v1; stopping old back end pid 306659362
+rc=0
+phoenix-harness: mode phoenix, 20000 frames each way at 2500/s (FD 64 bytes), 0 kills every 800 ms after 500 ms
+kills delivered: 0
+run ids 0x10e/0x20e; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 20000 of 20000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+backend: restarts during run 2, generation 3, rx_lost 0, rx_resumed 1, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 2.136 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+RESULT rx mode=phoenix sent=20000 delivered=20000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT tx mode=phoenix sent=20000 delivered=20000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+LATENCY rx normal n=20000 min_us=479.1 p50_us=733.5 p99_us=2102.0 p999_us=5677.2 max_us=6963.1 mean_us=798.8 sd_us=379.9
+LATENCY tx normal n=20000 min_us=761.7 p50_us=1348.5 p99_us=1920.3 p999_us=5726.5 max_us=7776.4 mean_us=1363.7 sd_us=274.3
+
+=== [2026-12-04 15:46:13] back-end log
+phoenix-be[306159650] gen 1: serving, software v1 (recovery took 1.816 ms; started t=27280977.862 ms, serving t=27280979.678 ms)
+phoenix-be[306659362] gen 2: core already enabled: recovering without reset (FIFO holds 12 frame(s))
+phoenix-be[306659362] gen 2: serving, software v2 (recovery took 1.530 ms; started t=27289689.731 ms, serving t=27289691.261 ms)
+phoenix-be[306786338] gen 3: core already enabled: recovering without reset (FIFO holds 14 frame(s))
+phoenix-be[306786338] gen 3: serving, software v1 (recovery took 2.136 ms; started t=27291923.940 ms, serving t=27291926.076 ms)
+PASS back end ran software v2 after the update (1 start(s))
+PASS back end ran software v1 again after the rollback (last: software v1)
+PASS rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT rx mode=phoenix sent=20000 delivered=20000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00)
+PASS tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT tx mode=phoenix sent=20000 delivered=20000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00)
+recovery took 1.816 ms
+recovery took 1.530 ms
+recovery took 2.136 ms
+
+=== [2026-12-04 15:46:14] RESULT live-update: 0 failure(s)
+=== [2026-12-04 15:46:14] live-update exit 0
+
+=== summary
+PASS secpol
+PASS trace
+PASS compare
+PASS phoenix-demo
+PASS crashpoints
+PASS fe-crash
+PASS canctl-test
+PASS fuzz
+PASS poison
+PASS hang
+PASS live-update
+=== RESULT all-tests: 0 failure(s)

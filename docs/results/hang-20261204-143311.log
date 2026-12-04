@@ -1,0 +1,28 @@
+
+=== [2026-12-04 14:33:11] log /home/manuareraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/plus/logs/hang-20261204-143311.log  target qnxuser@192.168.122.146  supervisor sup  points: tx_after_journal:1001  load: 3000 frames at 250/s each way, CAN FD 64 B
+
+=== [2026-12-04 14:33:11] build
+
+=== [2026-12-04 14:33:11] copy to the VM
+
+=== [2026-12-04 14:33:12] hang point tx_after_journal:1001 under sup
+phoenix-harness: mode phoenix, 3000 frames each way at 250/s (FD 64 bytes), 0 kills every 800 ms after 500 ms
+note: client TX did not finish (driver did not come back); counted as lost
+kills delivered: 0
+run ids 0x129/0x229; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 3000 of 3000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+backend: restarts during run 0, generation 1, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 1.543 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT tx mode=phoenix sent=3000 delivered=1000 lost=2000 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00
+LATENCY rx normal n=3000 min_us=471.3 p50_us=671.6 p99_us=903.5 p999_us=4212.3 max_us=7519.3 mean_us=689.0 sd_us=227.8
+LATENCY tx normal n=1000 min_us=1237.8 p50_us=1300.6 p99_us=1455.7 p999_us=5434.0 max_us=7778.6 mean_us=1319.5 sd_us=259.5
+harness_rc=0
+negative control tx_after_journal:1001: hangs=1 back-end starts=1 (no watchdog: a hung back end stays hung)
+PASS negative control: the hang happened and was NOT recovered (hangs=1 starts=1)
+
+=== [2026-12-04 14:33:34] summary
+PASS negative control: the hang happened and was NOT recovered (hangs=1 starts=1)
+
+=== [2026-12-04 14:33:34] RESULT hang (sup): 0 failure(s)
