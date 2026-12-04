@@ -527,6 +527,65 @@ gives a shorter outage at the cost of more beats.
 Negative control (`SUP=sup`, restart on death only; `docs/results/hang-20261204-143311.log`):
 the hang happened and was never recovered (hangs 1, starts 1), so the traffic stopped.
 
+## Escalation ladder: when a restart is not enough
+
+Keeping the controller's state is what makes a restart lossless, but it also means a fault that
+lives *in* the controller survives every restart. The test fault: `tools/ctucan-wedge` writes the
+CTU core's `TX_PRIORITY` register to 0. QEMU 8.2.2's model then never sends a READY buffer
+(checked on the VM), and the register survives a process restart: only a controller reset clears
+it. A real-silicon analogue would be a stuck TX buffer or a controller in a bad mode [I].
+
+The ladder (all state in the shared memory, so it survives the restarts it counts):
+
+1. **Restart, keep the controller.** The TX thread's hardware wait has a 1 s budget
+   (`PH_TX_HW_BUDGET_NS`). Past it, the back end stamps `hw_stall_gen` and stops heartbeats, so
+   QPLMS kills it and starts a new one; the restart is the usual lossless no-reset recovery. A
+   start whose previous generation stalled counts `stall_starts`. That start does not count
+   against the crash-loop guard's TX streak (a stall is not a poison frame).
+2. **Reset the controller.** At `stall_starts >= esc_n` (default 2, `phoenix-be -e`), the start
+   drains RX into the ring, reads the in-flight TX buffer's state, resets and re-enables the core.
+   An in-flight frame the core shows as sent (TOK) is marked done; any other in-flight frame is
+   resent once (`tx_resent`). Frames still in the RX FIFO after the drain are counted as lost
+   (`esc_rx_lost`).
+3. **Alarm.** If the ladder wants another reset after `alarm_m` resets (default 3, `-a`) inside
+   `esc_win_s` (default 60 s, `-w`), resets do not help. The back end latches `alarm`, parks TX (queued frames wait, the TX
+   thread keeps beating so QPLMS does not loop it) and keeps serving RX. QPLMS component
+   `health` (`phoenix-stat -w`, `repair = "FAULT"`) sees the alarm over the front end's private
+   `GET_HEALTH` devctl and exits, so QPLMS puts it in FAULT, notifies subscribers and runs
+   `on_fault`, which writes a HEALTH report line to `/tmp/health.log`.
+4. **Operator clear.** `sudo on -T phx_ops_t phoenix-stat -c`: the `CLEAR_ALARM` devctl (front end
+   accepts it only from root) makes the back end restart, and that start resets the controller and
+   resends the parked frame; then `phoenix-stat` asks QPLMS to start `health` again
+   (`fsp_plms_Action START`). QPLMS checks the custom ability `plms/control` for that call; in
+   `config/phoenix-secpol.txt` only type `phx_ops_t` has it. The same call from plain root
+   (type default) gets EPERM, which the test checks.
+
+Results (`scripts/wedge.sh`, QEMU 8.2.2 VM, CAN FD 64 B both ways at 500/s, under QPLMS
+`-s all`, 2026-12-04; all checks pass in `docs/results/wedge-20261204-162931.log`; the earlier
+`wedge-20261204-162607.log` is the run where a reset missed 1 RX frame, see below):
+
+| Case | What | Result |
+|---|---|---|
+| A | one wedge 3 s into a 4000-frame run, ladder on | TX 4000/4000, 0 lost / dup / corrupt; 2 stalled starts then exactly 1 controller reset; TX outage max 2.47 s (2 × (1 s budget + about 0.2 s QPLMS detection) + restarts), 1419 TX frames late vs a 10 ms deadline, none lost; RX 4000/4000 on time; no alarm, `health` STARTED |
+| B | same wedge, ladder off (`-e 0`), negative control | TX lost 2610 of 4000: 10 stalled back ends, restarts alone never clear it; RX 4000/4000 |
+| C | wedge re-written every 1 ms, 12000 frames | 3 resets, then the alarm: TX parked (1024 queued, none dropped), RX served throughout; QPLMS put `health` in FAULT and `on_fault` wrote the report; after `phoenix-stat -c` a new 4000-frame run was lossless both ways, the backlog drained, `health` STARTED again |
+
+What the ladder costs, measured, not hidden:
+
+- **A controller reset can miss RX frames.** Frames already in the FIFO are drained first, so
+  they are kept. A frame sent on the bus while the core is in reset (a few register accesses)
+  never reaches the controller at all, as with any CAN node in reset, and the driver cannot
+  count it. In one case-C run 1 of 12000 RX frames went missing this way over 3 resets
+  (`wedge-20261204-162607.log`; the next run: 0); the receiver's E2E sequence check flagged it (`ok_some_lost`), nothing was duplicated
+  or corrupt. The test allows at most 1 lost RX frame per reset at this rate and requires every
+  loss to show in E2E. That is the trade: a reset is the rung where Phoenix accepts loss.
+- **A frame the core was sending when reset is resent**, so if it had in fact reached the bus,
+  the receiver sees it twice; E2E sequence counters catch that. The wedge never sends, so the
+  test cannot show it.
+- **A no-ACK frame on a real bus would also climb the ladder** (the controller keeps retrying,
+  the 1 s budget runs out). That is arguably right, since a node nobody ACKs is cut off, but untested.
+- The thresholds (2 stalled starts, 3 resets per 60 s) are defaults, not tuned for a vehicle.
+
 ## Least privilege: a QNX security policy
 
 `config/phoenix-secpol.txt` (compiled with `secpolcompile -m`, loaded with `secpolpush`):
@@ -639,11 +698,11 @@ queues, so a hardware-side crash takes them down. Phoenix keeps the libcan-style
   the software path on a VM.
 - A front-end crash invisible to clients (see [Front-end restart](#front-end-restart)).
 - Bus-level faults (bus-off, error passive) beyond counting them.
-- That keeping the controller's state is always right. If a crash came from a bad
-  controller state (a stuck buffer, a bus-off), keeping that state carries the fault into the
-  new back end. A real driver needs a policy: after N restarts in a short time, reset the
-  core and accept the loss. Not built yet. (A frame that crashes every back end is handled:
-  see [Poison frames](#poison-frames-the-crash-loop-guard).)
+- That keeping the controller's state is always right. A controller fault that stalls TX is
+  handled by the [escalation ladder](#escalation-ladder-when-a-restart-is-not-enough) (restart,
+  then reset, then alarm), and a frame that crashes every back end by the
+  [crash-loop guard](#poison-frames-the-crash-loop-guard). A bad controller state that crashes
+  every new back end with no TX stall and no frame involved is not detected; neither is bus-off.
 - Exactly-once RX on CPUs other than x86 (see [above](#rx-exactly-once-on-other-cpus)).
 - Live upgrades across a shared-memory layout change. A binary built for another layout is
   refused (see [Live back-end update](#live-back-end-update)); such an upgrade needs a clean

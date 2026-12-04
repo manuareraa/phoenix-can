@@ -16,6 +16,11 @@ struct be_opts {
                           but with no saved state to recover from (private memory died with the process) */
     int quiet;
     int loop_n;        /* crash-loop guard: act after this many no-progress restarts in a row; 0 = off */
+    int esc_n;         /* escalation: reset the controller at the esc_n-th start in a row after a TX hardware
+                          stall; 0 = never (the ladder stops at plain restarts) */
+    int alarm_m;       /* escalation: raise the alarm instead of a reset once alarm_m resets happened inside
+                          esc_win_s seconds; 0 = never */
+    int esc_win_s;     /* the alarm rung's window, seconds */
 };
 
 int be_run(struct ph_shm *s, const struct be_opts *o);   /* does not return unless it fails */

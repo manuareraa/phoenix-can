@@ -13,7 +13,7 @@ SDP_LIB="$QNX_SDP/target/qnx/x86_64/usr/lib"
 
 sup_copy(){
     case "$SUP" in
-        plms) scp -q -o BatchMode=yes "$SDP_SBIN"/{plms,plmsctrl} "$SDP_LIB/libplms.so.1" "$ROOT"/config/{phoenix,mono}.plms "$V:/tmp/stage/" ;;
+        plms) scp -q -o BatchMode=yes "$SDP_SBIN"/{plms,plmsctrl} "$SDP_LIB/libplms.so.1" "$ROOT"/config/{phoenix,mono}.plms "$ROOT/build/x86_64/phoenix-stat" "$V:/tmp/stage/" ;;   # phoenix-stat: component "health" (-s all)
         ham)  scp -q -o BatchMode=yes "$SDP_SBIN"/{ham,hamctrl} "$ROOT/build/x86_64/phoenix-ham" "$V:/tmp/stage/" ;;
         sup)  true ;;
         *)    echo "unknown SUP=$SUP"; return 1 ;;
@@ -22,7 +22,7 @@ sup_copy(){
 
 sup_stop(){
     vm "cd /tmp; if [ -e /proc/ham/.info ]; then sudo ./phoenix-ham -d phoenix-be; fi >/dev/null 2>&1
-        sudo slay -f -9 plms phoenix-harness phoenix-sup phoenix-be phoenix-fe >/dev/null 2>&1; sleep 0.5; true"
+        sudo slay -f -9 plms phoenix-harness phoenix-sup phoenix-be phoenix-fe phoenix-stat >/dev/null 2>&1; sleep 0.5; true"
 }
 
 sup_start_be(){

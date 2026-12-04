@@ -22,6 +22,7 @@ struct ocb;
 #include <sys/can_dcmd.h>
 #include "phoenix_shm.h"
 #include "phoenix_fe.h"
+#include "phoenix_devctl.h"
 
 #define MAX_WAITERS 64
 
@@ -245,6 +246,44 @@ static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, struct ocb *o)
         e->drvr3 = (uint32_t)atomic_load(&s->c_tx_recovered_tok);
         e->drvr4 = (uint32_t)atomic_load(&s->c_tx_resent);
         nbytes = sizeof(*e);
+        break;
+    }
+    case PHOENIX_DEVCTL_GET_HEALTH: {
+        struct phoenix_health *h = data;
+        memset(h, 0, sizeof(*h));
+        h->version = PHOENIX_HEALTH_VERSION;
+        h->be_generation = atomic_load(&s->generation);
+        h->fe_generation = atomic_load(&s->fe_generation);
+        h->be_state = atomic_load(&s->be_state);
+        h->alarm = atomic_load(&s->alarm);
+        h->stall_starts = s->stall_starts;
+        h->esc_win_count = s->esc_win_count;
+        h->tx_backlog = (uint32_t)(atomic_load(&s->tx_head) - atomic_load(&s->tx_done));
+        if (h->alarm) h->alarm_age_ms = (ph_now_ns() - atomic_load(&s->alarm_ns)) / 1000000ull;
+        h->rx = atomic_load(&s->c_rx);                    h->tx = atomic_load(&s->c_tx);
+        h->rx_lost = atomic_load(&s->c_rx_lost);          h->rx_resumed = atomic_load(&s->c_rx_resumed);
+        h->tx_recovered_tok = atomic_load(&s->c_tx_recovered_tok);
+        h->tx_resent = atomic_load(&s->c_tx_resent);      h->tx_errors = atomic_load(&s->c_tx_errors);
+        h->core_resets = atomic_load(&s->c_core_resets);  h->hw_stalls = atomic_load(&s->c_hw_stalls);
+        h->esc_resets = atomic_load(&s->c_esc_resets);    h->esc_rx_lost = atomic_load(&s->c_esc_rx_lost);
+        h->alarms = atomic_load(&s->c_alarms);
+        h->poison_rx = atomic_load(&s->c_poison_rx);      h->poison_tx = atomic_load(&s->c_poison_tx);
+        h->poison_flush = atomic_load(&s->c_poison_flush);
+        h->overruns = atomic_load(&s->c_overrun);         h->hb_fail = atomic_load(&s->c_hb_fail);
+        nbytes = sizeof(*h);
+        break;
+    }
+    case PHOENIX_DEVCTL_CLEAR_ALARM: {
+        /* Operator only: the caller's effective uid must be 0. */
+        struct _client_info *ci = NULL;
+        if (iofunc_client_info_ext(ctp, 0, &ci, 0) != EOK || !ci) return EPERM;
+        int root = ci->cred.euid == 0;
+        iofunc_client_info_ext_free(&ci);
+        if (!root) return EPERM;
+        if (!atomic_load(&s->alarm)) return EALREADY;
+        atomic_store(&s->esc_request, 1);   /* first: the back end restarts when it sees alarm == 0 */
+        atomic_store(&s->alarm, 0);
+        fprintf(stderr, "phoenix-fe: alarm cleared by an operator; the back end restarts and resets the controller\n");
         break;
     }
     default:

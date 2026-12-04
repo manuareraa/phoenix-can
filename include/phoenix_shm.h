@@ -17,7 +17,7 @@
 
 #define PH_MAGIC     0x50484E58u     /* "PHNX" */
 #ifndef PH_VERSION
-#define PH_VERSION   5u              /* layout version: bump on any change to struct ph_shm */
+#define PH_VERSION   6u              /* layout version: bump on any change to struct ph_shm */
 #endif
 #define PH_RING      1024u           /* entries per ring, power of two */
 #define PH_FEQ       4096u           /* front-end client receive queue (frames), power of two */
@@ -89,6 +89,19 @@ struct ph_shm {
     _Atomic uint32_t st_drop;                /* 1: the staged RX frame is being dropped, not published */
     _Atomic uint32_t core_init;              /* 1 once a back end has reset the core for this shared memory */
     _Atomic uint64_t c_poison_rx, c_poison_tx, c_poison_flush;   /* frames dropped / FIFO flushes by the guard */
+
+    /* Escalation ladder (docs/DESIGN.md "Escalation ladder"): a wedged controller survives a
+     * no-reset restart, so restarts that keep ending in a TX hardware stall escalate to a
+     * controller reset, and resets that keep failing escalate to an alarm. */
+    _Atomic uint32_t hw_stall_gen;           /* last back-end generation whose TX hardware wait ran over budget */
+    _Atomic uint64_t hw_stall_ns;            /* when (CLOCK_MONOTONIC) */
+    uint32_t         stall_starts;           /* back-end starts in a row that followed a stalled back end */
+    uint32_t         esc_win_count;          /* escalation resets in the current window */
+    uint64_t         esc_win_start_ns;       /* start of that window */
+    _Atomic uint32_t alarm;                  /* 1: latched; TX parked, RX still served; cleared by an operator */
+    _Atomic uint64_t alarm_ns;
+    _Atomic uint32_t esc_request;            /* 1: the next back-end start resets the controller (alarm cleared) */
+    _Atomic uint64_t c_hw_stalls, c_esc_resets, c_esc_rx_lost, c_alarms;
 #ifdef PH_TEST_PAD
     uint8_t          test_pad[PH_TEST_PAD];  /* test builds only: same layout version, different size (live-update.sh) */
 #endif

@@ -60,3 +60,32 @@ component "be" {
         term_timeout = 0
     }
 }
+
+// Escalation alarm -> QPLMS fault (src/phoenix_be.c, esc_ladder). When resetting the controller does
+// not stop it stalling, the back end latches an alarm and parks TX (RX keeps flowing). This watcher
+// polls the front end's health devctl and exits when the alarm is latched; repair = "FAULT" turns
+// that exit into QPLMS's FAULT state for this component, which sends FSP_PLMS_NOTIFY_FAULT to
+// subscribers (NOTIFY_ALL) and runs the on_fault task (one HEALTH line into /tmp/health.log).
+// The back end itself needs no plms/control ability for this. Clear with: phoenix-stat -c (root):
+// the back end restarts, resets the controller, and "health" is started again.
+component "health" {
+    coptions = ["NOTIFY_ALL"]
+    task "main" {
+        command = "/tmp/phoenix-stat"
+        args = "-u0 -w"
+        options = ["PATHNAME"]
+        stderr = "/tmp/health.log:a"
+        exec()
+    }
+    task "recovery" {
+        repair = "FAULT"            // the watcher's exit means "alarm": no restart, go to FAULT
+    }
+    task "report" {
+        command = "/tmp/phoenix-stat"
+        args = "-u0 -e"             // HEALTH line on stderr, appended to the same log
+        options = ["PATHNAME"]
+        stderr = "/tmp/health.log:a"
+        exec()
+    }
+    on_fault = "report"
+}

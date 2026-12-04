@@ -7,7 +7,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; mkdir -p "$ROOT/logs"
 LOG="$ROOT/logs/all-tests-$(date +%Y%m%d-%H%M%S).log"; exec > >(tee -a "$LOG") 2>&1
 . "$ROOT/scripts/env.sh"
-TESTS="secpol trace compare phoenix-demo crashpoints fe-crash canctl-test fuzz poison hang live-update"
+TESTS="secpol trace compare phoenix-demo crashpoints fe-crash canctl-test fuzz poison hang wedge live-update"
 TESTS="${ONLY:-$TESTS}"
 echo "=== [$(date '+%F %T')] all tests on $VM_IP: $TESTS   log $LOG"
 declare -A RC

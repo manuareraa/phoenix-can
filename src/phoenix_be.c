@@ -314,7 +314,20 @@ static unsigned tx_state(struct be *b) { return CTU_TXS_STATE(ctu_rd(b->core, CT
 #define PH_TX_HW_BUDGET_NS 1000000000ull
 static void tx_alive_hw(struct be *b, uint64_t t0)
 {
-    if (ph_now_ns() - t0 < PH_TX_HW_BUDGET_NS) atomic_fetch_add_explicit(&b->tx_alive, 1, memory_order_relaxed);
+    uint64_t now = ph_now_ns();
+    if (now - t0 < PH_TX_HW_BUDGET_NS) { atomic_fetch_add_explicit(&b->tx_alive, 1, memory_order_relaxed); return; }
+    /* Over budget: the controller has not moved this frame for a second. Stamp it once per back end,
+     * before the beats stop, so the next back end knows its predecessor died stalled on the hardware
+     * (the escalation ladder, see be_run) and not on a frame (the crash-loop guard). */
+    struct ph_shm *s = b->s;
+    uint32_t gen = atomic_load_explicit(&s->generation, memory_order_relaxed);
+    if (atomic_load_explicit(&s->hw_stall_gen, memory_order_relaxed) != gen) {
+        atomic_store(&s->hw_stall_ns, now);
+        atomic_store(&s->hw_stall_gen, gen);
+        atomic_fetch_add(&s->c_hw_stalls, 1);
+        logf_(b, "TX hardware wait over %llu ms (buffer state %u): controller not responding; heartbeats stop",
+              (unsigned long long)(PH_TX_HW_BUDGET_NS / 1000000), CTU_TXS_STATE(ctu_rd(b->core, CTU_TX_STATUS), TXBUF));
+    }
 }
 
 /* Wait until the buffer leaves READY/TRANSMITTING. QEMU finishes inside the TX_COMMAND write. */
@@ -372,10 +385,31 @@ static void tx_recover(struct be *b)
     }
 }
 
+/* Alarm rung: the controller cannot send and resets did not help. Park TX (frames stay queued in the
+ * ring, none is dropped or sent twice), keep beating so the watchdog does not restart us in a loop,
+ * and keep serving RX. When an operator clears the alarm (PHOENIX_DEVCTL_CLEAR_ALARM sets
+ * esc_request), end this back end: QPLMS restarts it, and that start resets the controller and
+ * resends the frame that was in flight. A restart is lossless, so it is the simplest safe way to
+ * get the reset done with no thread racing the RX side. */
+static void tx_parked(struct be *b)
+{
+    struct ph_shm *s = b->s;
+    logf_(b, "TX parked by the alarm: %llu frame(s) queued; RX still served",
+          (unsigned long long)(atomic_load(&s->tx_head) - atomic_load(&s->tx_done)));
+    while (atomic_load(&s->alarm)) {
+        atomic_fetch_add_explicit(&b->tx_alive, 1, memory_order_relaxed);
+        usleep(10000);
+    }
+    logf_(b, "alarm cleared by an operator: restarting so the next start resets the controller");
+    kill(getpid(), SIGKILL);
+    for (;;) pause();
+}
+
 static void *tx_thread(void *arg)
 {
     struct be *b = arg;
     struct ph_shm *s = b->s;
+    if (atomic_load(&s->alarm)) tx_parked(b);   /* does not return */
 #ifndef PH_MUTANT_NO_RECOVERY
     tx_recover(b);      /* here, not before serving: a frame that can't finish (no ACK on a real
                            bus) must not hold up RX service while we wait for it */
@@ -481,13 +515,15 @@ static void drop_tx(struct be *b)
     logf_(b, "crash loop: dropped TX seq %llu after %u stuck restarts", (unsigned long long)done, s->tx_streak);
 }
 
-static void loop_guard(struct be *b)
+static void loop_guard(struct be *b, int hw_stalled)
 {
     struct ph_shm *s = b->s;
     uint32_t prev = s->snap_gen;    /* the last back end that got as far as the snapshot (not
                                        generation-1: a start that failed early touched nothing) */
     int rx_work = atomic_load(&s->rx_touch_gen) == prev && (atomic_load(&s->st_active) || ctu_rx_pending(b->core) > 0);
-    int tx_work = atomic_load(&s->tx_touch_gen) == prev && atomic_load(&s->tx_done) != atomic_load(&s->tx_head);
+    /* A back end that died stalled on the controller (hw_stalled) was not killed by its TX frame:
+     * that is the escalation ladder's case, and the frame must not be dropped as poison. */
+    int tx_work = !hw_stalled && atomic_load(&s->tx_touch_gen) == prev && atomic_load(&s->tx_done) != atomic_load(&s->tx_head);
     int rx_same = s->snap_valid && s->snap_rx_head == atomic_load(&s->rx_head) && s->snap_rpp == rpp_now(b) &&
                   s->snap_st_active == atomic_load(&s->st_active) && s->snap_st_nwords == atomic_load(&s->st_nwords);
     int tx_same = s->snap_valid && s->snap_tx_done == atomic_load(&s->tx_done);
@@ -536,6 +572,91 @@ static void hb_beat(struct be *b)
     hb_last_ns = now;
     if (fsp_plms_WatchdogHeartbeat(hb_hdl) != FSP_PLMS_STATUS_EOK)
         atomic_fetch_add(&b->s->c_hb_fail, 1);
+}
+
+/* ---- Escalation ladder ----
+ * Rung 1, restart: QPLMS restarts a dead or hung back end, which recovers without a reset. That fixes
+ * software state, not a wedged controller (a TX buffer that never leaves READY, a corrupted
+ * configuration register): the new back end inherits the wedge and stalls again.
+ * Rung 2, reset: at the esc_n-th start in a row that follows a back end which died stalled on the
+ * hardware (hw_stall_gen, stamped in tx_alive_hw), reset and re-initialise the controller, keeping
+ * every frame that can be kept: the RX FIFO is drained into the ring first, the TX ring is kept, and
+ * the TX frame in flight is marked done if the controller reports it sent, otherwise resent.
+ * Rung 3, alarm: if alarm_m resets already happened within esc_win_s seconds and the controller
+ * stalls again, stop resetting: latch the alarm, park TX, keep serving RX. The front end reports it
+ * (PHOENIX_DEVCTL_GET_HEALTH, phoenix-stat) and the QPLMS component "health" (config/phoenix.plms)
+ * turns it into a QPLMS FAULT, with FSP_PLMS_NOTIFY_FAULT to subscribers and its on_fault task.
+ * Plain kills, crashes and hangs elsewhere never stamp a stall, so they never cost a reset. */
+static void esc_reset(struct be *b, const char *why)
+{
+    struct ph_shm *s = b->s;
+    rx_drain(b);                                       /* everything already in the FIFO reaches the ring */
+    uint64_t done = atomic_load(&s->tx_done), j = atomic_load(&s->tx_journal);
+    unsigned st = tx_state(b);
+    int inflight = (j & 0xF) != 0 && (j >> 4) == done;
+    unsigned lost = ctu_rx_pending(b->core);           /* arrived after the drain: the reset discards them */
+    if (ctu_reset(b->core) != 0) { logf_(b, "escalation: core reset failed"); return; }
+    ctu_enable(b->core, true);
+    atomic_store(&s->st_active, 0);
+    atomic_store(&s->st_drop, 0);
+    if (inflight && st == CTU_TXS_TOK) {               /* it left before the wedge: not resent */
+        atomic_store_explicit(&s->tx_done, done + 1, memory_order_release);
+        atomic_fetch_add(&s->c_tx, 1);
+        atomic_fetch_add(&s->c_tx_recovered_tok, 1);
+    } else if (inflight) {
+        atomic_fetch_add(&s->c_tx_resent, 1);          /* never confirmed sent: the TX thread sends it again */
+    }
+    atomic_store(&s->tx_journal, 0);
+    if (lost) { atomic_fetch_add(&s->c_rx_lost, lost); atomic_fetch_add(&s->c_esc_rx_lost, lost); }
+    atomic_fetch_add(&s->c_core_resets, 1);
+    atomic_fetch_add(&s->c_esc_resets, 1);
+    s->stall_starts = 0;
+    s->rx_streak = s->tx_streak = s->last_drop = 0;
+    snap_take(b);                                      /* the read pointer restarted at 0 */
+    /* Not counted, because the controller never received them: frames sent on the bus while the core is
+     * in reset (a few register accesses here). Any CAN node in reset misses those; the receiver's E2E
+     * sequence check sees the gap (scripts/wedge.sh). */
+    logf_(b, "escalation: controller reset and re-initialised (%s); TX seq %llu %s, %u RX frame(s) discarded "
+          "from the FIFO (frames sent during the reset itself are not seen), reset %u in this window", why, (unsigned long long)done,
+          !inflight ? "not in flight" : st == CTU_TXS_TOK ? "was sent: marked done" : "will be resent",
+          lost, s->esc_win_count);
+}
+
+static void esc_alarm(struct be *b)
+{
+    struct ph_shm *s = b->s;
+    atomic_store(&s->alarm_ns, ph_now_ns());
+    atomic_store(&s->alarm, 1);
+    atomic_fetch_add(&s->c_alarms, 1);
+    s->stall_starts = 0;
+    logf_(b, "ALARM: controller still stalls after %u reset(s) in %d s; TX parked, RX still served, "
+          "operator action needed (phoenix-stat -c clears it)", s->esc_win_count, b->o->esc_win_s);
+}
+
+/* Called at a no-reset start, after the guard and RX recovery, with the stall verdict. */
+static void esc_ladder(struct be *b, int hw_stalled)
+{
+    struct ph_shm *s = b->s;
+    const struct be_opts *o = b->o;
+    if (atomic_exchange(&s->esc_request, 0)) {         /* an operator cleared the alarm */
+        s->esc_win_count = 0;
+        s->esc_win_start_ns = ph_now_ns();
+        esc_reset(b, "alarm cleared by an operator");
+        return;
+    }
+    if (atomic_load(&s->alarm)) return;                /* latched: TX stays parked (tx_parked) */
+    s->stall_starts = hw_stalled ? s->stall_starts + 1 : 0;
+    if (!hw_stalled) return;
+    logf_(b, "escalation: start %u in a row after a TX hardware stall", s->stall_starts);
+    if (o->esc_n <= 0 || s->stall_starts < (uint32_t)o->esc_n) return;   /* rung 1: this restart may do */
+    uint64_t now = ph_now_ns();
+    if (s->esc_win_start_ns == 0 || now - s->esc_win_start_ns > (uint64_t)o->esc_win_s * 1000000000ull) {
+        s->esc_win_start_ns = now;
+        s->esc_win_count = 0;
+    }
+    if (o->alarm_m > 0 && s->esc_win_count >= (uint32_t)o->alarm_m) { esc_alarm(b); return; }   /* rung 3 */
+    s->esc_win_count++;
+    esc_reset(b, "restarts did not clear a TX stall");  /* rung 2 */
 }
 
 /* Give up start-up privilege once the hardware is set up.
@@ -600,6 +721,8 @@ int be_run(struct ph_shm *s, const struct be_opts *o)
         atomic_store(&s->tx_journal, 0);
         atomic_fetch_add(&s->c_core_resets, 1);
         s->rx_streak = s->tx_streak = s->last_drop = 0;
+        s->stall_starts = 0;
+        atomic_store(&s->esc_request, 0);                /* this reset is the one an operator asked for */
         snap_take(&b);
         atomic_store(&s->core_init, 1);
         logf_(&b, "core reset and enabled");
@@ -611,12 +734,15 @@ int be_run(struct ph_shm *s, const struct be_opts *o)
         logf_(&b, "core already enabled: no reset, no saved state (FIFO holds %u frame(s))", ctu_rx_pending(b.core));
     } else {
         logf_(&b, "core already enabled: recovering without reset (FIFO holds %u frame(s))", ctu_rx_pending(b.core));
-        loop_guard(&b);
+        /* Did the last back end die stalled on the controller? (read before loop_guard moves snap_gen) */
+        int hw_stalled = s->snap_valid && atomic_load(&s->hw_stall_gen) == s->snap_gen;
+        loop_guard(&b, hw_stalled);
 #ifndef PH_MUTANT_NO_RECOVERY   /* test-only mutant: proves the crash-point tests catch a missing recovery */
         rx_recover(&b);         /* TX recovery runs first thing in the TX thread */
 #else
         atomic_store(&s->st_active, 0);
 #endif
+        esc_ladder(&b, hw_stalled);
     }
 
     ctu_wr(b.core, CTU_INT_ENA_CLR, CTU_INT_ALL);

@@ -24,10 +24,14 @@ allow_link default /...;
 # custom abilities must be declared before a rule can grant them. Found with secpolmonitor:
 #   "type phx_be_t lacks ability plms/comp_heartbeat as root"
 ability plms/comp_heartbeat;
+# QPLMS's control API (fsp_plms_Action: start/stop a component) checks this one. Found the same way:
+# phoenix-stat -s under type default got EPERM from fsp_plms_Action START.
+ability plms/control;
 
 type phx_fe_t;     # phoenix-fe: the resource manager at /dev/canN/{rx0,tx0}
 type phx_be_t;     # phoenix-be while it sets the hardware up (PCI, register mapping, interrupt)
 type phx_be_run_t; # phoenix-be once set up and serving: no io, no new mappings
+type phx_ops_t;    # operator tool: phoenix-stat -c (clear the alarm) and -s (re-arm QPLMS "health")
 
 # --- front end: path names and a public channel, nothing else -----------------------------------
 allow phx_fe_t self:ability {
@@ -56,3 +60,11 @@ derive_type phx_be_t run phx_be_run_t;
 allow phx_be_run_t self:ability {
     plms/comp_heartbeat
 };
+# --- operator: clear the escalation alarm and re-arm the QPLMS health watcher -------------------
+# Start: on -T phx_ops_t phoenix-stat -c. It may open the front end (the CLEAR_ALARM devctl, which the
+# front end also limits to root) and ask QPLMS to start a component; it has no hardware ability.
+# Plain clients (type default) can read health but cannot restart QPLMS components.
+allow phx_ops_t self:ability {
+    plms/control
+};
+allow phx_ops_t phx_fe_t : channel connect;
