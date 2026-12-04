@@ -364,7 +364,8 @@ static void *tx_thread(void *arg)
  * TX state with a snapshot taken at the previous start. A direction is "stuck" when the previous
  * back end began handling a frame in it (read_words / tx_one entered) and died with nothing
  * moved in that direction: no FIFO word read, no frame published or sent. Being killed from
- * outside before touching a frame never counts. After loop_n stuck starts in a row the guard gives up on the frame in
+ * outside before touching a frame never counts; being killed while a frame is legitimately stuck
+ * (RX ring full, TX frame waiting for an ACK) does, so n such kills in a row drop a good frame. After loop_n stuck starts in a row the guard gives up on the frame in
  * hand in that direction: the RX frame being read (its remaining FIFO words are discarded), or
  * the head of the RX FIFO, or the TX frame in flight. If both directions are stuck it drops one,
  * RX first, and alternates if the loop goes on, so at most one innocent frame is dropped.
@@ -458,6 +459,8 @@ static void loop_guard(struct be *b)
     if (n > 0) {
         int rx_due = s->rx_streak >= n, tx_due = s->tx_streak >= n;
         if (rx_due && tx_due) { if (s->last_drop == 1) rx_due = 0; else tx_due = 0; }
+        if (rx_due || tx_due) snap_take(b);   /* if this back end dies while dropping, the next one must
+                                                 not count that death against the other direction */
         if (rx_due) { drop_rx(b); s->rx_streak = 0; s->last_drop = 1; }
         if (tx_due) { drop_tx(b); s->tx_streak = 0; s->last_drop = 2; }
     }
@@ -469,7 +472,7 @@ int be_run(struct ph_shm *s, const struct be_opts *o)
     struct be b = { .s = s, .iid = -1, .o = o };
     cp_init();
     poison_init();
-    uint32_t gen = atomic_fetch_add(&s->generation, 1) + 1;
+    atomic_fetch_add(&s->generation, 1);
     atomic_store(&s->be_state, PH_BE_RECOVERING);
     atomic_store(&s->be_pid, getpid());
     atomic_store(&s->be_start_ns, ph_now_ns());
@@ -484,9 +487,10 @@ int be_run(struct ph_shm *s, const struct be_opts *o)
     for (unsigned i = 0; i < PH_STAGE_MAX; i++) __atomic_fetch_add(&s->st_words[i], 0, __ATOMIC_RELAXED);
 
     uint32_t mode = ctu_rd(b.core, CTU_MODE);
-    if (o->reset_always || !(mode & CTU_SET_ENA) || gen == 1) {
-        /* A conventional driver start, or the first start on this shared memory (the core may
-         * still be enabled from an earlier run, mid-frame, with no staging to match): reset and
+    if (o->reset_always || !(mode & CTU_SET_ENA) || !atomic_load(&s->core_init)) {
+        /* A conventional driver start, or no back end has reset the core for this shared memory
+         * yet (the core may still be enabled from an earlier run, mid-frame, with no staging to
+         * match; a flag, not gen == 1, so a first start that failed early still counts): reset and
          * enable. Anything in the FIFO or the TX buffers is gone. */
         if (ctu_reset(b.core) != 0) { fprintf(stderr, "phoenix-be: core reset failed\n"); return 1; }
         ctu_enable(b.core, true);
@@ -495,6 +499,7 @@ int be_run(struct ph_shm *s, const struct be_opts *o)
         atomic_fetch_add(&s->c_core_resets, 1);
         s->rx_streak = s->tx_streak = s->last_drop = 0;
         snap_take(&b);
+        atomic_store(&s->core_init, 1);
         logf_(&b, "core reset and enabled");
     } else {
         logf_(&b, "core already enabled: recovering without reset (FIFO holds %u frame(s))", ctu_rx_pending(b.core));

@@ -177,9 +177,12 @@ crash loop possible, so it needs a guard.
 
 "No progress" is measured against the generation that took the snapshot, not "the previous
 generation", so back ends that fail before they get that far (for example a failed start)
-are not mistaken for the culprit. When the shared memory is new (generation 1, `phoenix-fe -c`)
-the back end always resets the controller, because a controller left enabled by an earlier
-run holds frames that no snapshot describes. The shared-memory layout is version 4
+are not mistaken for the culprit. Until a back end has reset the controller for this shared memory (a `core_init` flag in it;
+new shared memory from `phoenix-fe -c` starts at 0), the back end always resets it, because a
+controller left enabled by an earlier run holds frames that no snapshot describes. A flag, not
+"generation 1", so a first start that fails early does not skip the reset. Before it drops a
+frame the guard takes a fresh snapshot, so a back end killed while dropping is not counted
+against the other direction. The shared-memory layout is version 4
 (`PH_VERSION`); an old segment is refused.
 
 Per direction, because a TX poison loop must be caught while RX traffic keeps flowing; the
@@ -197,18 +200,22 @@ any frame with that ID, RX or TX:
 | drop killed: RX case, poison hits mid-read (`PHOENIX_POISON_WHERE=read`) and the back end is also killed after every word it discards (`PHOENIX_CRASH=rx_drop_mid:1`) | f1..f10 delivered, exactly one frame dropped |
 | control: RX case with `-p 0` | 31 restarts (phoenix-sup capped at 30), only f1..f5 delivered |
 
-Every case also checks that exactly one frame was dropped. The regression tests (crash
-points, kill -9 comparison, front-end crash, stock `canctl`, fuzz) print the guard counters,
-must show 0 drops (a normal kill always makes progress), and end with a `RESULT … PASS/FAIL`
-line and a nonzero exit code on failure.
+Every case also checks that exactly one frame was dropped, and the drop-killed case checks
+that a drop really was killed and resumed. The regression tests (crash points, kill -9
+comparison, front-end crash, stock `canctl`, fuzz) print the guard counters and must show
+0 drops (a normal kill always makes progress). `crashpoints.sh`, `fe-crash.sh`, `fuzz.sh`,
+`poison.sh` and `phoenix-demo.sh` end with a `RESULT` verdict and a nonzero exit code on
+failure; `compare.sh` and `canctl-test.sh` print their results for a person to read.
 
 **Limits.** [I] The guard handles a frame that crashes the back end. It does not handle a
 **bad controller state** that crashes every new back end with no frame involved; that needs
 a "reset the core after N fast restarts" policy, not built. A frame that crashes the back
-end only some of the time is not dropped unless it fails `n` times in a row. One false
-positive is possible: if the front end stops draining and the RX ring fills, a back end can
-make no RX progress for a reason that is not the frame; `n` outside kills in a row at that
-moment would drop a good frame (counted). We have not seen it in tests. Dropping is a
+end only some of the time is not dropped unless it fails `n` times in a row. False
+positives are possible when a direction is stuck for a reason that is not the frame and the
+back end is killed from outside `n` times in a row at that moment: RX, if the front end stops
+draining and the RX ring fills; TX, if a frame waits for an ACK that never comes (no other node
+on the bus). Then one good frame is dropped (counted; a TX frame already sent, TOK, is never
+dropped). We have not seen it in tests. Dropping is a
 choice: one known-bad frame is lost (counted) so that the bus keeps working.
 
 ## Front-end restart

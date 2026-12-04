@@ -59,6 +59,8 @@ send 1 "$L5 POISON $R5"; sleep 1
 check "drop killed: unit 0 got everything but the poison frame" "$(readall 0)" "$L5 $R5 "
 vm "grep -E 'crash loop|resuming|died' /tmp/be0.log | head -14; echo restarts: \$(grep -c 'died' /tmp/be0.log)"
 check "drop killed: exactly one frame dropped" "$(drops)" "1"
+KD=$(vm "grep -c 'a drop in progress' /tmp/be0.log" | tr -d ' \r')
+if [ "${KD:-0}" -ge 1 ]; then echo "PASS drop killed: the drop was killed and resumed $KD time(s)"; else echo "FAIL drop killed: no resumed drop seen (the test did not exercise it)"; FAILS=$((FAILS+1)); fi
 
 step "control: RX case with the guard off (-p 0), phoenix-sup gives up after 30 restarts"
 start 0 30

@@ -80,6 +80,7 @@ struct ph_shm {
     uint32_t         last_drop;              /* 1 RX, 2 TX: when both are stuck, alternate */
     uint32_t         snap_gen;               /* generation of the back end that took the snapshot */
     _Atomic uint32_t st_drop;                /* 1: the staged RX frame is being dropped, not published */
+    _Atomic uint32_t core_init;              /* 1 once a back end has reset the core for this shared memory */
     _Atomic uint64_t c_poison_rx, c_poison_tx, c_poison_flush;   /* frames dropped / FIFO flushes by the guard */
 };
 

@@ -1,0 +1,259 @@
+
+=== [2026-12-04 12:25:03] log /home/manuareraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/phoenix-core/logs/demo-20261204-122503.log  target qnxuser@192.168.122.146  supervisor ham
+
+=== [2026-12-04 12:25:03] build with qcc (QNX SDP 8.0)
+
+=== [2026-12-04 12:25:03] copy to the VM
+
+=== [2026-12-04 12:25:04] start the front ends (resource managers at /dev/can0 and /dev/can1)
+/dev/can0:
+rx0
+tx0
+
+/dev/can1:
+rx0
+tx0
+
+=== [2026-12-04 12:25:05] start the back ends: unit 1 under phoenix-sup, unit 0 under ham
+phoenix-ham: HAM now runs and restarts '/tmp/phoenix-be -u0 -c0' as entity phoenix-be
+
+=== [2026-12-04 12:25:06] unit 0 back end pid before:
+192847907
+
+=== [2026-12-04 12:25:06] stock canctl: info for unit 0
+Message queue size: 4096
+Wait queue size:    64
+Mode:               IO
+Bitrate:            0 Baud
+Bitrate prescaler:  0
+Sync jump width:    0
+Time segment 1:     0
+Time segment 2:     0
+TX mailboxes:       1
+RX mailboxes:       1
+Loopback:           NONE
+Autobus:            OFF
+Silent mode:        OFF
+
+=== [2026-12-04 12:25:07] unit 1 sends frames 1..30 (id 0x123); kill -9 unit 0's back end after frames 6, 12, 18, 24
+frame 6 sent; kill -9 back end pid 192847907
+frame 12 sent; kill -9 back end pid 193146915
+frame 18 sent; kill -9 back end pid 193310755
+frame 24 sent; kill -9 back end pid 193474595
+
+=== [2026-12-04 12:25:08] unit 0 back end pid after (a new process):
+193638435
+
+=== [2026-12-04 12:25:09] unit 0 reads with stock canctl (40 nonblocking reads; an empty queue prints nothing)
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x78B8E184
+   dat len = 3
+   dat =  66 31 00
+          f1.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x78B8F901
+   dat len = 3
+   dat =  66 32 00
+          f2.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x78B9111F
+   dat len = 3
+   dat =  66 33 00
+          f3.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x78B92863
+   dat len = 3
+   dat =  66 34 00
+          f4.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x78B93FD6
+   dat len = 3
+   dat =  66 35 00
+          f5.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x78B9596D
+   dat len = 3
+   dat =  66 36 00
+          f6.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x78B97070
+   dat len = 3
+   dat =  66 37 00
+          f7.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x78B9874F
+   dat len = 3
+   dat =  66 38 00
+          f8.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x78B99E7F
+   dat len = 3
+   dat =  66 39 00
+          f9.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x78B9B624
+   dat len = 4
+   dat =  66 31 30 00
+          f10.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x78B9CE64
+   dat len = 4
+   dat =  66 31 31 00
+          f11.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x78B9E5D2
+   dat len = 4
+   dat =  66 31 32 00
+          f12.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x78B9FE02
+   dat len = 4
+   dat =  66 31 33 00
+          f13.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x78BA16C2
+   dat len = 4
+   dat =  66 31 34 00
+          f14.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x78BA2F73
+   dat len = 4
+   dat =  66 31 35 00
+          f15.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x78BA4637
+   dat len = 4
+   dat =  66 31 36 00
+          f16.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x78BA5DC7
+   dat len = 4
+   dat =  66 31 37 00
+          f17.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x78BA7424
+   dat len = 4
+   dat =  66 31 38 00
+          f18.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x78BA8BC3
+   dat len = 4
+   dat =  66 31 39 00
+          f19.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x78BAA4F6
+   dat len = 4
+   dat =  66 32 30 00
+          f20.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x78BABE23
+   dat len = 4
+   dat =  66 32 31 00
+          f21.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x78BAD612
+   dat len = 4
+   dat =  66 32 32 00
+          f22.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x78BAED1A
+   dat len = 4
+   dat =  66 32 33 00
+          f23.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x78BB051A
+   dat len = 4
+   dat =  66 32 34 00
+          f24.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x78BB1E27
+   dat len = 4
+   dat =  66 32 35 00
+          f25.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x78BB37A1
+   dat len = 4
+   dat =  66 32 36 00
+          f26.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x78BB50E0
+   dat len = 4
+   dat =  66 32 37 00
+          f27.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x78BB6ADF
+   dat len = 4
+   dat =  66 32 38 00
+          f28.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x78BB84B7
+   dat len = 4
+   dat =  66 32 39 00
+          f29.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x78BB9E39
+   dat len = 4
+   dat =  66 33 30 00
+          f30.
+
+=== [2026-12-04 12:25:09] check
+want: f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12 f13 f14 f15 f16 f17 f18 f19 f20 f21 f22 f23 f24 f25 f26 f27 f28 f29 f30 
+got:  f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12 f13 f14 f15 f16 f17 f18 f19 f20 f21 f22 f23 f24 f25 f26 f27 f28 f29 f30 
+RESULT PASS: 30 frames, in order, no loss, no duplicate, across 4 back-end kills
+
+=== [2026-12-04 12:25:09] unit 0 stats
+Transmitted frames:    0
+Received frames:       30
+Missing ACK:           0
+Total frame errors:    0
+Stuff errors:          0
+Form errors:           0
+Dominant bit recessiv: 0
+Recessiv bit dominant: 0
+Parity errors:         0
+CRC errors:            0
+RX FIFO overflow:      0
+RX queue overflow:     0
+Error warning state #: 0
+Error passive state #: 0
+Bus off state #:       0
+Bus idle state #:      0
+Power down #:          0
+Wake up #:             0
+RX interrupts #:       30
+TX interrupts #:       0
+Total interrupts #:    30
+
+=== [2026-12-04 12:25:09] clean up
+
+=== [2026-12-04 12:25:09] done (log /home/manuareraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/phoenix-core/logs/demo-20261204-122503.log)

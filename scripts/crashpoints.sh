@@ -39,13 +39,17 @@ for pn in $POINTS; do
 done
 stop_all
 step "summary"; grep -E '^RESULT (mutant=1 )?point=|^BACKEND point=' "$LOG"
-# Verdict (exit code): every RESULT line 0 lost / 0 dup / 0 corrupt, and no crash-loop guard
-# drop. With MUTANT=1 failures are the expected outcome, so the verdict is inverted.
+# Verdict (exit code): every RESULT line 0 lost / 0 dup / 0 corrupt, no crash-loop guard drop,
+# every point really fired (restarts > 0; a mistyped point name is ignored by the back end and
+# would otherwise pass with no kills), and a guard line for every run. With MUTANT=1 failures are the expected outcome, so the verdict is inverted.
 BAD=$(grep -E '^RESULT (mutant=1 )?point=' "$LOG" | grep -cvE ' lost=0 duplicated=0 corrupt=0 ')
 DROPS=$(grep -E '^guard:' "$LOG" | grep -cv 'drops rx 0 tx 0, fifo flushes 0')
 RUNS=$(grep -cE '^RESULT (mutant=1 )?point=' "$LOG")
+# (the summary above echoes BACKEND lines into the log again: count each line once)
+NB=$(grep -E '^BACKEND point=' "$LOG" | sort -u | wc -l); NOKILL=$(grep -E '^BACKEND point=.* restarts during run 0,' "$LOG" | sort -u | wc -l)
+NG=$(grep -cE '^guard:' "$LOG")
 if [ -n "${MUTANT:-}" ]; then
     step "RESULT crashpoints (mutant): $BAD of $RUNS result line(s) show loss/dup/corrupt (expected: some)"; exit $((BAD == 0))
 fi
-step "RESULT crashpoints: $RUNS result line(s), $BAD with loss/dup/corrupt, $DROPS run(s) with guard drops"
-[ "$RUNS" -gt 0 ] && [ "$BAD" -eq 0 ] && [ "$DROPS" -eq 0 ]
+step "RESULT crashpoints: $RUNS result line(s), $BAD with loss/dup/corrupt, $DROPS run(s) with guard drops, $NOKILL of $NB run(s) with no crash, $NG guard line(s)"
+[ "$RUNS" -gt 0 ] && [ "$BAD" -eq 0 ] && [ "$DROPS" -eq 0 ] && [ "$NB" -gt 0 ] && [ "$NOKILL" -eq 0 ] && [ "$NG" -ge "$NB" ]

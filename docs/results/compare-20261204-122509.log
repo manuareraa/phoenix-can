@@ -1,0 +1,976 @@
+=== [2026-12-04 12:25:09] log: /home/manuareraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/phoenix-core/logs/compare-20261204-122509.log  vm: 192.168.122.146  supervisor: ham  harness args: -f -n 20000 -r 2500 -k 40 -K 300
+=== [2026-12-04 12:25:09] build
+=== [2026-12-04 12:25:09] stop old copies, copy binaries
+=== [2026-12-04 12:25:10] make sure HAM is running on the VM
+Ham Pid            : 9744414
+Guardian Pid       : 9756701
+Ham Start Time     : 2026/12/04 09:33:31:738581633
+Ham Failures       : 0
+=== [2026-12-04 12:25:11] set-up: none
+phoenix-harness: mode mono, 20000 frames each way at 2500/s (FD 64 bytes), 40 kills every 300 ms after 1000 ms
+  kill 1: no victim to kill
+  kill 2: no victim to kill
+  kill 3: no victim to kill
+  kill 4: no victim to kill
+  kill 5: no victim to kill
+note: client TX did not finish (driver did not come back); counted as lost
+kills delivered: 1
+run ids 0x11b/0x21b; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 20000 of 20000 RX-test frames; peer RX overruns 0
+RESULT setup=none sup=ham rx mode=mono sent=20000 delivered=1413 lost=18587 duplicated=0 corrupt=0 client_errors=1 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT setup=none sup=ham tx mode=mono sent=20000 delivered=2516 lost=17484 duplicated=0 corrupt=0 client_errors=1 gap_max_ms=0.31 gap_mean_ms=0.31
+LATENCY setup=none sup=ham rx normal n=1413 min_us=492.8 p50_us=689.8 p99_us=1024.8 p999_us=1128.9 max_us=1251.6 mean_us=707.7 sd_us=101.8
+LATENCY setup=none sup=ham rx after_kill n=0
+LATENCY setup=none sup=ham tx normal n=2516 min_us=647.5 p50_us=1451.2 p99_us=70801.4 p999_us=73414.3 max_us=73784.7 mean_us=10414.1 sd_us=18815.6
+LATENCY setup=none sup=ham tx after_kill n=0
+=== [2026-12-04 12:25:29] driver log for none:
+phoenix-be[144179231] gen 7: serving (recovery took 2.772 ms)
+2026/12/04 12:18:49:325933514: Ham: Entity "phoenix-be" with pid: 144179231 died
+2026/12/04 12:18:49:327658724: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[144183327] gen 8: core already enabled: recovering without reset (FIFO holds 17 frame(s))
+phoenix-be[144183327] gen 8: serving (recovery took 2.848 ms)
+2026/12/04 12:18:49:625629008: Ham: Entity "phoenix-be" with pid: 144183327 died
+2026/12/04 12:18:49:627379152: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[144187423] gen 9: core already enabled: recovering without reset (FIFO holds 18 frame(s))
+phoenix-be[144187423] gen 9: resuming a frame cut after 16 word(s) (last word already in staging)
+phoenix-be[144187423] gen 9: serving (recovery took 3.909 ms)
+2026/12/04 12:18:49:925603309: Ham: Entity "phoenix-be" with pid: 144187423 died
+2026/12/04 12:18:49:927237701: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[144191519] gen 10: core already enabled: recovering without reset (FIFO holds 17 frame(s))
+phoenix-be[144191519] gen 10: serving (recovery took 2.537 ms)
+2026/12/04 12:18:50:225979733: Ham: Entity "phoenix-be" with pid: 144191519 died
+2026/12/04 12:18:50:228110392: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[144195615] gen 11: core already enabled: recovering without reset (FIFO holds 19 frame(s))
+phoenix-be[144195615] gen 11: serving (recovery took 3.131 ms)
+2026/12/04 12:18:50:525672585: Ham: Entity "phoenix-be" with pid: 144195615 died
+2026/12/04 12:18:50:527566678: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[144199711] gen 12: core already enabled: recovering without reset (FIFO holds 18 frame(s))
+phoenix-be[144199711] gen 12: serving (recovery took 2.803 ms)
+2026/12/04 12:18:50:825550331: Ham: Entity "phoenix-be" with pid: 144199711 died
+2026/12/04 12:18:50:827231927: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[144203807] gen 13: core already enabled: recovering without reset (FIFO holds 18 frame(s))
+phoenix-be[144203807] gen 13: serving (recovery took 2.494 ms)
+2026/12/04 12:18:51:125614018: Ham: Entity "phoenix-be" with pid: 144203807 died
+2026/12/04 12:18:51:127236980: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[144207903] gen 14: core already enabled: recovering without reset (FIFO holds 17 frame(s))
+phoenix-be[144207903] gen 14: resuming a frame cut after 4 word(s) (last word already in staging)
+phoenix-be[144207903] gen 14: serving (recovery took 4.187 ms)
+2026/12/04 12:18:51:425888314: Ham: Entity "phoenix-be" with pid: 144207903 died
+2026/12/04 12:18:51:427862467: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[144211999] gen 15: core already enabled: recovering without reset (FIFO holds 19 frame(s))
+phoenix-be[144211999] gen 15: serving (recovery took 2.620 ms)
+2026/12/04 12:18:51:725653636: Ham: Entity "phoenix-be" with pid: 144211999 died
+2026/12/04 12:18:51:727692367: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[144216095] gen 16: core already enabled: recovering without reset (FIFO holds 19 frame(s))
+phoenix-be[144216095] gen 16: serving (recovery took 2.901 ms)
+2026/12/04 12:18:52:25763668: Ham: Entity "phoenix-be" with pid: 144216095 died
+2026/12/04 12:18:52:27895557: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[144220191] gen 17: core already enabled: recovering without reset (FIFO holds 19 frame(s))
+phoenix-be[144220191] gen 17: serving (recovery took 2.821 ms)
+2026/12/04 12:18:52:325655776: Ham: Entity "phoenix-be" with pid: 144220191 died
+2026/12/04 12:18:52:327552402: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[144224287] gen 18: core already enabled: recovering without reset (FIFO holds 18 frame(s))
+phoenix-be[144224287] gen 18: serving (recovery took 2.897 ms)
+2026/12/04 12:18:52:625650276: Ham: Entity "phoenix-be" with pid: 144224287 died
+2026/12/04 12:18:52:627591451: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[144228383] gen 19: core already enabled: recovering without reset (FIFO holds 18 frame(s))
+phoenix-be[144228383] gen 19: resuming a frame cut after 2 word(s) (last word already in staging)
+phoenix-be[144228383] gen 19: serving (recovery took 5.057 ms)
+2026/12/04 12:18:52:925946043: Ham: Entity "phoenix-be" with pid: 144228383 died
+2026/12/04 12:18:52:927537387: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[144232479] gen 20: core already enabled: recovering without reset (FIFO holds 18 frame(s))
+phoenix-be[144232479] gen 20: serving (recovery took 2.987 ms)
+2026/12/04 12:18:53:225612779: Ham: Entity "phoenix-be" with pid: 144232479 died
+2026/12/04 12:18:53:227322772: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[144236575] gen 21: core already enabled: recovering without reset (FIFO holds 19 frame(s))
+phoenix-be[144236575] gen 21: serving (recovery took 2.541 ms)
+2026/12/04 12:18:53:525897517: Ham: Entity "phoenix-be" with pid: 144236575 died
+2026/12/04 12:18:53:527553009: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[144240671] gen 22: core already enabled: recovering without reset (FIFO holds 20 frame(s))
+phoenix-be[144240671] gen 22: serving (recovery took 2.988 ms)
+2026/12/04 12:18:53:825670480: Ham: Entity "phoenix-be" with pid: 144240671 died
+2026/12/04 12:18:53:827322181: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[144244767] gen 23: core already enabled: recovering without reset (FIFO holds 17 frame(s))
+phoenix-be[144244767] gen 23: serving (recovery took 2.694 ms)
+2026/12/04 12:18:54:125532830: Ham: Entity "phoenix-be" with pid: 144244767 died
+2026/12/04 12:18:54:127339887: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[144248863] gen 24: core already enabled: recovering without reset (FIFO holds 18 frame(s))
+phoenix-be[144248863] gen 24: serving (recovery took 2.908 ms)
+2026/12/04 12:18:54:425833181: Ham: Entity "phoenix-be" with pid: 144248863 died
+2026/12/04 12:18:54:427611117: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[144252959] gen 25: core already enabled: recovering without reset (FIFO holds 19 frame(s))
+phoenix-be[144252959] gen 25: serving (recovery took 2.678 ms)
+2026/12/04 12:18:54:725748028: Ham: Entity "phoenix-be" with pid: 144252959 died
+2026/12/04 12:18:54:727564308: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[144257055] gen 26: core already enabled: recovering without reset (FIFO holds 21 frame(s))
+phoenix-be[144257055] gen 26: resuming a frame cut after 5 word(s) (last word already in staging)
+phoenix-be[144257055] gen 26: serving (recovery took 4.143 ms)
+2026/12/04 12:18:55:25669006: Ham: Entity "phoenix-be" with pid: 144257055 died
+2026/12/04 12:18:55:28855171: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[144261151] gen 27: core already enabled: recovering without reset (FIFO holds 25 frame(s))
+phoenix-be[144261151] gen 27: resuming a frame cut after 5 word(s) (last word already in staging)
+phoenix-be[144261151] gen 27: serving (recovery took 4.299 ms)
+2026/12/04 12:18:55:326036849: Ham: Entity "phoenix-be" with pid: 144261151 died
+2026/12/04 12:18:55:328155614: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[144265247] gen 28: core already enabled: recovering without reset (FIFO holds 21 frame(s))
+phoenix-be[144265247] gen 28: serving (recovery took 2.916 ms)
+2026/12/04 12:18:55:625623021: Ham: Entity "phoenix-be" with pid: 144265247 died
+2026/12/04 12:18:55:627497266: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[144269343] gen 29: core already enabled: recovering without reset (FIFO holds 20 frame(s))
+phoenix-be[144269343] gen 29: resuming a frame cut after 4 word(s) (last word already in staging)
+phoenix-be[144269343] gen 29: serving (recovery took 4.433 ms)
+2026/12/04 12:18:55:925677654: Ham: Entity "phoenix-be" with pid: 144269343 died
+2026/12/04 12:18:55:927851748: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[144273439] gen 30: core already enabled: recovering without reset (FIFO holds 22 frame(s))
+phoenix-be[144273439] gen 30: resuming a frame cut after 8 word(s) (last word already in staging)
+phoenix-be[144273439] gen 30: serving (recovery took 4.209 ms)
+2026/12/04 12:18:56:225963445: Ham: Entity "phoenix-be" with pid: 144273439 died
+2026/12/04 12:18:56:228147556: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[144277535] gen 31: core already enabled: recovering without reset (FIFO holds 23 frame(s))
+phoenix-be[144277535] gen 31: serving (recovery took 3.140 ms)
+2026/12/04 12:18:56:525741286: Ham: Entity "phoenix-be" with pid: 144277535 died
+2026/12/04 12:18:56:527627213: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[144281631] gen 32: core already enabled: recovering without reset (FIFO holds 20 frame(s))
+phoenix-be[144281631] gen 32: resuming a frame cut after 3 word(s) (last word already in staging)
+phoenix-be[144281631] gen 32: serving (recovery took 4.350 ms)
+2026/12/04 12:18:56:825609282: Ham: Entity "phoenix-be" with pid: 144281631 died
+2026/12/04 12:18:56:827234439: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[144285727] gen 33: core already enabled: recovering without reset (FIFO holds 20 frame(s))
+phoenix-be[144285727] gen 33: resuming a frame cut after 4 word(s) (last word already in staging)
+phoenix-be[144285727] gen 33: serving (recovery took 4.398 ms)
+2026/12/04 12:18:57:125563466: Ham: Entity "phoenix-be" with pid: 144285727 died
+2026/12/04 12:18:57:127137770: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[144289823] gen 34: core already enabled: recovering without reset (FIFO holds 20 frame(s))
+phoenix-be[144289823] gen 34: resuming a frame cut after 2 word(s) (last word already in staging)
+phoenix-be[144289823] gen 34: serving (recovery took 4.135 ms)
+2026/12/04 12:19:00:32139982: Ham: Detach Other Request: mono
+2026/12/04 12:19:00:32560906: Ham: Detach Other Failed: mono
+2026/12/04 12:19:00:54984950: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:19:00:55421798: Ham: Deleting phoenix-be
+2026/12/04 12:20:13:526525854: Ham: Detach Other Request: mono
+2026/12/04 12:20:13:526916188: Ham: Detach Other Failed: mono
+2026/12/04 12:20:13:548638276: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:20:13:549097285: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:20:14:669981479: Ham: Detach Other Request: mono
+2026/12/04 12:20:14:670368853: Ham: Detach Other Failed: mono
+2026/12/04 12:20:14:690568919: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:20:14:690960051: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:20:24:222588055: Ham: Detach Other Request: mono
+2026/12/04 12:20:24:223076188: Ham: Detach Other Failed: mono
+2026/12/04 12:20:24:245373924: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:20:24:245794466: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:20:33:738550648: Ham: Detach Other Request: mono
+2026/12/04 12:20:33:738989509: Ham: Detach Other Failed: mono
+2026/12/04 12:20:33:760912971: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:20:33:761427209: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:20:43:285402121: Ham: Detach Other Request: mono
+2026/12/04 12:20:43:285790863: Ham: Detach Other Failed: mono
+2026/12/04 12:20:43:308866357: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:20:43:309242981: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:20:52:833606314: Ham: Detach Other Request: mono
+2026/12/04 12:20:52:833933272: Ham: Detach Other Failed: mono
+2026/12/04 12:20:52:856134335: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:20:52:856542369: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:21:02:432606508: Ham: Detach Other Request: mono
+2026/12/04 12:21:02:432991611: Ham: Detach Other Failed: mono
+2026/12/04 12:21:02:453837300: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:21:02:454155754: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:21:11:969835220: Ham: Detach Other Request: mono
+2026/12/04 12:21:11:970319799: Ham: Detach Other Failed: mono
+2026/12/04 12:21:11:991820875: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:21:11:992307364: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:21:21:501353121: Ham: Detach Other Request: mono
+2026/12/04 12:21:21:501817562: Ham: Detach Other Failed: mono
+2026/12/04 12:21:21:523123546: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:21:21:523569111: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:27:08:101768304: Ham: Detach Other Request: mono
+2026/12/04 12:27:08:102263869: Ham: Detach Other Failed: mono
+2026/12/04 12:27:08:122078993: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:27:08:122540928: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:27:09:270509222: Ham: Detach Other Request: mono
+2026/12/04 12:27:09:270996190: Ham: Detach Other Failed: mono
+2026/12/04 12:27:09:290659190: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:27:09:291050222: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:27:18:785266351: Ham: Detach Other Request: mono
+2026/12/04 12:27:18:785649233: Ham: Detach Other Failed: mono
+2026/12/04 12:27:18:806204090: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:27:18:806528932: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:27:28:326163215: Ham: Detach Other Request: mono
+2026/12/04 12:27:28:326548152: Ham: Detach Other Failed: mono
+2026/12/04 12:27:28:346945642: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:27:28:347417770: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:27:37:837590377: Ham: Detach Other Request: mono
+2026/12/04 12:27:37:837978087: Ham: Detach Other Failed: mono
+2026/12/04 12:27:37:857966808: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:27:37:858460924: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:27:47:412895805: Ham: Detach Other Request: mono
+2026/12/04 12:27:47:413325394: Ham: Detach Other Failed: mono
+2026/12/04 12:27:47:434242991: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:27:47:434645433: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:27:56:960897435: Ham: Detach Other Request: mono
+2026/12/04 12:27:56:961336485: Ham: Detach Other Failed: mono
+2026/12/04 12:27:56:982647647: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:27:56:983198778: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:28:06:529399652: Ham: Detach Other Request: mono
+2026/12/04 12:28:06:529786920: Ham: Detach Other Failed: mono
+2026/12/04 12:28:06:551834105: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:28:06:552387747: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:28:16:59408873: Ham: Detach Other Request: mono
+2026/12/04 12:28:16:59818689: Ham: Detach Other Failed: mono
+2026/12/04 12:28:16:81297329: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:28:16:81684402: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:28:16:827491384: Ham: Detach Other Request: mono
+2026/12/04 12:28:16:827872175: Ham: Detach Other Failed: mono
+2026/12/04 12:28:16:847953060: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:28:16:848437980: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:28:17:963114326: Ham: Detach Other Request: mono
+2026/12/04 12:28:17:963502138: Ham: Detach Other Failed: mono
+2026/12/04 12:28:17:984749388: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:28:17:985248037: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:28:38:195193559: Ham: Detach Other Request: mono
+2026/12/04 12:28:38:195606013: Ham: Detach Other Failed: mono
+2026/12/04 12:28:38:217993944: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:28:38:218496399: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:28:58:656476941: Ham: Detach Other Request: mono
+2026/12/04 12:28:58:656875504: Ham: Detach Other Failed: mono
+2026/12/04 12:28:58:679112466: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:28:58:679539811: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:29:19:451015279: Ham: Detach Other Request: mono
+2026/12/04 12:29:19:451599356: Ham: Detach Other Failed: mono
+2026/12/04 12:29:19:472878627: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:29:19:473526683: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:29:40:232314063: Ham: Detach Other Request: mono
+2026/12/04 12:29:40:232909434: Ham: Detach Other Failed: mono
+2026/12/04 12:29:40:254688190: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:29:40:255634465: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:29:41:282412554: Ham: Detach Other Request: mono
+2026/12/04 12:29:41:282834522: Ham: Detach Other Failed: mono
+2026/12/04 12:29:41:304377462: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:29:41:304780514: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:29:42:436355503: Ham: Detach Other Request: mono
+2026/12/04 12:29:42:436783184: Ham: Detach Other Failed: mono
+2026/12/04 12:29:42:459382428: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:29:42:459815072: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:29:51:962657895: Ham: Detach Other Request: mono
+2026/12/04 12:29:51:963223457: Ham: Detach Other Failed: mono
+2026/12/04 12:29:51:985072201: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:29:51:985464956: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:30:01:536745993: Ham: Detach Other Request: mono
+2026/12/04 12:30:01:537269418: Ham: Detach Other Failed: mono
+2026/12/04 12:30:01:558950824: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:30:01:559500804: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:30:11:117986805: Ham: Detach Other Request: mono
+2026/12/04 12:30:11:118427821: Ham: Detach Other Failed: mono
+2026/12/04 12:30:11:139704942: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:30:11:140175525: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:30:20:669307436: Ham: Detach Other Request: mono
+2026/12/04 12:30:20:669744399: Ham: Detach Other Failed: mono
+2026/12/04 12:30:20:693249666: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:30:20:693712851: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:30:30:233383270: Ham: Detach Other Request: mono
+2026/12/04 12:30:30:233761064: Ham: Detach Other Failed: mono
+2026/12/04 12:30:30:257084088: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:30:30:257524065: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:30:39:784119052: Ham: Detach Other Request: mono
+2026/12/04 12:30:39:784518083: Ham: Detach Other Failed: mono
+2026/12/04 12:30:39:806263914: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:30:39:806740260: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:30:49:329368605: Ham: Detach Other Request: mono
+2026/12/04 12:30:49:329802271: Ham: Detach Other Failed: mono
+2026/12/04 12:30:49:352337306: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:30:49:352779924: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:30:50:80845379: Ham: Detach Other Request: mono
+2026/12/04 12:30:50:81374425: Ham: Detach Other Failed: mono
+2026/12/04 12:30:50:103471303: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:30:50:103914071: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:31:06:408799967: Ham: Detach Other Request: mono
+2026/12/04 12:31:06:409231985: Ham: Detach Other Failed: mono
+2026/12/04 12:31:06:430592593: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:31:06:430998731: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:31:32:434886831: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:31:32:435355815: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:31:33:967205165: Ham: Attach Other Entity Request: phoenix-be
+2026/12/04 12:31:33:968394311: Ham: Attached Other Entity: phoenix-be
+2026/12/04 12:31:33:968620555: Ham: Condition Add Request: phoenix-be/death
+2026/12/04 12:31:33:968927071: Ham: Condition Added: phoenix-be/death
+2026/12/04 12:31:33:969273862: Ham: Action Restart Add Request: phoenix-be/death/restart
+2026/12/04 12:31:33:969613774: Ham: Action Restart Added: phoenix-be/death/restart
+e2026/12/04 12:31:33:970688291nix: Ham: -Process Pbid 192843810 died
+e[192847907] gen 1: core reset and enabled
+phoenix-be[192847907] gen 1: serving (recovery took 2.509 ms)
+2026/12/04 12:31:35:633753358: Ham: Entity "phoenix-be" with pid: 192847907 died
+2026/12/04 12:31:35:635373010: Ham: 2026/12/04 12:31:35:635379200: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[193146915] gen 2: core already enabled: recovering without reset (FIFO holds 0 frame(s))
+phoenix-be[193146915] gen 2: serving (recovery took 2.235 ms)
+2026/12/04 12:31:35:895668763: Ham: Entity "phoenix-be" with pid: 193146915 died
+2026/12/04 12:31:35:897337795: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[193310755] gen 3: core already enabled: recovering without reset (FIFO holds 0 frame(s))
+phoenix-be[193310755] gen 3: serving (recovery took 1.910 ms)
+2026/12/04 12:31:36:157560802: Ham: Entity "phoenix-be" with pid: 193310755 died
+2026/12/04 12:31:36:159091916: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[193474595] gen 4: core already enabled: recovering without reset (FIFO holds 0 frame(s))
+phoenix-be[193474595] gen 4: serving (recovery took 2.376 ms)
+2026/12/04 12:31:36:403935852: Ham: Entity "phoenix-be" with pid: 193474595 died
+2026/12/04 12:31:36:405572529: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[193638435] gen 5: core already enabled: recovering without reset (FIFO holds 0 frame(s))
+phoenix-be[193638435] gen 5: serving (recovery took 2.274 ms)
+2026/12/04 12:31:37:928304877: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:31:37:928724721: Ham: Deleting phoenix-be
+2026/12/04 12:31:38:125152371: Ham: Detach Other Request: mono
+2026/12/04 12:31:38:125598732: Ham: Detach Other Failed: mono
+2026/12/04 12:31:38:148489581: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:31:38:148929510: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:31:39:451510445: Ham: Detach Other Request: mono
+2026/12/04 12:31:39:451933479: Ham: Detach Other Failed: mono
+2026/12/04 12:31:39:472870130: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:31:39:473323351: Ham: Detach Other Failed: phoenix-be
+=== [2026-12-04 12:25:29] set-up: restart
+phoenix-ham: HAM now runs and restarts '/tmp/ctucan-mono -u0' as entity mono
+phoenix-harness: mode mono, 20000 frames each way at 2500/s (FD 64 bytes), 40 kills every 300 ms after 1000 ms
+kills delivered: 34
+run ids 0x11c/0x21c; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 20000 of 20000 RX-test frames; peer RX overruns 0
+RESULT setup=restart sup=ham rx mode=mono sent=20000 delivered=19356 lost=644 duplicated=0 corrupt=0 client_errors=34 gap_max_ms=10.42 gap_mean_ms=8.68
+RESULT setup=restart sup=ham tx mode=mono sent=20000 delivered=19968 lost=32 duplicated=0 corrupt=0 client_errors=24 gap_max_ms=0.90 gap_mean_ms=0.48
+LATENCY setup=restart sup=ham rx normal n=16895 min_us=513.6 p50_us=728.5 p99_us=1072.1 p999_us=1795.3 max_us=5559.2 mean_us=757.2 sd_us=150.8
+LATENCY setup=restart sup=ham rx after_kill n=2461 min_us=540.9 p50_us=853.9 p99_us=2915.3 p999_us=3132.0 max_us=3206.8 mean_us=1231.1 sd_us=682.3
+LATENCY setup=restart sup=ham tx normal n=16968 min_us=776.7 p50_us=1371.4 p99_us=1811.9 p999_us=8642.2 max_us=10213.8 mean_us=1390.0 sd_us=393.9
+LATENCY setup=restart sup=ham tx after_kill n=3000 min_us=860.8 p50_us=1862.8 p99_us=8631.3 p999_us=9564.9 max_us=9927.8 mean_us=3302.2 sd_us=2370.2
+=== [2026-12-04 12:25:44] driver log for restart:
+2026/12/04 12:28:06:529786920: Ham: Detach Other Failed: mono
+2026/12/04 12:28:06:551834105: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:28:06:552387747: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:28:16:59408873: Ham: Detach Other Request: mono
+2026/12/04 12:28:16:59818689: Ham: Detach Other Failed: mono
+2026/12/04 12:28:16:81297329: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:28:16:81684402: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:28:16:827491384: Ham: Detach Other Request: mono
+2026/12/04 12:28:16:827872175: Ham: Detach Other Failed: mono
+2026/12/04 12:28:16:847953060: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:28:16:848437980: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:28:17:963114326: Ham: Detach Other Request: mono
+2026/12/04 12:28:17:963502138: Ham: Detach Other Failed: mono
+2026/12/04 12:28:17:984749388: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:28:17:985248037: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:28:38:195193559: Ham: Detach Other Request: mono
+2026/12/04 12:28:38:195606013: Ham: Detach Other Failed: mono
+2026/12/04 12:28:38:217993944: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:28:38:218496399: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:28:58:656476941: Ham: Detach Other Request: mono
+2026/12/04 12:28:58:656875504: Ham: Detach Other Failed: mono
+2026/12/04 12:28:58:679112466: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:28:58:679539811: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:29:19:451015279: Ham: Detach Other Request: mono
+2026/12/04 12:29:19:451599356: Ham: Detach Other Failed: mono
+2026/12/04 12:29:19:472878627: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:29:19:473526683: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:29:40:232314063: Ham: Detach Other Request: mono
+2026/12/04 12:29:40:232909434: Ham: Detach Other Failed: mono
+2026/12/04 12:29:40:254688190: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:29:40:255634465: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:29:41:282412554: Ham: Detach Other Request: mono
+2026/12/04 12:29:41:282834522: Ham: Detach Other Failed: mono
+2026/12/04 12:29:41:304377462: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:29:41:304780514: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:29:42:436355503: Ham: Detach Other Request: mono
+2026/12/04 12:29:42:436783184: Ham: Detach Other Failed: mono
+2026/12/04 12:29:42:459382428: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:29:42:459815072: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:29:51:962657895: Ham: Detach Other Request: mono
+2026/12/04 12:29:51:963223457: Ham: Detach Other Failed: mono
+2026/12/04 12:29:51:985072201: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:29:51:985464956: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:30:01:536745993: Ham: Detach Other Request: mono
+2026/12/04 12:30:01:537269418: Ham: Detach Other Failed: mono
+2026/12/04 12:30:01:558950824: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:30:01:559500804: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:30:11:117986805: Ham: Detach Other Request: mono
+2026/12/04 12:30:11:118427821: Ham: Detach Other Failed: mono
+2026/12/04 12:30:11:139704942: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:30:11:140175525: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:30:20:669307436: Ham: Detach Other Request: mono
+2026/12/04 12:30:20:669744399: Ham: Detach Other Failed: mono
+2026/12/04 12:30:20:693249666: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:30:20:693712851: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:30:30:233383270: Ham: Detach Other Request: mono
+2026/12/04 12:30:30:233761064: Ham: Detach Other Failed: mono
+2026/12/04 12:30:30:257084088: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:30:30:257524065: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:30:39:784119052: Ham: Detach Other Request: mono
+2026/12/04 12:30:39:784518083: Ham: Detach Other Failed: mono
+2026/12/04 12:30:39:806263914: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:30:39:806740260: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:30:49:329368605: Ham: Detach Other Request: mono
+2026/12/04 12:30:49:329802271: Ham: Detach Other Failed: mono
+2026/12/04 12:30:49:352337306: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:30:49:352779924: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:30:50:80845379: Ham: Detach Other Request: mono
+2026/12/04 12:30:50:81374425: Ham: Detach Other Failed: mono
+2026/12/04 12:30:50:103471303: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:30:50:103914071: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:31:06:408799967: Ham: Detach Other Request: mono
+2026/12/04 12:31:06:409231985: Ham: Detach Other Failed: mono
+2026/12/04 12:31:06:430592593: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:31:06:430998731: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:31:32:434886831: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:31:32:435355815: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:31:33:967205165: Ham: Attach Other Entity Request: phoenix-be
+2026/12/04 12:31:33:968394311: Ham: Attached Other Entity: phoenix-be
+2026/12/04 12:31:33:968620555: Ham: Condition Add Request: phoenix-be/death
+2026/12/04 12:31:33:968927071: Ham: Condition Added: phoenix-be/death
+2026/12/04 12:31:33:969273862: Ham: Action Restart Add Request: phoenix-be/death/restart
+2026/12/04 12:31:33:969613774: Ham: Action Restart Added: phoenix-be/death/restart
+e2026/12/04 12:31:33:970688291nix: Ham: -Process Pbid 192843810 died
+e[192847907] gen 1: core reset and enabled
+phoenix-be[192847907] gen 1: serving (recovery took 2.509 ms)
+2026/12/04 12:31:35:633753358: Ham: Entity "phoenix-be" with pid: 192847907 died
+2026/12/04 12:31:35:635373010: Ham: 2026/12/04 12:31:35:635379200: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[193146915] gen 2: core already enabled: recovering without reset (FIFO holds 0 frame(s))
+phoenix-be[193146915] gen 2: serving (recovery took 2.235 ms)
+2026/12/04 12:31:35:895668763: Ham: Entity "phoenix-be" with pid: 193146915 died
+2026/12/04 12:31:35:897337795: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[193310755] gen 3: core already enabled: recovering without reset (FIFO holds 0 frame(s))
+phoenix-be[193310755] gen 3: serving (recovery took 1.910 ms)
+2026/12/04 12:31:36:157560802: Ham: Entity "phoenix-be" with pid: 193310755 died
+2026/12/04 12:31:36:159091916: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[193474595] gen 4: core already enabled: recovering without reset (FIFO holds 0 frame(s))
+phoenix-be[193474595] gen 4: serving (recovery took 2.376 ms)
+2026/12/04 12:31:36:403935852: Ham: Entity "phoenix-be" with pid: 193474595 died
+2026/12/04 12:31:36:405572529: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[193638435] gen 5: core already enabled: recovering without reset (FIFO holds 0 frame(s))
+phoenix-be[193638435] gen 5: serving (recovery took 2.274 ms)
+2026/12/04 12:31:37:928304877: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:31:37:928724721: Ham: Deleting phoenix-be
+2026/12/04 12:31:38:125152371: Ham: Detach Other Request: mono
+2026/12/04 12:31:38:125598732: Ham: Detach Other Failed: mono
+2026/12/04 12:31:38:148489581: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:31:38:148929510: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:31:39:451510445: Ham: Detach Other Request: mono
+2026/12/04 12:31:39:451933479: Ham: Detach Other Failed: mono
+2026/12/04 12:31:39:472870130: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:31:39:473323351: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:31:57:927822824: Ham: Detach Other Request: mono
+2026/12/04 12:31:57:928442163: Ham: Detach Other Failed: mono
+2026/12/04 12:31:57:951579578: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:31:57:952132319: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:31:58:671182683: Ham: Attach Other Entity Request: mono
+2026/12/04 12:31:58:672496163: Ham: Attached Other Entity: mono
+2026/12/04 12:31:58:672749831: Ham: Condition Add Request: mono/death
+2026/12/04 12:31:58:672990958: Ham: Condition Added: mono/death
+2026/12/04 12:31:58:673159719: Ham: Action Restart Add Request: mono/death/restart
+2026/12/04 12:31:58:673366179: Ham: Action Restart Added: mono/death/restart
+p2026/12/04 12:31:58:674252215:h oHam: enRiecexived p-rocefss Deathe Pulse[ code 3194953247
+]2026/12/04 12:31:58:674630860: Ham: Proces gen 1: ss ePrividng  194949148 died
+/2026/12/04 12:31:58:675561223: Ham: Prorxcess0 Pid  194940949a ndd i/ed
+dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[194953247] gen 1: core reset and enabled
+phoenix-be[194953247] gen 1: serving (reco2026/12/04 12:31:58:677075827:v Ham: eReceived procerss Death Puyl se ctooode 3
+k 2026/12/04 12:31:58:6773205062.894 :ms )Ham: Pr
+ocess Pid 194940944 died
+2026/12/04 12:32:01:722453196: Ham: Entity "mono" with pid: 194953247 died
+2026/12/04 12:32:01:724332337: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195035167] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195035167] gen 1: core reset and enabled
+phoenix-be[195035167] gen 1: serving (recovery took 2.267 ms)
+2026/12/04 12:32:02:22470401: Ham: Entity "mono" with pid: 195035167 died
+2026/12/04 12:32:02:24439047: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195039263] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195039263] gen 1: core reset and enabled
+phoenix-be[195039263] gen 1: serving (recovery took 2.093 ms)
+2026/12/04 12:32:02:322132873: Ham: Entity "mono" with pid: 195039263 died
+2026/12/04 12:32:02:324068176: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195043359] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195043359] gen 1: core reset and enabled
+phoenix-be[195043359] gen 1: serving (recovery took 2.386 ms)
+2026/12/04 12:32:02:622198490: Ham: Entity "mono" with pid: 195043359 died
+2026/12/04 12:32:02:623805041: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195047455] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195047455] gen 1: core reset and enabled
+phoenix-be[195047455] gen 1: serving (recovery took 2.068 ms)
+2026/12/04 12:32:02:922639994: Ham: Entity "mono" with pid: 195047455 died
+2026/12/04 12:32:02:924374292: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195051551] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195051551] gen 1: core reset and enabled
+phoenix-be[195051551] gen 1: serving (recovery took 2.224 ms)
+2026/12/04 12:32:03:222194664: Ham: Entity "mono" with pid: 195051551 died
+2026/12/04 12:32:03:223646791: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195055647] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195055647] gen 1: core reset and enabled
+phoenix-be[195055647] gen 1: serving (recovery took 1.996 ms)
+2026/12/04 12:32:03:522151470: Ham: Entity "mono" with pid: 195055647 died
+2026/12/04 12:32:03:524161053: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195059743] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195059743] gen 1: core reset and enabled
+phoenix-be[195059743] gen 1: serving (recovery took 2.458 ms)
+2026/12/04 12:32:03:822096371: Ham: Entity "mono" with pid: 195059743 died
+2026/12/04 12:32:03:823732618: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195063839] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195063839] gen 1: core reset and enabled
+phoenix-be[195063839] gen 1: serving (recovery took 1.783 ms)
+2026/12/04 12:32:04:129347078: Ham: Entity "mono" with pid: 195063839 died
+2026/12/04 12:32:04:131183112: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195067935] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195067935] gen 1: core reset and enabled
+phoenix-be[195067935] gen 1: serving (recovery took 2.105 ms)
+2026/12/04 12:32:04:422529567: Ham: Entity "mono" with pid: 195067935 died
+2026/12/04 12:32:04:424163447: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195072031] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195072031] gen 1: core reset and enabled
+phoenix-be[195072031] gen 1: serving (recovery took 2.145 ms)
+2026/12/04 12:32:04:722561263: Ham: Entity "mono" with pid: 195072031 died
+2026/12/04 12:32:04:724374949: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195076127] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195076127] gen 1: core reset and enabled
+phoenix-be[195076127] gen 1: serving (recovery took 2.456 ms)
+2026/12/04 12:32:05:22532658: Ham: Entity "mono" with pid: 195076127 died
+2026/12/04 12:32:05:24297784: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195080223] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195080223] gen 1: core reset and enabled
+phoenix-be[195080223] gen 1: serving (recovery took 2.451 ms)
+2026/12/04 12:32:05:322462892: Ham: Entity "mono" with pid: 195080223 died
+2026/12/04 12:32:05:324334574: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195084319] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195084319] gen 1: core reset and enabled
+phoenix-be[195084319] gen 1: serving (recovery took 2.390 ms)
+2026/12/04 12:32:05:623129762: Ham: Entity "mono" with pid: 195084319 died
+2026/12/04 12:32:05:625204214: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195088415] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195088415] gen 1: core reset and enabled
+phoenix-be[195088415] gen 1: serving (recovery took 2.558 ms)
+2026/12/04 12:32:05:923075369: Ham: Entity "mono" with pid: 195088415 died
+2026/12/04 12:32:05:925097104: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195092511] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195092511] gen 1: core reset and enabled
+phoenix-be[195092511] gen 1: serving (recovery took 2.645 ms)
+2026/12/04 12:32:06:222850335: Ham: Entity "mono" with pid: 195092511 died
+2026/12/04 12:32:06:224680081: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195096607] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195096607] gen 1: core reset and enabled
+phoenix-be[195096607] gen 1: serving (recovery took 2.430 ms)
+2026/12/04 12:32:06:522814068: Ham: Entity "mono" with pid: 195096607 died
+2026/12/04 12:32:06:524583694: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195100703] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195100703] gen 1: core reset and enabled
+phoenix-be[195100703] gen 1: serving (recovery took 2.162 ms)
+2026/12/04 12:32:06:822935121: Ham: Entity "mono" with pid: 195100703 died
+2026/12/04 12:32:06:824930023: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195104799] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195104799] gen 1: core reset and enabled
+phoenix-be[195104799] gen 1: serving (recovery took 2.650 ms)
+2026/12/04 12:32:07:122488089: Ham: Entity "mono" with pid: 195104799 died
+2026/12/04 12:32:07:124350745: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195108895] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195108895] gen 1: core reset and enabled
+phoenix-be[195108895] gen 1: serving (recovery took 2.439 ms)
+2026/12/04 12:32:07:422647114: Ham: Entity "mono" with pid: 195108895 died
+2026/12/04 12:32:07:424368575: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195112991] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195112991] gen 1: core reset and enabled
+phoenix-be[195112991] gen 1: serving (recovery took 2.368 ms)
+2026/12/04 12:32:07:722360544: Ham: Entity "mono" with pid: 195112991 died
+2026/12/04 12:32:07:724242011: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195117087] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195117087] gen 1: core reset and enabled
+phoenix-be[195117087] gen 1: serving (recovery took 2.485 ms)
+2026/12/04 12:32:08:22814182: Ham: Entity "mono" with pid: 195117087 died
+2026/12/04 12:32:08:24520934: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195121183] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195121183] gen 1: core reset and enabled
+phoenix-be[195121183] gen 1: serving (recovery took 2.310 ms)
+2026/12/04 12:32:08:322688540: Ham: Entity "mono" with pid: 195121183 died
+2026/12/04 12:32:08:324870327: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195125279] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195125279] gen 1: core reset and enabled
+phoenix-be[195125279] gen 1: serving (recovery took 2.395 ms)
+2026/12/04 12:32:08:622370276: Ham: Entity "mono" with pid: 195125279 died
+2026/12/04 12:32:08:624261863: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195129375] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195129375] gen 1: core reset and enabled
+phoenix-be[195129375] gen 1: serving (recovery took 2.631 ms)
+2026/12/04 12:32:08:923250008: Ham: Entity "mono" with pid: 195129375 died
+2026/12/04 12:32:08:925262403: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195133471] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195133471] gen 1: core reset and enabled
+phoenix-be[195133471] gen 1: serving (recovery took 1.958 ms)
+2026/12/04 12:32:09:223371222: Ham: Entity "mono" with pid: 195133471 died
+2026/12/04 12:32:09:225177471: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195137567] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195137567] gen 1: core reset and enabled
+phoenix-be[195137567] gen 1: serving (recovery took 2.328 ms)
+2026/12/04 12:32:09:523716354: Ham: Entity "mono" with pid: 195137567 died
+2026/12/04 12:32:09:525302968: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195141663] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195141663] gen 1: core reset and enabled
+phoenix-be[195141663] gen 1: serving (recovery took 2.968 ms)
+2026/12/04 12:32:09:824077567: Ham: Entity "mono" with pid: 195141663 died
+2026/12/04 12:32:09:825889507: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195145759] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195145759] gen 1: core reset and enabled
+phoenix-be[195145759] gen 1: serving (recovery took 2.719 ms)
+2026/12/04 12:32:10:122714600: Ham: Entity "mono" with pid: 195145759 died
+2026/12/04 12:32:10:124770494: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195149855] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195149855] gen 1: core reset and enabled
+phoenix-be[195149855] gen 1: serving (recovery took 2.572 ms)
+2026/12/04 12:32:10:422822225: Ham: Entity "mono" with pid: 195149855 died
+2026/12/04 12:32:10:424477800: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195153951] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195153951] gen 1: core reset and enabled
+phoenix-be[195153951] gen 1: serving (recovery took 2.562 ms)
+2026/12/04 12:32:10:723638445: Ham: Entity "mono" with pid: 195153951 died
+2026/12/04 12:32:10:725259368: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195158047] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195158047] gen 1: core reset and enabled
+phoenix-be[195158047] gen 1: serving (recovery took 2.226 ms)
+2026/12/04 12:32:11:22997191: Ham: Entity "mono" with pid: 195158047 died
+2026/12/04 12:32:11:24632639: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195162143] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195162143] gen 1: core reset and enabled
+phoenix-be[195162143] gen 1: serving (recovery took 2.649 ms)
+2026/12/04 12:32:11:323310026: Ham: Entity "mono" with pid: 195162143 died
+2026/12/04 12:32:11:325265467: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195166239] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195166239] gen 1: core reset and enabled
+phoenix-be[195166239] gen 1: serving (recovery took 2.869 ms)
+2026/12/04 12:32:11:623583356: Ham: Entity "mono" with pid: 195166239 died
+2026/12/04 12:32:11:625419901: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195170335] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195170335] gen 1: core reset and enabled
+phoenix-be[195170335] gen 1: serving (recovery took 2.163 ms)
+=== [2026-12-04 12:25:45] set-up: phoenix
+phoenix-ham: HAM now runs and restarts '/tmp/phoenix-be -u0 -c0' as entity phoenix-be
+phoenix-harness: mode phoenix, 20000 frames each way at 2500/s (FD 64 bytes), 40 kills every 300 ms after 1000 ms
+kills delivered: 34
+run ids 0x11d/0x21d; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 20000 of 20000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+backend: restarts during run 34, generation 35, rx_lost 0, rx_resumed 9, tx_recovered_tok 3, tx_resent 0, overruns 0, core_resets 1, last recovery 4.253 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+RESULT setup=phoenix sup=ham rx mode=phoenix sent=20000 delivered=20000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=10.06 gap_mean_ms=6.59
+RESULT setup=phoenix sup=ham tx mode=phoenix sent=20000 delivered=20000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.61 gap_mean_ms=0.36
+LATENCY setup=phoenix sup=ham rx normal n=16906 min_us=496.7 p50_us=742.0 p99_us=6548.3 p999_us=9617.0 max_us=11173.9 mean_us=1177.5 sd_us=1273.4
+LATENCY setup=phoenix sup=ham rx after_kill n=3094 min_us=543.2 p50_us=7588.1 p99_us=10846.4 p999_us=10952.1 max_us=11030.5 mean_us=6060.7 sd_us=3511.0
+LATENCY setup=phoenix sup=ham tx normal n=17000 min_us=733.5 p50_us=1340.7 p99_us=1762.9 p999_us=9114.4 max_us=11022.2 mean_us=1368.6 sd_us=464.1
+LATENCY setup=phoenix sup=ham tx after_kill n=3000 min_us=852.5 p50_us=2142.7 p99_us=9572.5 p999_us=10452.5 max_us=10721.5 mean_us=3423.3 sd_us=2485.7
+=== [2026-12-04 12:26:01] driver log for phoenix:
+phoenix-fe[195059743] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195059743] gen 1: core reset and enabled
+phoenix-be[195059743] gen 1: serving (recovery took 2.458 ms)
+2026/12/04 12:32:03:822096371: Ham: Entity "mono" with pid: 195059743 died
+2026/12/04 12:32:03:823732618: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195063839] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195063839] gen 1: core reset and enabled
+phoenix-be[195063839] gen 1: serving (recovery took 1.783 ms)
+2026/12/04 12:32:04:129347078: Ham: Entity "mono" with pid: 195063839 died
+2026/12/04 12:32:04:131183112: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195067935] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195067935] gen 1: core reset and enabled
+phoenix-be[195067935] gen 1: serving (recovery took 2.105 ms)
+2026/12/04 12:32:04:422529567: Ham: Entity "mono" with pid: 195067935 died
+2026/12/04 12:32:04:424163447: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195072031] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195072031] gen 1: core reset and enabled
+phoenix-be[195072031] gen 1: serving (recovery took 2.145 ms)
+2026/12/04 12:32:04:722561263: Ham: Entity "mono" with pid: 195072031 died
+2026/12/04 12:32:04:724374949: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195076127] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195076127] gen 1: core reset and enabled
+phoenix-be[195076127] gen 1: serving (recovery took 2.456 ms)
+2026/12/04 12:32:05:22532658: Ham: Entity "mono" with pid: 195076127 died
+2026/12/04 12:32:05:24297784: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195080223] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195080223] gen 1: core reset and enabled
+phoenix-be[195080223] gen 1: serving (recovery took 2.451 ms)
+2026/12/04 12:32:05:322462892: Ham: Entity "mono" with pid: 195080223 died
+2026/12/04 12:32:05:324334574: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195084319] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195084319] gen 1: core reset and enabled
+phoenix-be[195084319] gen 1: serving (recovery took 2.390 ms)
+2026/12/04 12:32:05:623129762: Ham: Entity "mono" with pid: 195084319 died
+2026/12/04 12:32:05:625204214: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195088415] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195088415] gen 1: core reset and enabled
+phoenix-be[195088415] gen 1: serving (recovery took 2.558 ms)
+2026/12/04 12:32:05:923075369: Ham: Entity "mono" with pid: 195088415 died
+2026/12/04 12:32:05:925097104: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195092511] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195092511] gen 1: core reset and enabled
+phoenix-be[195092511] gen 1: serving (recovery took 2.645 ms)
+2026/12/04 12:32:06:222850335: Ham: Entity "mono" with pid: 195092511 died
+2026/12/04 12:32:06:224680081: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195096607] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195096607] gen 1: core reset and enabled
+phoenix-be[195096607] gen 1: serving (recovery took 2.430 ms)
+2026/12/04 12:32:06:522814068: Ham: Entity "mono" with pid: 195096607 died
+2026/12/04 12:32:06:524583694: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195100703] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195100703] gen 1: core reset and enabled
+phoenix-be[195100703] gen 1: serving (recovery took 2.162 ms)
+2026/12/04 12:32:06:822935121: Ham: Entity "mono" with pid: 195100703 died
+2026/12/04 12:32:06:824930023: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195104799] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195104799] gen 1: core reset and enabled
+phoenix-be[195104799] gen 1: serving (recovery took 2.650 ms)
+2026/12/04 12:32:07:122488089: Ham: Entity "mono" with pid: 195104799 died
+2026/12/04 12:32:07:124350745: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195108895] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195108895] gen 1: core reset and enabled
+phoenix-be[195108895] gen 1: serving (recovery took 2.439 ms)
+2026/12/04 12:32:07:422647114: Ham: Entity "mono" with pid: 195108895 died
+2026/12/04 12:32:07:424368575: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195112991] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195112991] gen 1: core reset and enabled
+phoenix-be[195112991] gen 1: serving (recovery took 2.368 ms)
+2026/12/04 12:32:07:722360544: Ham: Entity "mono" with pid: 195112991 died
+2026/12/04 12:32:07:724242011: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195117087] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195117087] gen 1: core reset and enabled
+phoenix-be[195117087] gen 1: serving (recovery took 2.485 ms)
+2026/12/04 12:32:08:22814182: Ham: Entity "mono" with pid: 195117087 died
+2026/12/04 12:32:08:24520934: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195121183] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195121183] gen 1: core reset and enabled
+phoenix-be[195121183] gen 1: serving (recovery took 2.310 ms)
+2026/12/04 12:32:08:322688540: Ham: Entity "mono" with pid: 195121183 died
+2026/12/04 12:32:08:324870327: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195125279] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195125279] gen 1: core reset and enabled
+phoenix-be[195125279] gen 1: serving (recovery took 2.395 ms)
+2026/12/04 12:32:08:622370276: Ham: Entity "mono" with pid: 195125279 died
+2026/12/04 12:32:08:624261863: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195129375] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195129375] gen 1: core reset and enabled
+phoenix-be[195129375] gen 1: serving (recovery took 2.631 ms)
+2026/12/04 12:32:08:923250008: Ham: Entity "mono" with pid: 195129375 died
+2026/12/04 12:32:08:925262403: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195133471] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195133471] gen 1: core reset and enabled
+phoenix-be[195133471] gen 1: serving (recovery took 1.958 ms)
+2026/12/04 12:32:09:223371222: Ham: Entity "mono" with pid: 195133471 died
+2026/12/04 12:32:09:225177471: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195137567] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195137567] gen 1: core reset and enabled
+phoenix-be[195137567] gen 1: serving (recovery took 2.328 ms)
+2026/12/04 12:32:09:523716354: Ham: Entity "mono" with pid: 195137567 died
+2026/12/04 12:32:09:525302968: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195141663] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195141663] gen 1: core reset and enabled
+phoenix-be[195141663] gen 1: serving (recovery took 2.968 ms)
+2026/12/04 12:32:09:824077567: Ham: Entity "mono" with pid: 195141663 died
+2026/12/04 12:32:09:825889507: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195145759] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195145759] gen 1: core reset and enabled
+phoenix-be[195145759] gen 1: serving (recovery took 2.719 ms)
+2026/12/04 12:32:10:122714600: Ham: Entity "mono" with pid: 195145759 died
+2026/12/04 12:32:10:124770494: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195149855] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195149855] gen 1: core reset and enabled
+phoenix-be[195149855] gen 1: serving (recovery took 2.572 ms)
+2026/12/04 12:32:10:422822225: Ham: Entity "mono" with pid: 195149855 died
+2026/12/04 12:32:10:424477800: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195153951] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195153951] gen 1: core reset and enabled
+phoenix-be[195153951] gen 1: serving (recovery took 2.562 ms)
+2026/12/04 12:32:10:723638445: Ham: Entity "mono" with pid: 195153951 died
+2026/12/04 12:32:10:725259368: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195158047] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195158047] gen 1: core reset and enabled
+phoenix-be[195158047] gen 1: serving (recovery took 2.226 ms)
+2026/12/04 12:32:11:22997191: Ham: Entity "mono" with pid: 195158047 died
+2026/12/04 12:32:11:24632639: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195162143] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195162143] gen 1: core reset and enabled
+phoenix-be[195162143] gen 1: serving (recovery took 2.649 ms)
+2026/12/04 12:32:11:323310026: Ham: Entity "mono" with pid: 195162143 died
+2026/12/04 12:32:11:325265467: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195166239] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195166239] gen 1: core reset and enabled
+phoenix-be[195166239] gen 1: serving (recovery took 2.869 ms)
+2026/12/04 12:32:11:623583356: Ham: Entity "mono" with pid: 195166239 died
+2026/12/04 12:32:11:625419901: Ham: Restarted: /tmp/ctucan-mono -u0
+phoenix-fe[195170335] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[195170335] gen 1: core reset and enabled
+phoenix-be[195170335] gen 1: serving (recovery took 2.163 ms)
+2026/12/04 12:32:14:318926705: Ham: Detach Other Request: mono
+2026/12/04 12:32:14:319350995: Ham: Deleting mono
+2026/12/04 12:32:14:341715523: Ham: Detach Other Request: phoenix-be
+2026/12/04 12:32:14:342336531: Ham: Detach Other Failed: phoenix-be
+2026/12/04 12:32:15:616372131: Ham: Attach Other Entity Request: phoenix-be
+2026/12/04 12:32:15:617991309: Ham: Attached Other Entity: phoenix-be
+2026/12/04 12:32:15:618278159: Ham: Condition Add Request: phoenix-be/death
+2026/12/04 12:32:15:618764194: Ham: Condition Added: phoenix-be/death
+2026/12/04 12:32:15:619117515: Ham: Action Restart Add Request: phoenix-be/death/restart
+2026/12/04 12:32:15:619372186: Ham: Action Restart Added: phoenix-be/death/restart
+phoenix-be[1953751352026/12/04 12:32:15:621330414]:  gHam: Ren 1: eceivedc oprrocess Dee ath Pulse codre 3e
+s2026/12/04 12:32:15:621798411et an:d Ham: Proces es Pid 195334171 diend
+abled
+phoenix-be[195375135] gen 1: serving (recovery took 3.208 ms)
+2026/12/04 12:32:18:677088957: Ham: Entity "phoenix-be" with pid: 195375135 died
+2026/12/04 12:32:18:679003990: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195457055] gen 2: core already enabled: recovering without reset (FIFO holds 19 frame(s))
+phoenix-be[195457055] gen 2: serving (recovery took 2.901 ms)
+2026/12/04 12:32:18:976770499: Ham: Entity "phoenix-be" with pid: 195457055 died
+2026/12/04 12:32:18:978571720: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195461151] gen 3: core already enabled: recovering without reset (FIFO holds 20 frame(s))
+phoenix-be[195461151] gen 3: resuming a frame cut after 5 word(s) (last word already in staging)
+phoenix-be[195461151] gen 3: serving (recovery took 4.462 ms)
+2026/12/04 12:32:19:276720846: Ham: Entity "phoenix-be" with pid: 195461151 died
+2026/12/04 12:32:19:278209925: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195465247] gen 4: core already enabled: recovering without reset (FIFO holds 17 frame(s))
+phoenix-be[195465247] gen 4: serving (recovery took 2.615 ms)
+2026/12/04 12:32:19:576207596: Ham: Entity "phoenix-be" with pid: 195465247 died
+2026/12/04 12:32:19:577769389: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195469343] gen 5: core already enabled: recovering without reset (FIFO holds 16 frame(s))
+phoenix-be[195469343] gen 5: serving (recovery took 2.423 ms)
+2026/12/04 12:32:19:876883844: Ham: Entity "phoenix-be" with pid: 195469343 died
+2026/12/04 12:32:19:878409800: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195473439] gen 6: core already enabled: recovering without reset (FIFO holds 17 frame(s))
+phoenix-be[195473439] gen 6: serving (recovery took 2.594 ms)
+2026/12/04 12:32:20:176297811: Ham: Entity "phoenix-be" with pid: 195473439 died
+2026/12/04 12:32:20:177646624: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195477535] gen 7: core already enabled: recovering without reset (FIFO holds 16 frame(s))
+phoenix-be[195477535] gen 7: serving (recovery took 2.659 ms)
+2026/12/04 12:32:20:476521820: Ham: Entity "phoenix-be" with pid: 195477535 died
+2026/12/04 12:32:20:478302727: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195481631] gen 8: core already enabled: recovering without reset (FIFO holds 17 frame(s))
+phoenix-be[195481631] gen 8: serving (recovery took 2.850 ms)
+2026/12/04 12:32:20:776644102: Ham: Entity "phoenix-be" with pid: 195481631 died
+2026/12/04 12:32:20:778229616: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195485727] gen 9: core already enabled: recovering without reset (FIFO holds 17 frame(s))
+phoenix-be[195485727] gen 9: resuming a frame cut after 20 word(s) (last word already in staging)
+phoenix-be[195485727] gen 9: serving (recovery took 3.983 ms)
+2026/12/04 12:32:21:76689570: Ham: Entity "phoenix-be" with pid: 195485727 died
+2026/12/04 12:32:21:78247686: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195489823] gen 10: core already enabled: recovering without reset (FIFO holds 16 frame(s))
+phoenix-be[195489823] gen 10: serving (recovery took 2.666 ms)
+2026/12/04 12:32:21:376530883: Ham: Entity "phoenix-be" with pid: 195489823 died
+2026/12/04 12:32:21:378186221: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195493919] gen 11: core already enabled: recovering without reset (FIFO holds 17 frame(s))
+phoenix-be[195493919] gen 11: serving (recovery took 2.781 ms)
+2026/12/04 12:32:21:676596292: Ham: Entity "phoenix-be" with pid: 195493919 died
+2026/12/04 12:32:21:678098041: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195498015] gen 12: core already enabled: recovering without reset (FIFO holds 16 frame(s))
+phoenix-be[195498015] gen 12: phoenix-be[195498015] gen 12: serving (recovery took 2.624 ms)TX seq 10000 was sent before the crash: marked done, not resent
+
+2026/12/04 12:32:21:976444520: Ham: Entity "phoenix-be" with pid: 195498015 died
+2026/12/04 12:32:21:978200659: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195502111] gen 13: core already enabled: recovering without reset (FIFO holds 17 frame(s))
+phoenix-be[195502111] gen 13: serving (recovery took 2.355 ms)
+2026/12/04 12:32:22:276555580: Ham: Entity "phoenix-be" with pid: 195502111 died
+2026/12/04 12:32:22:278265412: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195506207] gen 14: core already enabled: recovering without reset (FIFO holds 16 frame(s))
+phoenix-be[195506207] gen 14: serving (recovery took 3.066 ms)
+2026/12/04 12:32:22:576615388: Ham: Entity "phoenix-be" with pid: 195506207 died
+2026/12/04 12:32:22:578408243: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195510303] gen 15: core already enabled: recovering without reset (FIFO holds 16 frame(s))
+phoenix-be[195510303] gen 15: serving (recovery took 2.779 ms)
+2026/12/04 12:32:22:876684129: Ham: Entity "phoenix-be" with pid: 195510303 died
+2026/12/04 12:32:22:878298181: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195514399] gen 16: core already enabled: recovering without reset (FIFO holds 15 frame(s))
+phoenix-be[195514399] gen 16: phoenix-be[195514399] gen 16: serving (recovery took 2.646 ms)TX seq 13000 was sent before the crash: marked done, not resent
+
+2026/12/04 12:32:23:176826057: Ham: Entity "phoenix-be" with pid: 195514399 died
+2026/12/04 12:32:23:178445642: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195518495] gen 17: core already enabled: recovering without reset (FIFO holds 17 frame(s))
+phoenix-be[195518495] gen 17: serving (recovery took 2.922 ms)
+2026/12/04 12:32:23:476511761: Ham: Entity "phoenix-be" with pid: 195518495 died
+2026/12/04 12:32:23:478085976: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195522591] gen 18: core already enabled: recovering without reset (FIFO holds 17 frame(s))
+phoenix-be[195522591] gen 18: resuming a frame cut after 5 word(s) (last word already in staging)
+phoenix-be[195522591] gen 18: serving (recovery took 4.194 ms)
+2026/12/04 12:32:23:776405844: Ham: Entity "phoenix-be" with pid: 195522591 died
+2026/12/04 12:32:23:778000883: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195526687] gen 19: core already enabled: recovering without reset (FIFO holds 17 frame(s))
+phoenix-be[195526687] gen 19: serving (recovery took 2.841 ms)
+2026/12/04 12:32:24:76751587: Ham: Entity "phoenix-be" with pid: 195526687 died
+2026/12/04 12:32:24:78201961: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195530783] gen 20: core already enabled: recovering without reset (FIFO holds 15 frame(s))
+phoenix-be[195530783] gen 20: phoenix-be[195530783] gen 20: serving (recovery took 2.858 ms)TX seq 16000 was sent before the crash: marked done, not resent
+
+2026/12/04 12:32:24:375971137: Ham: Entity "phoenix-be" with pid: 195530783 died
+2026/12/04 12:32:24:377491188: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195534879] gen 21: core already enabled: recovering without reset (FIFO holds 13 frame(s))
+phoenix-be[195534879] gen 21: serving (recovery took 2.695 ms)
+2026/12/04 12:32:24:676683584: Ham: Entity "phoenix-be" with pid: 195534879 died
+2026/12/04 12:32:24:678220322: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195538975] gen 22: core already enabled: recovering without reset (FIFO holds 14 frame(s))
+phoenix-be[195538975] gen 22: serving (recovery took 2.479 ms)
+2026/12/04 12:32:24:976647185: Ham: Entity "phoenix-be" with pid: 195538975 died
+2026/12/04 12:32:24:978322535: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195543071] gen 23: core already enabled: recovering without reset (FIFO holds 17 frame(s))
+phoenix-be[195543071] gen 23: serving (recovery took 2.585 ms)
+2026/12/04 12:32:25:276583497: Ham: Entity "phoenix-be" with pid: 195543071 died
+2026/12/04 12:32:25:278210270: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195547167] gen 24: core already enabled: recovering without reset (FIFO holds 17 frame(s))
+phoenix-be[195547167] gen 24: serving (recovery took 2.884 ms)
+2026/12/04 12:32:25:576500594: Ham: Entity "phoenix-be" with pid: 195547167 died
+2026/12/04 12:32:25:578116076: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195551263] gen 25: core already enabled: recovering without reset (FIFO holds 16 frame(s))
+phoenix-be[195551263] gen 25: serving (recovery took 2.350 ms)
+2026/12/04 12:32:25:876862057: Ham: Entity "phoenix-be" with pid: 195551263 died
+2026/12/04 12:32:25:878544529: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195555359] gen 26: core already enabled: recovering without reset (FIFO holds 22 frame(s))
+phoenix-be[195555359] gen 26: resuming a frame cut after 1 word(s) (last word already in staging)
+phoenix-be[195555359] gen 26: serving (recovery took 4.240 ms)
+2026/12/04 12:32:26:176947708: Ham: Entity "phoenix-be" with pid: 195555359 died
+2026/12/04 12:32:26:178833152: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195559455] gen 27: core already enabled: recovering without reset (FIFO holds 20 frame(s))
+phoenix-be[195559455] gen 27: serving (recovery took 2.928 ms)
+2026/12/04 12:32:26:476710410: Ham: Entity "phoenix-be" with pid: 195559455 died
+2026/12/04 12:32:26:478341294: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195563551] gen 28: core already enabled: recovering without reset (FIFO holds 21 frame(s))
+phoenix-be[195563551] gen 28: resuming a frame cut after 6 word(s) (last word already in staging)
+phoenix-be[195563551] gen 28: serving (recovery took 4.378 ms)
+2026/12/04 12:32:26:776777891: Ham: Entity "phoenix-be" with pid: 195563551 died
+2026/12/04 12:32:26:778369552: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195567647] gen 29: core already enabled: recovering without reset (FIFO holds 20 frame(s))
+phoenix-be[195567647] gen 29: resuming a frame cut after 14 word(s) (last word already in staging)
+phoenix-be[195567647] gen 29: serving (recovery took 4.218 ms)
+2026/12/04 12:32:27:76822358: Ham: Entity "phoenix-be" with pid: 195567647 died
+2026/12/04 12:32:27:78498894: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195571743] gen 30: core already enabled: recovering without reset (FIFO holds 21 frame(s))
+phoenix-be[195571743] gen 30: serving (recovery took 2.806 ms)
+2026/12/04 12:32:27:376549581: Ham: Entity "phoenix-be" with pid: 195571743 died
+2026/12/04 12:32:27:378031221: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195575839] gen 31: core already enabled: recovering without reset (FIFO holds 19 frame(s))
+phoenix-be[195575839] gen 31: resuming a frame cut after 15 word(s) (last word already in staging)
+phoenix-be[195575839] gen 31: serving (recovery took 4.486 ms)
+2026/12/04 12:32:27:677311974: Ham: Entity "phoenix-be" with pid: 195575839 died
+2026/12/04 12:32:27:678886653: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195579935] gen 32: core already enabled: recovering without reset (FIFO holds 23 frame(s))
+phoenix-be[195579935] gen 32: resuming a frame cut after 20 word(s) (last word already in staging)
+phoenix-be[195579935] gen 32: serving (recovery took 4.056 ms)
+2026/12/04 12:32:27:976909589: Ham: Entity "phoenix-be" with pid: 195579935 died
+2026/12/04 12:32:27:978663360: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195584031] gen 33: core already enabled: recovering without reset (FIFO holds 20 frame(s))
+phoenix-be[195584031] gen 33: serving (recovery took 2.770 ms)
+2026/12/04 12:32:28:276929456: Ham: Entity "phoenix-be" with pid: 195584031 died
+2026/12/04 12:32:28:278650190: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195588127] gen 34: core already enabled: recovering without reset (FIFO holds 22 frame(s))
+phoenix-be[195588127] gen 34: serving (recovery took 2.836 ms)
+2026/12/04 12:32:28:577074706: Ham: Entity "phoenix-be" with pid: 195588127 died
+2026/12/04 12:32:28:578919107: Ham: Restarted: /tmp/phoenix-be -u0 -c0
+phoenix-be[195592223] gen 35: core already enabled: recovering without reset (FIFO holds 22 frame(s))
+phoenix-be[195592223] gen 35: resuming a frame cut after 8 word(s) (last word already in staging)
+phoenix-be[195592223] gen 35: serving (recovery took 4.253 ms)
+=== [2026-12-04 12:26:02] summary
+RESULT setup=none sup=ham rx mode=mono sent=20000 delivered=1413 lost=18587 duplicated=0 corrupt=0 client_errors=1 gap_max_ms=0.00 gap_mean_ms=0.00
+RESULT setup=none sup=ham tx mode=mono sent=20000 delivered=2516 lost=17484 duplicated=0 corrupt=0 client_errors=1 gap_max_ms=0.31 gap_mean_ms=0.31
+LATENCY setup=none sup=ham rx normal n=1413 min_us=492.8 p50_us=689.8 p99_us=1024.8 p999_us=1128.9 max_us=1251.6 mean_us=707.7 sd_us=101.8
+LATENCY setup=none sup=ham rx after_kill n=0
+LATENCY setup=none sup=ham tx normal n=2516 min_us=647.5 p50_us=1451.2 p99_us=70801.4 p999_us=73414.3 max_us=73784.7 mean_us=10414.1 sd_us=18815.6
+LATENCY setup=none sup=ham tx after_kill n=0
+RESULT setup=restart sup=ham rx mode=mono sent=20000 delivered=19356 lost=644 duplicated=0 corrupt=0 client_errors=34 gap_max_ms=10.42 gap_mean_ms=8.68
+RESULT setup=restart sup=ham tx mode=mono sent=20000 delivered=19968 lost=32 duplicated=0 corrupt=0 client_errors=24 gap_max_ms=0.90 gap_mean_ms=0.48
+LATENCY setup=restart sup=ham rx normal n=16895 min_us=513.6 p50_us=728.5 p99_us=1072.1 p999_us=1795.3 max_us=5559.2 mean_us=757.2 sd_us=150.8
+LATENCY setup=restart sup=ham rx after_kill n=2461 min_us=540.9 p50_us=853.9 p99_us=2915.3 p999_us=3132.0 max_us=3206.8 mean_us=1231.1 sd_us=682.3
+LATENCY setup=restart sup=ham tx normal n=16968 min_us=776.7 p50_us=1371.4 p99_us=1811.9 p999_us=8642.2 max_us=10213.8 mean_us=1390.0 sd_us=393.9
+LATENCY setup=restart sup=ham tx after_kill n=3000 min_us=860.8 p50_us=1862.8 p99_us=8631.3 p999_us=9564.9 max_us=9927.8 mean_us=3302.2 sd_us=2370.2
+RESULT setup=phoenix sup=ham rx mode=phoenix sent=20000 delivered=20000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=10.06 gap_mean_ms=6.59
+RESULT setup=phoenix sup=ham tx mode=phoenix sent=20000 delivered=20000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.61 gap_mean_ms=0.36
+LATENCY setup=phoenix sup=ham rx normal n=16906 min_us=496.7 p50_us=742.0 p99_us=6548.3 p999_us=9617.0 max_us=11173.9 mean_us=1177.5 sd_us=1273.4
+LATENCY setup=phoenix sup=ham rx after_kill n=3094 min_us=543.2 p50_us=7588.1 p99_us=10846.4 p999_us=10952.1 max_us=11030.5 mean_us=6060.7 sd_us=3511.0
+LATENCY setup=phoenix sup=ham tx normal n=17000 min_us=733.5 p50_us=1340.7 p99_us=1762.9 p999_us=9114.4 max_us=11022.2 mean_us=1368.6 sd_us=464.1
+LATENCY setup=phoenix sup=ham tx after_kill n=3000 min_us=852.5 p50_us=2142.7 p99_us=9572.5 p999_us=10452.5 max_us=10721.5 mean_us=3423.3 sd_us=2485.7
+=== [2026-12-04 12:26:02] back-end recovery times (start to serving)
+recoveries=135 min_ms=1.783 median_ms=2.615 max_ms=5.057
