@@ -1,0 +1,106 @@
+# Phoenix and a safety argument
+
+**Phoenix is not safety certified, and this page is not a safety case.** It runs on the standard
+QNX SDP 8.0, it was tested only on QEMU's CTU CAN FD model, and no assessor has looked at it. This
+page shows how the design maps to the questions a functional-safety engineer would ask (ISO 26262
+vocabulary), and gives the numbers we measured, so someone building a real system can see what
+they would still have to do.
+
+## 1. Freedom from interference between the front end and the back end
+
+The split ([DESIGN.md › The split](DESIGN.md#the-split)) is meant to keep a fault in one part from
+spreading to the other.
+
+**Spatial (memory):**
+- `phoenix-fe` and `phoenix-be` are separate processes with separate address spaces. A wild pointer
+  in one can't write to the other's memory.
+- Under [`config/phoenix-secpol.txt`](../config/phoenix-secpol.txt) the front end's type `phx_fe_t`
+  has no hardware ability at all: no I/O privity, no interrupts, no physical memory. A bug in its
+  client-message parsing can't reach the controller. The back end drops its own hardware abilities
+  after set-up by switching to a derived type
+  ([DESIGN.md › Least privilege](DESIGN.md#least-privilege-a-qnx-security-policy)).
+- The front end checks every client message: data length clamped to 64, and the declared size
+  clamped to the size actually received (a bug the fuzzer review found).
+
+**The one shared channel is the shared-memory object** `/phoenix-can<N>` (mode 0600, created by the
+front end). Each side reads what the other writes, so each must treat it as untrusted:
+
+| direction | what is read | how it is bounded |
+|---|---|---|
+| front end → back end | TX frames | the back end maps the length through the DLC table (at most 64 bytes); ring indices are taken modulo the ring size |
+| back end → front end | RX frames, client queue | the front end clamps the frame length to 64 before copying it into a client message (added while writing this page); ring indices are taken modulo the ring size |
+| back end → front end | counters, health | copied as numbers; a wrong value gives a wrong report, not a memory fault |
+
+**Gaps (not closed):**
+- The fuzzer ([DESIGN.md › Fuzzing](DESIGN.md#fuzzing-the-front-end-scriptsfuzzsh-toolsphoenix-fuzzc))
+  attacks the client devctl path, **not** the shared-memory contents. A shared-memory fuzzer is the
+  next test to write.
+- A back end that is corrupting memory can still hand the front end wrong frame contents or a wrong
+  sequence position. Phoenix can't tell a wrong payload from a right one. That is the job of
+  end-to-end protection in the application (a counter plus CRC per message, as in AUTOSAR E2E). The
+  test harness checks exactly that on every frame, and every result on the other pages includes it.
+
+**Temporal (CPU time):** the back end runs at priority 10. In the kernel-trace test, four busy loops
+at priority 9 (one per CPU) did not stretch recovery
+([DESIGN.md › Kernel trace](DESIGN.md#kernel-trace-proof-of-bounded-recovery)). That covers
+lower-priority load only. Phoenix doesn't use adaptive partitioning, so a runaway thread at the same
+or higher priority could still starve it. CPU budgets would be the next step.
+
+## 2. Fault model
+
+| fault | how it is detected | reaction | measured result (QEMU) |
+|---|---|---|---|
+| back end crashes (any signal, any point) | QPLMS sees the process die | restart at once, no controller reset, resume from shared memory | 0 lost / 0 dup / 0 corrupt over 1173 kills at 7 exact windows and 836 random ones |
+| back end hangs (RX or TX side stuck) | progress-only heartbeat stops; QPLMS misses 2 × 100 ms | SIGKILL, then the same restart | 0 lost / 0 dup |
+| controller wedged (TX never completes) | 1 s hardware-wait budget runs out, twice | restart, then controller reset, then alarm (QPLMS FAULT) | one wedge: 0 TX lost; permanent wedge: alarm after 3 resets, RX keeps flowing |
+| poison frame (crashes every back end that handles it) | crash-loop guard: back ends keep dying in the same direction with no progress past a snapshot (`-p`, default 3) | drop that one frame, log it | the frames before and after it delivered |
+| front end crashes | QPLMS / supervisor | restart; shared memory, queued frames and mailbox IDs kept | RX 0 lost / 0 dup, TX 0 lost / 1 dup; every client sees one error and must reopen |
+
+**Not covered:** bus-off and error-passive handling; a back end that keeps beating while doing the
+wrong thing (the heartbeat proves progress, not correctness); exactly-once RX off x86; frames sent on
+the bus while the controller is being reset (the reset rung accepts that loss, and E2E flags it);
+faults in QPLMS, procnto or the hypervisor; real-silicon timing.
+
+## 3. Measured recovery times
+
+From fault to serving again, on the QEMU VM:
+
+| fault | detection | reaction | total | source |
+|---|---|---|---|---|
+| crash | QPLMS death notice (inside the total) | restart + recovery | **2.34–7.69 ms** kill → serving, 80 kills, kernel timestamps | `docs/results/trace-20261204-150625.log`, `trace-20261204-152739.log` |
+| hang | 214–225 ms | 1.6–1.9 ms | **214.6–226.4 ms** | `docs/results/hang-20261204-153128.log` |
+| one wedge | 2 × (1 s budget + about 0.2 s) | restarts + 1 controller reset | **TX out up to 2.46 s**, RX unaffected | `docs/results/wedge-20261204-162931.log` |
+
+These are emulated-CPU numbers on a shared host, not a hardware latency claim. The hang time is set
+by QPLMS's monitor interval (100 ms is its documented minimum), not by Phoenix.
+
+## 4. How these numbers would feed a timing budget (illustration only)
+
+ISO 26262 asks that a fault be detected (fault detection time interval, FDTI) and reacted to (fault
+reaction time interval, FRTI) within the fault tolerant time interval (FTTI) of the safety goal it
+could violate: **FDTI + FRTI ≤ FTTI**. The FTTI comes from the vehicle-level hazard analysis, not
+from the driver.
+
+> **Illustration only, numbers made up:** suppose a function that reads a CAN signal has an FTTI
+> of 500 ms, and the application's own E2E timeout needs 100 ms to notice missing messages.
+> - Crash: about 8 ms worst seen. Fits easily, and frames are delivered late rather than lost.
+> - Hang: about 226 ms worst seen. Fits, with about 170 ms left for the rest of the chain.
+> - Wedge: up to 2.46 s of TX outage. **Does not fit.** It would need a shorter hardware-wait budget
+>   and resetting on the first stall (`phoenix-be -e 1`), which we have not tested; or the
+>   application treats a TX outage past its deadline as a fault and goes to its safe state.
+>
+> A function with an FTTI under about 250 ms could not rely on hang detection through QPLMS
+> heartbeats alone, because detection alone takes 2 × 100 ms.
+
+Phoenix makes the crash case short and lossless. It does not remove the need for the application
+to have its own deadline monitoring and safe state.
+
+## 5. What a real safety case would still need
+
+- a safety-certified OS build and toolchain, and a development process to match;
+- tests on real controllers and a real bus, with timing measured there;
+- a shared-memory fuzzer, plus a review of every field one side reads from the other;
+- CPU budgets (adaptive partitioning) for temporal isolation;
+- bus-off and error-state handling;
+- a hazard analysis that sets the FTTIs and the thresholds (stall budget, reset counts), which
+  today are untuned defaults.

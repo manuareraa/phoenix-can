@@ -60,12 +60,16 @@ static void msg_to_frame(const CAN_MSG *m, struct ctu_frame *f)
     memcpy(f->data, m->dat, f->len);
 }
 
+/* The frame comes from shared memory that the back end writes. Treat it as untrusted: a back
+ * end that is corrupting memory must not be able to overflow the front end (freedom from
+ * interference, docs/SAFETY.md). So clamp the length before copying. */
 static void frame_to_msg(const struct ctu_frame *f, CAN_MSG *m)
 {
+    uint8_t n = f->len > sizeof(f->data) ? (uint8_t)sizeof(f->data) : f->len;
     memset(m, 0, sizeof(*m));
     m->mid = f->id;
-    m->len = f->len;
-    memcpy(m->dat, f->data, f->len);
+    m->len = n;
+    memcpy(m->dat, f->data, n);
     m->ext.is_extended_mid = f->ide;
     m->ext.is_remote_frame = f->rtr;
     m->ext.timestamp = (uint32_t)(ph_now_ns() / 1000u);   /* front-end receive time, us */

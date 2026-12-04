@@ -51,12 +51,13 @@ with Phoenix as the worked example. `scripts/template.sh` kills it at every cras
 
 **Not claimed:** real-bus timing; bus-off; a front-end crash being invisible (clients see it);
 exactly-once RX off x86; RX frames sent while the controller is being reset (the reset rung accepts
-that loss, and E2E flags it); any safety certification. Restartable drivers are an old idea (MINIX 3,
+that loss, and E2E flags it); any safety certification ([what that would need](docs/SAFETY.md)). Restartable drivers are an old idea (MINIX 3,
 Nooks). What Phoenix adds is keeping the controller's own state across the restart on QNX, measured
 frame by frame. Full list: [DESIGN.md › Not claimed](docs/DESIGN.md#not-claimed).
 
 Docs: [DESIGN.md](docs/DESIGN.md) (design and every result) · [RUNNING.md](docs/RUNNING.md) (set-up,
 tests, QNX evidence) · [CODELAB.md](docs/CODELAB.md) (make your own driver restartable) ·
+[SAFETY.md](docs/SAFETY.md) (fault model, recovery bounds, freedom from interference; no certification) ·
 [IMPACT.md](docs/IMPACT.md) (why it matters, sources) ·
 [MCP2518FD.md](docs/MCP2518FD.md) (planned Raspberry Pi 5 back end, untested).
 

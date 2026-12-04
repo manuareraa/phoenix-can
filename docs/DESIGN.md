@@ -417,6 +417,9 @@ ENOTTY 52530, EINVAL 10172, EAGAIN 4668, EINTR 969); front end and back end aliv
 generation change, and a 3000-frame exact-delivery run afterwards had 0 lost / 0 dup. Reviewing
 the devctl path while writing the fuzzer found one real bug: the front end trusted the client's declared `nbytes` over the length of
 the message it actually received; it now clamps to `msglen`.
+Writing [SAFETY.md](SAFETY.md) found a second, on the other side: the front end copied an RX frame
+from shared memory using the length stored there, so a back end corrupting memory could overflow a
+client message. It now clamps that length to 64. Shared-memory contents are not fuzzed yet.
 
 ## Crash-point tests (`scripts/crashpoints.sh`)
 
