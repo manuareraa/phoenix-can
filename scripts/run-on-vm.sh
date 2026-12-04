@@ -3,10 +3,11 @@
 # Usage: scripts/run-on-vm.sh <tool-name> [args...]
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; mkdir -p "$ROOT/logs"
-TOOL="$1"; shift || true
+TOOL="${1:?usage: scripts/run-on-vm.sh <tool-name> [args...]}"; shift
 LOG="$ROOT/logs/run-$TOOL-$(date +%Y%m%d-%H%M%S).log"
 exec > >(tee -a "$LOG") 2>&1
-VM_IP="${VM_IP:-$(bash /home/manuareraa/Manu/github/hackathons/qnx-global/setup/vm.sh ip 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+){3}' | head -1)}"
+VM_SH="${VM_SH:-/home/manuareraa/Manu/github/hackathons/qnx-global/setup/vm.sh}"   # path on the workhorse
+VM_IP="${VM_IP:-$(bash "$VM_SH" ip 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+){3}' | head -1)}"
 step(){ echo "=== [$(date '+%F %T')] $*"; }
 step "log: $LOG  vm: ${VM_IP:-?}"
 [ -n "$VM_IP" ] || { echo "FAIL: VM IP unknown (is the VM up?)"; exit 1; }

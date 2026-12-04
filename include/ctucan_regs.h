@@ -4,7 +4,7 @@
  * Written from facts (offsets and bit positions) in the CTU CAN FD datasheet and the
  * behaviour of the QEMU ctucan_pci model. No code was copied.
  * Offsets are bytes from a core's base. Always access registers as 32-bit words:
- * the QEMU model treats a write to any byte of a word as a write to the whole word.
+ * the QEMU model treats a write to any byte of a register as a write to the whole register.
  *
  * SPDX-License-Identifier: Apache-2.0
  */

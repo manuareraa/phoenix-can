@@ -36,9 +36,9 @@ void ctu_close(struct ctu_dev *d);
 uint32_t ctu_rd(volatile uint8_t *core, unsigned off);
 void     ctu_wr(volatile uint8_t *core, unsigned off, uint32_t v);
 
-void ctu_reset(volatile uint8_t *core);                       /* hard reset, leaves core disabled */
+int  ctu_reset(volatile uint8_t *core);                       /* hard reset, leaves core disabled; -1 if RST never clears */
 void ctu_enable(volatile uint8_t *core, bool fd);             /* SETTINGS.ENA (+ MODE.FDE) */
-int  ctu_send(volatile uint8_t *core, const struct ctu_frame *f);  /* 0 ok, -1 no free buffer */
+int  ctu_send(volatile uint8_t *core, const struct ctu_frame *f);  /* 0 queued, -1 no free buffer or core disabled */
 int  ctu_recv(volatile uint8_t *core, struct ctu_frame *f);        /* 1 got frame, 0 empty */
 unsigned ctu_rx_pending(volatile uint8_t *core);
 

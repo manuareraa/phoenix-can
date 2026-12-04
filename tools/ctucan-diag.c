@@ -30,7 +30,7 @@ int main(void)
     struct ctu_frame f = { .id = 0x123, .len = 8, .data = {1, 2, 3, 4, 5, 6, 7, 8} };
     printf("send rc=%d\n", ctu_send(d.core[0], &f));
     dump(&d, "after send on core0");
-    struct ctu_frame g;
+    struct ctu_frame g = {0};
     int got = ctu_recv(d.core[1], &g);
     printf("core1 recv=%d id=%x len=%u d0=%u\n", got, g.id, g.len, got ? g.data[0] : 0);
     ctu_close(&d);

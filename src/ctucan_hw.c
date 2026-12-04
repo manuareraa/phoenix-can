@@ -1,6 +1,8 @@
 /*
  * Phoenix CAN: low-level access to CTU CAN FD cores on QNX 8.0.
  * Clean-room: written from the register facts in include/ctucan_regs.h.
+ * Tested only against QEMU 8.2.2's ctucan_pci model, which ignores bit timing (BTR/BTR_FD)
+ * and sends instantly. Real silicon also needs BTR set and a wait for bus integration.
  * SPDX-License-Identifier: Apache-2.0
  */
 #include <stdio.h>
@@ -60,7 +62,8 @@ int ctu_open(struct ctu_dev *d)
     pci_irq_t irq[2];
     int_t nirq = 2;
     if (pci_device_read_irq(d->hdl, &nirq, irq) == PCI_ERR_OK && nirq > 0) d->irq = (int)irq[0];
-    return d->ncores > 0 ? 0 : -1;
+    if (d->ncores > 0) return 0;
+    fprintf(stderr, "ctu: no CTU CAN FD core answered in BAR1\n");
 
 fail:
     ctu_close(d);
@@ -75,15 +78,20 @@ void ctu_close(struct ctu_dev *d)
     d->irq = -1;
 }
 
-void ctu_reset(volatile uint8_t *core)
+int ctu_reset(volatile uint8_t *core)
 {
     ctu_wr(core, CTU_MODE, CTU_MODE_RST);
     /* The core clears RST itself when the reset is done. */
-    for (int i = 0; i < 1000 && (ctu_rd(core, CTU_MODE) & CTU_MODE_RST); i++) {}
-    /* TX_PRIORITY resets to 0, and a buffer at priority 0 is never picked for sending
-     * (found on the QEMU model). Give all four buffers the same non-zero priority, so the
-     * lowest-numbered ready buffer goes first. */
+    int i;
+    for (i = 0; i < 1000 && (ctu_rd(core, CTU_MODE) & CTU_MODE_RST); i++) {}
+    if (ctu_rd(core, CTU_MODE) & CTU_MODE_RST) return -1;
+    /* TX_PRIORITY is 0 at power-on and RST does not change it. In QEMU 8.2.2's model a
+     * READY buffer whose priority is 0 is never sent (checked on the VM; newer upstream
+     * QEMU changed the pick loop). Give all four buffers the same non-zero priority. With
+     * equal priorities the lowest-numbered READY buffer goes first, so callers that keep
+     * more than one frame in flight must not rely on send order (see ctu_send). */
     ctu_wr(core, CTU_TX_PRIORITY, 0x1111u);
+    return 0;
 }
 
 void ctu_enable(volatile uint8_t *core, bool fd)
@@ -98,6 +106,8 @@ unsigned ctu_rx_pending(volatile uint8_t *core)
 
 int ctu_send(volatile uint8_t *core, const struct ctu_frame *f)
 {
+    /* The core silently ignores TX_COMMAND while disabled, so say so instead of "sent". */
+    if (!(ctu_rd(core, CTU_MODE) & CTU_SET_ENA)) return -1;
     uint32_t st = ctu_rd(core, CTU_TX_STATUS);
     int buf = -1;
     for (int n = 0; n < CTU_TXTB_COUNT && buf < 0; n++) {
@@ -127,7 +137,9 @@ int ctu_send(volatile uint8_t *core, const struct ctu_frame *f)
     ctu_wr(tb, CTU_FRM_TS_U, 0);
     for (unsigned w = 0; w < words; w++) {
         uint32_t v = 0;
-        for (unsigned b = 0; b < 4 && w * 4 + b < len; b++) v |= (uint32_t)f->data[w * 4 + b] << (8 * b);
+        /* Bytes past f->len (FD padding up to the next valid length) are sent as 0. */
+        for (unsigned b = 0; b < 4 && w * 4 + b < len && w * 4 + b < f->len; b++)
+            v |= (uint32_t)f->data[w * 4 + b] << (8 * b);
         ctu_wr(tb, CTU_FRM_DATA + 4 * w, v);
     }
     ctu_wr(core, CTU_TX_COMMAND, CTU_TXC_TXCR | CTU_TXC_TXB(buf));
@@ -150,6 +162,7 @@ int ctu_recv(volatile uint8_t *core, struct ctu_frame *f)
     f->rtr = (ff & CTU_FF_RTR) != 0;
     f->id  = f->ide ? (id & CTU_ID_EXT_MASK) : ((id >> CTU_ID_BASE_SHIFT) & 0x7FFu);
     f->len = ctu_dlc_to_len(CTU_FF_DLC(ff));
+    if (!f->fdf && f->len > 8) f->len = 8;   /* classic DLC 9..15 still means 8 bytes */
 
     for (unsigned w = 0; w + 3 < rw; w++) {
         uint32_t v = ctu_rd(core, CTU_RX_DATA);

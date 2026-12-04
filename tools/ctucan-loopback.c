@@ -6,7 +6,9 @@
  *   sudo ./ctucan-loopback [-n frames] [-i]
  *     -n N   frames per direction (default 1000)
  *     -i     interrupt mode: wait for the RX interrupt (InterruptAttachEvent +
- *            InterruptWait) instead of polling, and report send->wake latency
+ *            InterruptWait) instead of polling. Also prints the send+wake round trip.
+ *            In QEMU the frame and the interrupt arrive inside the sender's TX_COMMAND
+ *            write, so that figure is the cost of ctu_send in a VM, not real IRQ latency.
  *
  * Needs QEMU: -object can-bus,id=cb0 -device ctucan_pci,canbus0=cb0,canbus1=cb0
  * SPDX-License-Identifier: Apache-2.0
@@ -22,23 +24,29 @@
 #include "ctucan_regs.h"
 #include "ctucan_hw.h"
 
-static const uint8_t fd_lens[] = {0, 1, 8, 12, 16, 20, 24, 32, 48, 64};
+/* Every valid FD length. */
+static const uint8_t fd_lens[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 20, 24, 32, 48, 64};
+
+/* Small xorshift so the fields vary independently (no parity coupling between them). */
+static uint32_t mix(uint32_t x) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; return x * 2654435761u; }
 
 static void make_frame(struct ctu_frame *f, unsigned i)
 {
+    uint32_t r = mix(i + 1u), r2 = mix(r);
     memset(f, 0, sizeof(*f));
-    f->fdf = (i % 2) == 1;
-    f->brs = f->fdf && (i % 4) == 1;
-    f->ide = (i % 3) == 0;
-    f->id  = f->ide ? ((0x1234567u + i * 7919u) & CTU_ID_EXT_MASK) : ((0x100u + i) & 0x7FFu);
-    f->len = f->fdf ? fd_lens[i % sizeof(fd_lens)] : (uint8_t)(i % 9);
-    for (unsigned b = 0; b < f->len; b++) f->data[b] = (uint8_t)(i * 31u + b * 7u);
+    f->fdf = (r & 1u) != 0;
+    f->brs = f->fdf && (r & 2u) != 0;
+    f->ide = (r & 4u) != 0;
+    f->rtr = !f->fdf && (r & 0x38u) == 0;              /* about 1 in 16 classic frames */
+    f->id  = f->ide ? (r2 & CTU_ID_EXT_MASK) : (r2 & 0x7FFu);  /* whole 29- and 11-bit ranges */
+    f->len = f->fdf ? fd_lens[(r >> 8) % sizeof(fd_lens)] : (uint8_t)((r >> 8) % 9u);
+    for (unsigned b = 0; b < f->len; b++) f->data[b] = (uint8_t)(mix(r2 + b) >> 7);
 }
 
 static int same(const struct ctu_frame *a, const struct ctu_frame *b)
 {
     return a->id == b->id && a->ide == b->ide && a->fdf == b->fdf && a->brs == b->brs &&
-           a->len == b->len && memcmp(a->data, b->data, a->len) == 0;
+           a->rtr == b->rtr && a->len == b->len && memcmp(a->data, b->data, a->len) == 0;
 }
 
 static int wait_irq(int64_t timeout_ns)
@@ -64,7 +72,7 @@ int main(int argc, char **argv)
            d.ncores, d.irq, n, use_irq ? "interrupt" : "polled");
 
     for (int c = 0; c < 2; c++) {
-        ctu_reset(d.core[c]);
+        if (ctu_reset(d.core[c]) != 0) { printf("FAIL: core%d stuck in reset\n", c); ctu_close(&d); return 1; }
         ctu_wr(d.core[c], CTU_INT_ENA_CLR, CTU_INT_ALL);
         ctu_wr(d.core[c], CTU_INT_STAT, CTU_INT_ALL);
         ctu_enable(d.core[c], true);
@@ -72,11 +80,11 @@ int main(int argc, char **argv)
 
     int iid = -1;
     if (use_irq) {
-        if (d.irq < 0) { printf("FAIL: no IRQ number from PCI\n"); return 1; }
+        if (d.irq < 0) { printf("FAIL: no IRQ number from PCI\n"); ctu_close(&d); return 1; }
         struct sigevent ev;
         SIGEV_INTR_INIT(&ev);
         iid = InterruptAttachEvent(d.irq, &ev, _NTO_INTR_FLAGS_TRK_MSK);
-        if (iid == -1) { printf("FAIL: InterruptAttachEvent(%d): %s\n", d.irq, strerror(errno)); return 1; }
+        if (iid == -1) { printf("FAIL: InterruptAttachEvent(%d): %s\n", d.irq, strerror(errno)); ctu_close(&d); return 1; }
     }
 
     uint64_t cps = SYSPAGE_ENTRY(qtime)->cycles_per_sec;
@@ -84,7 +92,7 @@ int main(int argc, char **argv)
 
     for (int dir = 0; dir < 2; dir++) {
         volatile uint8_t *tx = d.core[dir], *rx = d.core[1 - dir];
-        unsigned ok = 0, bad = 0, lost = 0;
+        unsigned ok = 0, bad = 0, lost = 0, extra = 0, spurious = 0, nwake = 0;
         uint64_t lat_sum = 0, lat_max = 0;
         uint32_t rxctr0 = ctu_rd(rx, CTU_RX_FR_CTR);
         if (use_irq) ctu_wr(rx, CTU_INT_ENA_SET, CTU_INT_RXI);
@@ -97,15 +105,27 @@ int main(int argc, char **argv)
 
             int got = 0;
             if (use_irq) {
-                if (wait_irq(100000000) == -1) { lost++; continue; }   /* 100 ms */
-                uint64_t dt = ClockCycles() - t0;
-                lat_sum += dt; if (dt > lat_max) lat_max = dt;
-                ctu_wr(rx, CTU_INT_STAT, ctu_rd(rx, CTU_INT_STAT));      /* ack in the core */
-                got = ctu_recv(rx, &g);
-                InterruptUnmask(d.irq, iid);
+                /* The line is shared, so a wake must be backed by RXI in this core. Retry a few
+                 * times on spurious wakes; on timeout still unmask, in case the kernel masked
+                 * the line just as the timer fired (otherwise every later wait times out). */
+                for (int tries = 0; tries < 4 && !got; tries++) {
+                    if (wait_irq(100000000) == -1) { InterruptUnmask(d.irq, iid); break; }   /* 100 ms */
+                    uint64_t dt = ClockCycles() - t0;
+                    uint32_t is = ctu_rd(rx, CTU_INT_STAT);
+                    ctu_wr(rx, CTU_INT_STAT, is);                         /* ack in the core */
+                    if (is & CTU_INT_RXI) {
+                        got = ctu_recv(rx, &g);
+                        nwake++; lat_sum += dt; if (dt > lat_max) lat_max = dt;
+                    } else spurious++;
+                    InterruptUnmask(d.irq, iid);
+                }
             } else {
                 for (int spin = 0; spin < 100000 && !(got = ctu_recv(rx, &g)); spin++) {}
             }
+            /* Drain: one frame was sent, so anything else in the FIFO is a stray. Reading it
+             * now keeps a stray from shifting every later comparison by one. */
+            struct ctu_frame junk;
+            while (ctu_recv(rx, &junk)) extra++;
             if (!got) { lost++; continue; }
             if (same(&f, &g)) ok++;
             else {
@@ -116,13 +136,15 @@ int main(int argc, char **argv)
         }
         if (use_irq) ctu_wr(rx, CTU_INT_ENA_CLR, CTU_INT_ALL);
 
-        printf("core%d -> core%d: %u ok, %u bad, %u lost (RX_FR_CTR +%u)\n", dir, 1 - dir, ok, bad, lost,
-               ctu_rd(rx, CTU_RX_FR_CTR) - rxctr0);
-        if (use_irq && ok + bad > 0)
-            printf("  send->IRQ wake: mean %.1f us, max %.1f us\n",
-                   1e6 * (double)lat_sum / (double)(ok + bad) / (double)cps, 1e6 * (double)lat_max / (double)cps);
+        uint32_t rxctr = ctu_rd(rx, CTU_RX_FR_CTR) - rxctr0;
+        unsigned self_rx = ctu_rx_pending(tx);                      /* a core must not hear itself */
+        printf("core%d -> core%d: %u ok, %u bad, %u lost, %u stray, %u spurious wakes (RX_FR_CTR +%u, sender RX %u)\n",
+               dir, 1 - dir, ok, bad, lost, extra, spurious, rxctr, self_rx);
+        if (use_irq && nwake > 0)
+            printf("  send+wake round trip (VM, synchronous model): mean %.1f us, max %.1f us over %u wakes\n",
+                   1e6 * (double)lat_sum / (double)nwake / (double)cps, 1e6 * (double)lat_max / (double)cps, nwake);
         total_ok += ok;
-        total_bad += bad + lost;
+        total_bad += bad + lost + extra + (rxctr != n) + (self_rx != 0);
     }
 
     if (iid != -1) InterruptDetach(iid);
