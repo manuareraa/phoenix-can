@@ -1,0 +1,84 @@
+/*
+ * Phoenix CAN: the shared-memory object between the front end (stable, owns clients) and
+ * the back end (crash-prone, owns the CTU core). See docs/DESIGN.md.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+#ifndef PHOENIX_SHM_H
+#define PHOENIX_SHM_H
+
+#include <stdint.h>
+#include <stdatomic.h>
+#include <semaphore.h>
+#include <string.h>
+#include <time.h>
+#include "ctucan_hw.h"
+
+#define PH_MAGIC     0x50484E58u     /* "PHNX" */
+#define PH_VERSION   1u
+#define PH_RING      1024u           /* entries per ring, power of two */
+#define PH_STAGE_MAX 20u             /* words in the largest frame: 4 header + 16 data */
+
+enum { PH_BE_NONE = 0, PH_BE_RECOVERING = 1, PH_BE_SERVING = 2 };
+
+struct ph_slot {
+    uint64_t         seq;
+    struct ctu_frame f;
+};
+
+struct ph_shm {
+    uint32_t magic, version;
+
+    /* back-end identity */
+    _Atomic uint32_t generation;     /* +1 at every back-end start */
+    _Atomic int32_t  be_pid;
+    _Atomic uint32_t be_state;
+    _Atomic uint64_t be_start_ns, be_ready_ns;   /* CLOCK_MONOTONIC */
+
+    sem_t rx_sem;                    /* back end -> front end: new RX frames */
+    sem_t tx_sem;                    /* front end -> back end: new TX frames */
+
+    /* RX ring: back end produces, front end consumes */
+    _Atomic uint64_t rx_head, rx_tail;
+    struct ph_slot   rx[PH_RING];
+
+    /* TX ring: front end produces, back end consumes */
+    _Atomic uint64_t tx_head, tx_done;
+    struct ph_slot   tx[PH_RING];
+
+    /* TX journal: (seq << 4) | (buf + 1), written before TX_COMMAND; buf+1 == 0 means none */
+    _Atomic uint64_t tx_journal;
+
+    /* RX staging for the frame being read word by word from the FIFO */
+    _Atomic uint32_t st_active;      /* 1 while a frame is being read */
+    _Atomic uint64_t st_seq;         /* rx_head when the read started */
+    _Atomic uint32_t st_start_ptr;   /* RX read pointer when the read started */
+    _Atomic uint32_t st_nwords;      /* words read and stored so far */
+    uint32_t         st_words[PH_STAGE_MAX];
+    _Atomic uint32_t ptr_unit;       /* read-pointer step per word: 4 on QEMU (bytes); 0 = not yet seen */
+
+    /* counters */
+    _Atomic uint64_t c_tx, c_rx, c_overrun, c_rx_lost, c_rx_resumed, c_tx_recovered_tok,
+                     c_tx_resent, c_tx_errors, c_irqs, c_core_resets;
+};
+
+static inline uint64_t ph_now_ns(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
+}
+
+static inline void ph_shm_init(struct ph_shm *s)
+{
+    memset(s, 0, sizeof(*s));
+    s->magic = PH_MAGIC;
+    s->version = PH_VERSION;
+    sem_init(&s->rx_sem, 1, 0);
+    sem_init(&s->tx_sem, 1, 0);
+}
+
+/* Front end: create (or reuse) /phoenix-canN. Back end: open it. NULL on error. */
+struct ph_shm *ph_shm_create(unsigned unit);
+struct ph_shm *ph_shm_open(unsigned unit);
+
+#endif

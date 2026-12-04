@@ -1,0 +1,16 @@
+/*
+ * Phoenix CAN back end. SPDX-License-Identifier: Apache-2.0
+ */
+#ifndef PHOENIX_BE_H
+#define PHOENIX_BE_H
+#include "phoenix_shm.h"
+
+struct be_opts {
+    int core;          /* CTU core index on the card */
+    int reset_always;  /* 1 = behave like a conventional driver: reset the core at every start */
+    int quiet;
+};
+
+int be_run(struct ph_shm *s, const struct be_opts *o);   /* does not return unless it fails */
+
+#endif

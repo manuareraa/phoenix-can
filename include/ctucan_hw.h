@@ -30,7 +30,8 @@ struct ctu_dev {
     int                irq;     /* -1 if unknown */
 };
 
-int  ctu_open(struct ctu_dev *d);            /* find, attach, map; needs root */
+int  ctu_open(struct ctu_dev *d);            /* find, attach (owner), map; needs root */
+int  ctu_open_flags(struct ctu_dev *d, int attach_flags);   /* OWNER|MULTI (on every attach) lets several processes map it */
 void ctu_close(struct ctu_dev *d);
 
 uint32_t ctu_rd(volatile uint8_t *core, unsigned off);
@@ -39,6 +40,7 @@ void     ctu_wr(volatile uint8_t *core, unsigned off, uint32_t v);
 int  ctu_reset(volatile uint8_t *core);                       /* hard reset, leaves core disabled; -1 if RST never clears */
 void ctu_enable(volatile uint8_t *core, bool fd);             /* SETTINGS.ENA (+ MODE.FDE) */
 int  ctu_send(volatile uint8_t *core, const struct ctu_frame *f);  /* 0 queued, -1 no free buffer or core disabled */
+int  ctu_fill(volatile uint8_t *core, int buf, const struct ctu_frame *f); /* write frame into an EMPTY TX buffer, no send; -1 if not EMPTY/disabled */
 int  ctu_recv(volatile uint8_t *core, struct ctu_frame *f);        /* 1 got frame, 0 empty */
 unsigned ctu_rx_pending(volatile uint8_t *core);
 

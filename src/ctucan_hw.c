@@ -26,7 +26,9 @@ uint8_t ctu_len_to_dlc(uint8_t len)
 uint32_t ctu_rd(volatile uint8_t *core, unsigned off) { return *(volatile uint32_t *)(core + off); }
 void ctu_wr(volatile uint8_t *core, unsigned off, uint32_t v) { *(volatile uint32_t *)(core + off) = v; }
 
-int ctu_open(struct ctu_dev *d)
+int ctu_open(struct ctu_dev *d) { return ctu_open_flags(d, pci_attachFlags_e_OWNER); }
+
+int ctu_open_flags(struct ctu_dev *d, int attach_flags)
 {
     memset(d, 0, sizeof(*d));
     d->irq = -1;
@@ -35,7 +37,7 @@ int ctu_open(struct ctu_dev *d)
     if (bdf == PCI_BDF_NONE) { fprintf(stderr, "ctu: device %04x:%04x not found\n", CTU_PCI_VID, CTU_PCI_DID); return -1; }
 
     pci_err_t err;
-    d->hdl = pci_device_attach(bdf, pci_attachFlags_e_OWNER, &err);
+    d->hdl = pci_device_attach(bdf, (pci_attachFlags_t)attach_flags, &err);
     if (d->hdl == NULL) { fprintf(stderr, "ctu: attach: %s\n", pci_strerror(err)); return -1; }
 
     if (ThreadCtl(_NTO_TCTL_IO, 0) == -1) { perror("ctu: ThreadCtl(IO)"); goto fail; }
@@ -104,22 +106,10 @@ unsigned ctu_rx_pending(volatile uint8_t *core)
     return CTU_RXS_FRC(ctu_rd(core, CTU_RX_STATUS));
 }
 
-int ctu_send(volatile uint8_t *core, const struct ctu_frame *f)
+int ctu_fill(volatile uint8_t *core, int buf, const struct ctu_frame *f)
 {
-    /* The core silently ignores TX_COMMAND while disabled, so say so instead of "sent". */
     if (!(ctu_rd(core, CTU_MODE) & CTU_SET_ENA)) return -1;
-    uint32_t st = ctu_rd(core, CTU_TX_STATUS);
-    int buf = -1;
-    for (int n = 0; n < CTU_TXTB_COUNT && buf < 0; n++) {
-        unsigned s = CTU_TXS_STATE(st, n);
-        if (s == CTU_TXS_TOK || s == CTU_TXS_ERR || s == CTU_TXS_ABT) {
-            ctu_wr(core, CTU_TX_COMMAND, CTU_TXC_TXCE | CTU_TXC_TXB(n));   /* hand it back to "empty" */
-            s = CTU_TXS_STATE(ctu_rd(core, CTU_TX_STATUS), n);
-        }
-        if (s == CTU_TXS_ETY) buf = n;
-    }
-    if (buf < 0) return -1;
-
+    if (CTU_TXS_STATE(ctu_rd(core, CTU_TX_STATUS), buf) != CTU_TXS_ETY) return -1;
     uint8_t dlc = ctu_len_to_dlc(f->len);
     uint8_t len = ctu_dlc_to_len(dlc);
     if (!f->fdf && len > 8) { dlc = 8; len = 8; }
@@ -142,6 +132,26 @@ int ctu_send(volatile uint8_t *core, const struct ctu_frame *f)
             v |= (uint32_t)f->data[w * 4 + b] << (8 * b);
         ctu_wr(tb, CTU_FRM_DATA + 4 * w, v);
     }
+    return 0;
+}
+
+int ctu_send(volatile uint8_t *core, const struct ctu_frame *f)
+{
+    /* The core silently ignores TX_COMMAND while disabled, so say so instead of "sent". */
+    if (!(ctu_rd(core, CTU_MODE) & CTU_SET_ENA)) return -1;
+    uint32_t st = ctu_rd(core, CTU_TX_STATUS);
+    int buf = -1;
+    for (int n = 0; n < CTU_TXTB_COUNT && buf < 0; n++) {
+        unsigned s = CTU_TXS_STATE(st, n);
+        if (s == CTU_TXS_TOK || s == CTU_TXS_ERR || s == CTU_TXS_ABT) {
+            ctu_wr(core, CTU_TX_COMMAND, CTU_TXC_TXCE | CTU_TXC_TXB(n));   /* hand it back to "empty" */
+            s = CTU_TXS_STATE(ctu_rd(core, CTU_TX_STATUS), n);
+        }
+        if (s == CTU_TXS_ETY) buf = n;
+    }
+    if (buf < 0) return -1;
+
+    ctu_fill(core, buf, f);
     ctu_wr(core, CTU_TX_COMMAND, CTU_TXC_TXCR | CTU_TXC_TXB(buf));
     return 0;
 }
