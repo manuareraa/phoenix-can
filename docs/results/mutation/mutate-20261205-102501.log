@@ -1,0 +1,761 @@
+
+=== [2026-12-05 10:25:01] log <repo>/logs/mutate-20261205-102501.log  mutants <repo>/ai/mutants-20261205-101452.json  ids: 30  suite: canctl-test fe-stall fe-crash fe-crashpoints poison crashpoints hang fuzz wedge standby compare live-update  per-test timeout 400s  work /tmp/phoenix-mutants-20261205-102501
+
+=== [2026-12-05 10:25:01] baseline: unmutated code through the whole suite
+    base canctl-test exit 0  === [2026-12-05 10:25:12] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    base fe-stall exit 0  === [2026-12-05 10:25:26] RESULT fe-stall: 0 failure(s)
+    base fe-crash exit 0  === [2026-12-05 10:25:42] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    base fe-crashpoints exit 0  === [2026-12-05 10:26:07] RESULT fe-crashpoints: 0 failure(s)
+    base poison exit 0  === [2026-12-05 10:26:32] RESULT poison: 0 failure(s)
+    base crashpoints exit 0  === [2026-12-05 10:27:38] RESULT crashpoints: 28 result line(s), 0 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+    base hang exit 0  === [2026-12-05 10:28:24] RESULT hang (plms): 0 failure(s)
+    base fuzz exit 0  === [2026-12-05 10:28:41] RESULT fuzz: front ends 1, back-end deaths 0, 0 of 4 traffic line(s) inexact
+    base wedge exit 0  === [2026-12-05 10:30:10] RESULT wedge: 0 failure(s)
+    base standby exit 0  === [2026-12-05 10:31:51] RESULT standby: 0 failure(s)
+    base compare exit 0  === [2026-12-05 10:32:38] RESULT compare: phoenix 0 of 4 line(s) inexact; restarted one-process driver hurt in 4 line(s)
+    base live-update exit 0  === [2026-12-05 10:33:00] RESULT live-update: 0 failure(s)
+PASS
+
+=== [2026-12-05 10:33:00] mutant M01
+M01 applied to src/phoenix_be.c [rx-ring]: Off-by-one in the RX ring full check lets the producer write one slot past capacity, overwriting the oldest unconsumed slot.
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-102501/M01/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-102501/M01/src/phoenix_be.c	2026-12-05 10:33:00.374503890 +0000
+@@ -171,7 +171,7 @@
+     struct ph_shm *s = b->s;
+     poison_check(f);
+     uint64_t head = atomic_load_explicit(&s->rx_head, memory_order_relaxed);
+-    while (head - atomic_load_explicit(&s->rx_tail, memory_order_acquire) >= PH_RING) {
++    while (head - atomic_load_explicit(&s->rx_tail, memory_order_acquire) > PH_RING) {
+         sem_post(&s->rx_sem);
+         /* A full ring means the front end (the consumer) is slow or stopped. That is back-pressure,
+          * not a hung back end, so keep beating: without this, a front end stalled for over 200 ms
+    M01 canctl-test exit 0  === [2026-12-05 10:33:09] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M01 fe-stall exit 1  === [2026-12-05 10:33:23] RESULT fe-stall: 1 failure(s)
+KILL fe-stall 1
+VERDICT M01 killed fe-stall
+
+=== [2026-12-05 10:33:23] mutant M02
+M02 applied to src/phoenix_be.c [rx-ring]: The producer writes the frame into the slot after head, not the slot at head, which the consumer reads.
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-102501/M02/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-102501/M02/src/phoenix_be.c	2026-12-05 10:33:23.224446395 +0000
+@@ -180,7 +180,7 @@
+         hb_beat(b);
+         usleep(200);
+     }
+-    struct ph_slot *slot = &s->rx[head % PH_RING];
++    struct ph_slot *slot = &s->rx[(head + 1) % PH_RING];
+     slot->seq = head;
+     slot->f = *f;
+     cp(CP_RX_BEFORE_COMMIT);
+    M02 canctl-test exit 1  === [2026-12-05 10:33:32] RESULT canctl-test back-end kill: frames read across the kill: 0x7FF 0x111 0x1ABCDEF (must be 0x111 0x222 0x333)
+KILL canctl-test 1
+VERDICT M02 killed canctl-test
+
+=== [2026-12-05 10:33:32] mutant M03
+M03 applied to src/phoenix_fe.c [rx-ring]: The front-end pump stops one entry short of rx_head, so the newest published frame stays in the ring until another frame arrives.
+diff -ru <repo>/src/phoenix_fe.c /tmp/phoenix-mutants-20261205-102501/M03/src/phoenix_fe.c
+--- <repo>/src/phoenix_fe.c	2026-12-05 08:46:44.298375568 +0000
++++ /tmp/phoenix-mutants-20261205-102501/M03/src/phoenix_fe.c	2026-12-05 10:33:32.177971090 +0000
+@@ -176,7 +176,7 @@
+     struct ph_shm *s = fe.s;
+     uint64_t tail = atomic_load_explicit(&s->rx_tail, memory_order_relaxed);
+     uint64_t head = atomic_load_explicit(&s->rx_head, memory_order_acquire);
+-    for (; tail != head; tail++) {
++    for (; tail + 1 < head; tail++) {
+         uint64_t qh = atomic_load_explicit(&s->q_head, memory_order_relaxed);
+         if (qh - atomic_load_explicit(&s->q_tail, memory_order_relaxed) >= PH_FEQ) {   /* nobody reads: drop oldest */
+             atomic_fetch_add(&s->q_tail, 1);
+    M03 canctl-test exit 1  === [2026-12-05 10:33:43] RESULT canctl-test back-end kill: frames read across the kill: 0x7FF 0x111 0x1ABCDEF (must be 0x111 0x222 0x333)
+KILL canctl-test 1
+VERDICT M03 killed canctl-test
+
+=== [2026-12-05 10:33:43] mutant M04
+M04 applied to src/phoenix_be.c [rx-recovery]: When the popped word is already in staging but the count was not bumped, recovery resumes at the old count, so the next FIFO word overwrites the staged one.
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-102501/M04/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-102501/M04/src/phoenix_be.c	2026-12-05 10:33:43.324771815 +0000
+@@ -308,7 +308,7 @@
+         atomic_store(&s->st_nwords, consumed);
+         logf_(b, "resuming a frame cut after %u word(s) (last word already in staging)", consumed);
+         atomic_fetch_add(&s->c_rx_resumed, 1);
+-        read_words(b, consumed);
++        read_words(b, n);
+         return;
+     }
+     if (consumed == n + 1 && n >= 1) {                     /* one word read but not stored */
+    M04 canctl-test exit 0  === [2026-12-05 10:33:54] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M04 fe-stall exit 0  === [2026-12-05 10:34:06] RESULT fe-stall: 0 failure(s)
+    M04 fe-crash exit 0  === [2026-12-05 10:34:24] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M04 fe-crashpoints exit 0  === [2026-12-05 10:34:49] RESULT fe-crashpoints: 0 failure(s)
+    M04 poison exit 0  === [2026-12-05 10:35:12] RESULT poison: 0 failure(s)
+    M04 crashpoints exit 1  === [2026-12-05 10:36:20] RESULT crashpoints: 28 result line(s), 8 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+KILL crashpoints 1
+VERDICT M04 killed crashpoints
+
+=== [2026-12-05 10:36:20] mutant M05
+M05 applied to src/phoenix_be.c [rx-recovery]: The fallback read-pointer unit is wrong (words, not bytes), so a kill during the very first frame miscounts the words consumed.
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-102501/M05/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-102501/M05/src/phoenix_be.c	2026-12-05 10:36:20.885948290 +0000
+@@ -293,7 +293,7 @@
+     }
+     unsigned n = atomic_load(&s->st_nwords), unit = atomic_load(&s->ptr_unit);
+     uint32_t moved = (rpp_now(b) - atomic_load(&s->st_start_ptr)) & RPP_MASK;
+-    if (unit == 0) unit = 4;   /* first frame never got as far as learning it: QEMU value */
++    if (unit == 0) unit = 1;   /* first frame never got as far as learning it: QEMU value */
+     unsigned consumed = moved / unit;
+ 
+     if (consumed == n) {                                   /* staging is the whole truth */
+    M05 canctl-test exit 0  === [2026-12-05 10:36:31] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M05 fe-stall exit 0  === [2026-12-05 10:36:43] RESULT fe-stall: 0 failure(s)
+    M05 fe-crash exit 0  === [2026-12-05 10:37:01] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M05 fe-crashpoints exit 0  === [2026-12-05 10:37:26] RESULT fe-crashpoints: 0 failure(s)
+    M05 poison exit 0  === [2026-12-05 10:37:49] RESULT poison: 0 failure(s)
+    M05 crashpoints exit 0  === [2026-12-05 10:38:58] RESULT crashpoints: 28 result line(s), 0 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+    M05 hang exit 0  === [2026-12-05 10:39:42] RESULT hang (plms): 0 failure(s)
+    M05 fuzz exit 0  === [2026-12-05 10:40:00] RESULT fuzz: front ends 1, back-end deaths 0, 0 of 4 traffic line(s) inexact
+    M05 wedge exit 0  === [2026-12-05 10:41:30] RESULT wedge: 0 failure(s)
+    M05 standby exit 0  === [2026-12-05 10:43:09] RESULT standby: 0 failure(s)
+    M05 compare exit 0  === [2026-12-05 10:43:58] RESULT compare: phoenix 0 of 4 line(s) inexact; restarted one-process driver hurt in 4 line(s)
+    M05 live-update exit 0  === [2026-12-05 10:44:17] RESULT live-update: 0 failure(s)
+PASS
+VERDICT M05 survived -
+
+=== [2026-12-05 10:44:17] mutant M06
+M06 applied to src/phoenix_be.c [rx-recovery]: A resumed read computes the frame length one word short, leaving the last word in the FIFO.
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-102501/M06/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-102501/M06/src/phoenix_be.c	2026-12-05 10:44:17.980041829 +0000
+@@ -226,7 +226,7 @@
+     struct ph_shm *s = b->s;
+     atomic_store_explicit(&s->rx_touch_gen, atomic_load_explicit(&s->generation, memory_order_relaxed), memory_order_relaxed);
+     poison_read_check(s, from);      /* after the touch stamp: a crash here is "handling a frame" */
+-    unsigned total = from > 0 ? CTU_FF_RWCNT(s->st_words[0]) + 1u : 0;
++    unsigned total = from > 0 ? CTU_FF_RWCNT(s->st_words[0]) : 0;
+     for (unsigned i = from; total == 0 || i < total; i++) {
+         uint32_t w;
+         if (i < PH_STAGE_MAX) { pop_word(b->core, &s->st_words[i]); w = s->st_words[i]; }
+    M06 canctl-test exit 0  === [2026-12-05 10:44:29] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M06 fe-stall exit 0  === [2026-12-05 10:44:40] RESULT fe-stall: 0 failure(s)
+    M06 fe-crash exit 0  === [2026-12-05 10:44:58] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M06 fe-crashpoints exit 0  === [2026-12-05 10:45:24] RESULT fe-crashpoints: 0 failure(s)
+    M06 poison exit 0  === [2026-12-05 10:45:46] RESULT poison: 0 failure(s)
+    M06 crashpoints exit 1  === [2026-12-05 10:46:55] RESULT crashpoints: 28 result line(s), 12 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 g
+KILL crashpoints 1
+VERDICT M06 killed crashpoints
+
+=== [2026-12-05 10:46:55] mutant M07
+M07 applied to src/phoenix_be.c [barrier]: The RX commit uses a relaxed store, so the slot contents may become visible after the new rx_head.
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-102501/M07/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-102501/M07/src/phoenix_be.c	2026-12-05 10:46:55.511818265 +0000
+@@ -184,7 +184,7 @@
+     slot->seq = head;
+     slot->f = *f;
+     cp(CP_RX_BEFORE_COMMIT);
+-    atomic_store_explicit(&s->rx_head, head + 1, memory_order_release);   /* commit point */
++    atomic_store_explicit(&s->rx_head, head + 1, memory_order_relaxed);   /* commit point */
+     cp(CP_RX_AFTER_COMMIT);
+     atomic_store_explicit(&s->st_active, 0, memory_order_release);
+     atomic_fetch_add(&s->c_rx, 1);
+    M07 canctl-test exit 0  === [2026-12-05 10:47:04] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M07 fe-stall exit 0  === [2026-12-05 10:47:18] RESULT fe-stall: 0 failure(s)
+    M07 fe-crash exit 0  === [2026-12-05 10:47:34] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M07 fe-crashpoints exit 0  === [2026-12-05 10:48:01] RESULT fe-crashpoints: 0 failure(s)
+    M07 poison exit 0  === [2026-12-05 10:48:24] RESULT poison: 0 failure(s)
+    M07 crashpoints exit 0  === [2026-12-05 10:49:33] RESULT crashpoints: 28 result line(s), 0 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+    M07 hang exit 0  === [2026-12-05 10:50:17] RESULT hang (plms): 0 failure(s)
+    M07 fuzz exit 0  === [2026-12-05 10:50:33] RESULT fuzz: front ends 1, back-end deaths 0, 0 of 4 traffic line(s) inexact
+    M07 wedge exit 0  === [2026-12-05 10:52:02] RESULT wedge: 0 failure(s)
+    M07 standby exit 0  === [2026-12-05 10:53:43] RESULT standby: 0 failure(s)
+    M07 compare exit 0  === [2026-12-05 10:54:32] RESULT compare: phoenix 0 of 4 line(s) inexact; restarted one-process driver hurt in 6 line(s)
+    M07 live-update exit 0  === [2026-12-05 10:54:52] RESULT live-update: 0 failure(s)
+PASS
+VERDICT M07 survived -
+
+=== [2026-12-05 10:54:52] mutant M08
+M08 applied to src/phoenix_fe.c [barrier]: The front end publishes tx_head with a relaxed store, so the back end may see the new head before the slot's frame is written.
+diff -ru <repo>/src/phoenix_fe.c /tmp/phoenix-mutants-20261205-102501/M08/src/phoenix_fe.c
+--- <repo>/src/phoenix_fe.c	2026-12-05 08:46:44.298375568 +0000
++++ /tmp/phoenix-mutants-20261205-102501/M08/src/phoenix_fe.c	2026-12-05 10:54:52.934775205 +0000
+@@ -222,7 +222,7 @@
+     struct ph_slot *slot = &s->tx[head % PH_RING];
+     slot->seq = head;
+     msg_to_frame(m, &slot->f);
+-    atomic_store_explicit(&s->tx_head, head + 1, memory_order_release);
++    atomic_store_explicit(&s->tx_head, head + 1, memory_order_relaxed);
+     sem_post(&s->tx_sem);
+     return EOK;
+ }
+    M08 canctl-test exit 0  === [2026-12-05 10:55:01] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M08 fe-stall exit 0  === [2026-12-05 10:55:15] RESULT fe-stall: 0 failure(s)
+    M08 fe-crash exit 0  === [2026-12-05 10:55:33] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M08 fe-crashpoints exit 0  === [2026-12-05 10:55:59] RESULT fe-crashpoints: 0 failure(s)
+    M08 poison exit 0  === [2026-12-05 10:56:21] RESULT poison: 0 failure(s)
+    M08 crashpoints exit 0  === [2026-12-05 10:57:30] RESULT crashpoints: 28 result line(s), 0 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+    M08 hang exit 0  === [2026-12-05 10:58:14] RESULT hang (plms): 0 failure(s)
+    M08 fuzz exit 0  === [2026-12-05 10:58:32] RESULT fuzz: front ends 1, back-end deaths 0, 0 of 4 traffic line(s) inexact
+    M08 wedge exit 0  === [2026-12-05 11:00:02] RESULT wedge: 0 failure(s)
+    M08 standby exit 0  === [2026-12-05 11:01:41] RESULT standby: 0 failure(s)
+    M08 compare exit 0  === [2026-12-05 11:02:29] RESULT compare: phoenix 0 of 4 line(s) inexact; restarted one-process driver hurt in 4 line(s)
+    M08 live-update exit 0  === [2026-12-05 11:02:49] RESULT live-update: 0 failure(s)
+PASS
+VERDICT M08 survived -
+
+=== [2026-12-05 11:02:49] mutant M09
+M09 applied to src/phoenix_be.c [tx-journal]: The journal is written after the transmit command, not before it, so a death in between leaves a sent frame unjournaled.
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-102501/M09/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-102501/M09/src/phoenix_be.c	2026-12-05 11:02:49.916443543 +0000
+@@ -380,9 +380,9 @@
+         if (st != CTU_TXS_ETY) ctu_wr(b->core, CTU_TX_COMMAND, CTU_TXC_TXCE | CTU_TXC_TXB(TXBUF));
+         if (ctu_fill(b->core, TXBUF, f) != 0) { usleep(1000); continue; }
+         cp(CP_TX_AFTER_FILL);
+-        atomic_store_explicit(&s->tx_journal, (seq << 4) | (TXBUF + 1), memory_order_release);
+-        cp(CP_TX_AFTER_JOURNAL);
+         ctu_wr(b->core, CTU_TX_COMMAND, CTU_TXC_TXCR | CTU_TXC_TXB(TXBUF));
++        cp(CP_TX_AFTER_JOURNAL);
++        atomic_store_explicit(&s->tx_journal, (seq << 4) | (TXBUF + 1), memory_order_release);
+         st = tx_wait(b, t0);
+         if (st == CTU_TXS_TOK) { cp(CP_TX_AFTER_SEND); break; }
+         atomic_fetch_add(&s->c_tx_errors, 1);              /* ERR/ABT: try again */
+    M09 canctl-test exit 0  === [2026-12-05 11:03:01] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M09 fe-stall exit 0  === [2026-12-05 11:03:12] RESULT fe-stall: 0 failure(s)
+    M09 fe-crash exit 0  === [2026-12-05 11:03:30] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M09 fe-crashpoints exit 0  === [2026-12-05 11:03:56] RESULT fe-crashpoints: 0 failure(s)
+    M09 poison exit 0  === [2026-12-05 11:04:19] RESULT poison: 0 failure(s)
+    M09 crashpoints exit 1  === [2026-12-05 11:05:27] RESULT crashpoints: 28 result line(s), 8 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+KILL crashpoints 1
+VERDICT M09 killed crashpoints
+
+=== [2026-12-05 11:05:27] mutant M10
+M10 applied to src/phoenix_be.c [tx-journal]: The journal stores the buffer index without the +1, so buffer 0 encodes as 'no frame in flight'.
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-102501/M10/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-102501/M10/src/phoenix_be.c	2026-12-05 11:05:27.562535027 +0000
+@@ -380,7 +380,7 @@
+         if (st != CTU_TXS_ETY) ctu_wr(b->core, CTU_TX_COMMAND, CTU_TXC_TXCE | CTU_TXC_TXB(TXBUF));
+         if (ctu_fill(b->core, TXBUF, f) != 0) { usleep(1000); continue; }
+         cp(CP_TX_AFTER_FILL);
+-        atomic_store_explicit(&s->tx_journal, (seq << 4) | (TXBUF + 1), memory_order_release);
++        atomic_store_explicit(&s->tx_journal, (seq << 4) | TXBUF, memory_order_release);
+         cp(CP_TX_AFTER_JOURNAL);
+         ctu_wr(b->core, CTU_TX_COMMAND, CTU_TXC_TXCR | CTU_TXC_TXB(TXBUF));
+         st = tx_wait(b, t0);
+    M10 canctl-test exit 0  === [2026-12-05 11:05:36] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M10 fe-stall exit 0  === [2026-12-05 11:05:50] RESULT fe-stall: 0 failure(s)
+    M10 fe-crash exit 0  === [2026-12-05 11:06:06] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M10 fe-crashpoints exit 0  === [2026-12-05 11:06:31] RESULT fe-crashpoints: 0 failure(s)
+    M10 poison exit 0  === [2026-12-05 11:06:57] RESULT poison: 0 failure(s)
+    M10 crashpoints exit 1  === [2026-12-05 11:08:04] RESULT crashpoints: 28 result line(s), 8 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+KILL crashpoints 1
+VERDICT M10 killed crashpoints
+
+=== [2026-12-05 11:08:04] mutant M11
+M11 applied to src/phoenix_be.c [tx-journal]: The journal names the new frame before the buffer is cleared and refilled, while the buffer still shows the previous frame's TX_OK state.
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-102501/M11/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-102501/M11/src/phoenix_be.c	2026-12-05 11:08:04.511419234 +0000
+@@ -376,6 +376,7 @@
+     uint64_t t0 = ph_now_ns();
+     for (;;) {
+         tx_alive_hw(b, t0);
++        atomic_store_explicit(&s->tx_journal, (seq << 4) | (TXBUF + 1), memory_order_release);
+         unsigned st = tx_state(b);
+         if (st != CTU_TXS_ETY) ctu_wr(b->core, CTU_TX_COMMAND, CTU_TXC_TXCE | CTU_TXC_TXB(TXBUF));
+         if (ctu_fill(b->core, TXBUF, f) != 0) { usleep(1000); continue; }
+    M11 canctl-test exit 0  === [2026-12-05 11:08:16] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M11 fe-stall exit 0  === [2026-12-05 11:08:30] RESULT fe-stall: 0 failure(s)
+    M11 fe-crash exit 0  === [2026-12-05 11:08:46] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M11 fe-crashpoints exit 0  === [2026-12-05 11:09:11] RESULT fe-crashpoints: 0 failure(s)
+    M11 poison exit 0  === [2026-12-05 11:09:34] RESULT poison: 0 failure(s)
+    M11 crashpoints exit 1  === [2026-12-05 11:10:43] RESULT crashpoints: 28 result line(s), 4 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+KILL crashpoints 1
+VERDICT M11 killed crashpoints
+
+=== [2026-12-05 11:10:43] mutant M12
+M12 applied to src/phoenix_be.c [tx-recovery]: The in-flight test accepts a stale journal entry for an earlier, already completed seq.
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-102501/M12/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-102501/M12/src/phoenix_be.c	2026-12-05 11:10:43.196659035 +0000
+@@ -398,7 +398,7 @@
+     struct ph_shm *s = b->s;
+     uint64_t j = atomic_load_explicit(&s->tx_journal, memory_order_acquire);
+     uint64_t done = atomic_load(&s->tx_done);
+-    if ((j & 0xF) == 0 || (j >> 4) != done) return;        /* nothing in flight */
++    if ((j & 0xF) == 0 || (j >> 4) > done) return;        /* nothing in flight */
+     unsigned st = tx_wait(b, ph_now_ns());
+     if (st == CTU_TXS_TOK) {
+         atomic_store_explicit(&s->tx_done, done + 1, memory_order_release);
+    M12 canctl-test exit 1  === [2026-12-05 11:10:54] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x0 0x0 0x0 (must be 0x111 0x222 0x333)
+KILL canctl-test 1
+VERDICT M12 killed canctl-test
+
+=== [2026-12-05 11:10:54] mutant M13
+M13 applied to src/phoenix_be.c [tx-recovery]: Recovery finds the in-flight frame was sent but does not advance tx_done, so the TX thread sends it again.
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-102501/M13/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-102501/M13/src/phoenix_be.c	2026-12-05 11:10:54.587915294 +0000
+@@ -401,7 +401,7 @@
+     if ((j & 0xF) == 0 || (j >> 4) != done) return;        /* nothing in flight */
+     unsigned st = tx_wait(b, ph_now_ns());
+     if (st == CTU_TXS_TOK) {
+-        atomic_store_explicit(&s->tx_done, done + 1, memory_order_release);
++        atomic_store_explicit(&s->tx_done, done, memory_order_release);
+         atomic_fetch_add(&s->c_tx, 1);
+         atomic_fetch_add(&s->c_tx_recovered_tok, 1);
+         logf_(b, "TX seq %llu was sent before the crash: marked done, not resent", (unsigned long long)done);
+    M13 canctl-test exit 0  === [2026-12-05 11:11:03] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M13 fe-stall exit 0  === [2026-12-05 11:11:17] RESULT fe-stall: 0 failure(s)
+    M13 fe-crash exit 0  === [2026-12-05 11:11:33] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M13 fe-crashpoints exit 0  === [2026-12-05 11:12:01] RESULT fe-crashpoints: 0 failure(s)
+    M13 poison exit 0  === [2026-12-05 11:12:23] RESULT poison: 0 failure(s)
+    M13 crashpoints exit 1  === [2026-12-05 11:13:32] RESULT crashpoints: 28 result line(s), 8 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+KILL crashpoints 1
+VERDICT M13 killed crashpoints
+
+=== [2026-12-05 11:13:32] mutant M14
+M14 applied to src/phoenix_be.c [tx-recovery]: A frame that never left is marked done, not resent.
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-102501/M14/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-102501/M14/src/phoenix_be.c	2026-12-05 11:13:32.588907789 +0000
+@@ -406,7 +406,7 @@
+         atomic_fetch_add(&s->c_tx_recovered_tok, 1);
+         logf_(b, "TX seq %llu was sent before the crash: marked done, not resent", (unsigned long long)done);
+     } else {
+-        atomic_fetch_add(&s->c_tx_resent, 1);
++        atomic_store_explicit(&s->tx_done, done + 1, memory_order_release);
+         logf_(b, "TX seq %llu never left (buffer state %u): sending it again", (unsigned long long)done, st);
+     }
+ }
+    M14 canctl-test exit 0  === [2026-12-05 11:13:43] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M14 fe-stall exit 0  === [2026-12-05 11:13:52] RESULT fe-stall: 0 failure(s)
+    M14 fe-crash exit 0  === [2026-12-05 11:14:09] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M14 fe-crashpoints exit 0  === [2026-12-05 11:14:37] RESULT fe-crashpoints: 0 failure(s)
+    M14 poison exit 0  === [2026-12-05 11:14:59] RESULT poison: 0 failure(s)
+    M14 crashpoints exit 1  === [2026-12-05 11:16:08] RESULT crashpoints: 28 result line(s), 2 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+KILL crashpoints 1
+VERDICT M14 killed crashpoints
+
+=== [2026-12-05 11:16:08] mutant M15
+M15 applied to src/phoenix_be.c [heartbeat]: The back end stops beating while it waits on a full RX ring (front-end back-pressure).
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-102501/M15/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-102501/M15/src/phoenix_be.c	2026-12-05 11:16:08.971947369 +0000
+@@ -177,7 +177,6 @@
+          * not a hung back end, so keep beating: without this, a front end stalled for over 200 ms
+          * made QPLMS kill a healthy back end (found by review; scripts/fe-stall.sh tests it). The
+          * beat still needs the TX thread to be moving, so a stuck TX path is still caught. */
+-        hb_beat(b);
+         usleep(200);
+     }
+     struct ph_slot *slot = &s->rx[head % PH_RING];
+    M15 canctl-test exit 0  === [2026-12-05 11:16:20] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M15 fe-stall exit 1  === [2026-12-05 11:16:31] RESULT fe-stall: 1 failure(s)
+KILL fe-stall 1
+VERDICT M15 killed fe-stall
+
+=== [2026-12-05 11:16:31] mutant M16
+M16 applied to src/phoenix_be.c [heartbeat]: The last TX progress value is never saved, so the 'TX thread has not moved' check always passes after the first frame.
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-102501/M16/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-102501/M16/src/phoenix_be.c	2026-12-05 11:16:31.553875717 +0000
+@@ -595,7 +595,6 @@
+     if (now - hb_last_ns < 20000000ull) return;           /* at most every 20 ms */
+     uint64_t tx = atomic_load_explicit(&b->tx_alive, memory_order_relaxed);
+     if (tx == hb_last_tx) return;                          /* TX thread has not moved: no beat */
+-    hb_last_tx = tx;
+     hb_last_ns = now;
+     if (fsp_plms_WatchdogHeartbeat(hb_hdl) != FSP_PLMS_STATUS_EOK)
+         atomic_fetch_add(&b->s->c_hb_fail, 1);
+    M16 canctl-test exit 0  === [2026-12-05 11:16:42] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M16 fe-stall exit 0  === [2026-12-05 11:16:54] RESULT fe-stall: 0 failure(s)
+    M16 fe-crash exit 0  === [2026-12-05 11:17:12] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M16 fe-crashpoints exit 0  === [2026-12-05 11:17:38] RESULT fe-crashpoints: 0 failure(s)
+    M16 poison exit 0  === [2026-12-05 11:18:01] RESULT poison: 0 failure(s)
+    M16 crashpoints exit 0  === [2026-12-05 11:19:09] RESULT crashpoints: 28 result line(s), 0 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+    M16 hang exit 1  === [2026-12-05 11:19:59] RESULT hang (plms): 2 failure(s)
+KILL hang 1
+VERDICT M16 killed hang
+
+=== [2026-12-05 11:19:59] mutant M17
+M17 applied to src/phoenix_be.c [heartbeat]: The parked TX thread no longer reports progress, so heartbeats stop while the alarm is latched.
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-102501/M17/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-102501/M17/src/phoenix_be.c	2026-12-05 11:19:59.569805285 +0000
+@@ -423,7 +423,6 @@
+     logf_(b, "TX parked by the alarm: %llu frame(s) queued; RX still served",
+           (unsigned long long)(atomic_load(&s->tx_head) - atomic_load(&s->tx_done)));
+     while (atomic_load(&s->alarm)) {
+-        atomic_fetch_add_explicit(&b->tx_alive, 1, memory_order_relaxed);
+         usleep(10000);
+     }
+     logf_(b, "alarm cleared by an operator: restarting so the next start resets the controller");
+    M17 canctl-test exit 0  === [2026-12-05 11:20:10] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M17 fe-stall exit 0  === [2026-12-05 11:20:24] RESULT fe-stall: 0 failure(s)
+    M17 fe-crash exit 0  === [2026-12-05 11:20:40] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M17 fe-crashpoints exit 0  === [2026-12-05 11:21:05] RESULT fe-crashpoints: 0 failure(s)
+    M17 poison exit 0  === [2026-12-05 11:21:28] RESULT poison: 0 failure(s)
+    M17 crashpoints exit 0  === [2026-12-05 11:22:37] RESULT crashpoints: 28 result line(s), 0 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+    M17 hang exit 0  === [2026-12-05 11:23:23] RESULT hang (plms): 0 failure(s)
+    M17 fuzz exit 0  === [2026-12-05 11:23:40] RESULT fuzz: front ends 1, back-end deaths 0, 0 of 4 traffic line(s) inexact
+    M17 wedge exit 0  === [2026-12-05 11:25:10] RESULT wedge: 0 failure(s)
+    M17 standby exit 0  === [2026-12-05 11:26:50] RESULT standby: 0 failure(s)
+    M17 compare exit 0  === [2026-12-05 11:27:37] RESULT compare: phoenix 0 of 4 line(s) inexact; restarted one-process driver hurt in 4 line(s)
+    M17 live-update exit 0  === [2026-12-05 11:27:59] RESULT live-update: 0 failure(s)
+PASS
+VERDICT M17 survived -
+
+=== [2026-12-05 11:27:59] mutant M18
+M18 applied to src/phoenix_be.c [guard]: The RX stuck streak counts a start where either condition holds, not only one with work pending and nothing moved.
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-102501/M18/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-102501/M18/src/phoenix_be.c	2026-12-05 11:27:59.978241161 +0000
+@@ -554,7 +554,7 @@
+     int rx_same = s->snap_valid && s->snap_rx_head == atomic_load(&s->rx_head) && s->snap_rpp == rpp_now(b) &&
+                   s->snap_st_active == atomic_load(&s->st_active) && s->snap_st_nwords == atomic_load(&s->st_nwords);
+     int tx_same = s->snap_valid && s->snap_tx_done == atomic_load(&s->tx_done);
+-    s->rx_streak = (rx_work && rx_same) ? s->rx_streak + 1 : 0;
++    s->rx_streak = (rx_work || rx_same) ? s->rx_streak + 1 : 0;
+     s->tx_streak = (tx_work && tx_same) ? s->tx_streak + 1 : 0;
+     if (!s->rx_streak || !s->tx_streak) s->last_drop = 0;     /* not both stuck: no alternation */
+     uint32_t n = (uint32_t)b->o->loop_n;
+    M18 canctl-test exit 0  === [2026-12-05 11:28:09] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M18 fe-stall exit 0  === [2026-12-05 11:28:22] RESULT fe-stall: 0 failure(s)
+    M18 fe-crash exit 0  === [2026-12-05 11:28:38] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M18 fe-crashpoints exit 0  === [2026-12-05 11:29:06] RESULT fe-crashpoints: 0 failure(s)
+    M18 poison exit 1  === [2026-12-05 11:29:29] RESULT poison: 3 failure(s)
+KILL poison 1
+VERDICT M18 killed poison
+
+=== [2026-12-05 11:29:29] mutant M19
+M19 applied to src/phoenix_be.c [guard]: The alternation test is inverted, so when both directions are stuck the guard keeps dropping RX and never moves to TX.
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-102501/M19/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-102501/M19/src/phoenix_be.c	2026-12-05 11:29:29.367435124 +0000
+@@ -560,7 +560,7 @@
+     uint32_t n = (uint32_t)b->o->loop_n;
+     if (n > 0) {
+         int rx_due = s->rx_streak >= n, tx_due = s->tx_streak >= n;
+-        if (rx_due && tx_due) { if (s->last_drop == 1) rx_due = 0; else tx_due = 0; }
++        if (rx_due && tx_due) { if (s->last_drop == 2) rx_due = 0; else tx_due = 0; }
+         if (rx_due || tx_due) snap_take(b);   /* if this back end dies while dropping, the next one must
+                                                  not count that death against the other direction */
+         if (rx_due) { drop_rx(b); s->rx_streak = 0; s->last_drop = 1; }
+    M19 canctl-test exit 0  === [2026-12-05 11:29:38] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M19 fe-stall exit 0  === [2026-12-05 11:29:52] RESULT fe-stall: 0 failure(s)
+    M19 fe-crash exit 0  === [2026-12-05 11:30:08] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M19 fe-crashpoints exit 0  === [2026-12-05 11:30:35] RESULT fe-crashpoints: 0 failure(s)
+    M19 poison exit 0  === [2026-12-05 11:30:58] RESULT poison: 0 failure(s)
+    M19 crashpoints exit 0  === [2026-12-05 11:32:07] RESULT crashpoints: 28 result line(s), 0 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+    M19 hang exit 0  === [2026-12-05 11:32:51] RESULT hang (plms): 0 failure(s)
+    M19 fuzz exit 0  === [2026-12-05 11:33:10] RESULT fuzz: front ends 1, back-end deaths 0, 0 of 4 traffic line(s) inexact
+    M19 wedge exit 0  === [2026-12-05 11:34:40] RESULT wedge: 0 failure(s)
+    M19 standby exit 0  === [2026-12-05 11:36:19] RESULT standby: 0 failure(s)
+    M19 compare exit 0  === [2026-12-05 11:37:08] RESULT compare: phoenix 0 of 4 line(s) inexact; restarted one-process driver hurt in 4 line(s)
+    M19 live-update exit 0  === [2026-12-05 11:37:28] RESULT live-update: 0 failure(s)
+PASS
+VERDICT M19 survived -
+
+=== [2026-12-05 11:37:28] mutant M20
+M20 applied to src/phoenix_be.c [guard]: The guard counts a back end that died stalled on the controller as killed by its TX frame.
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-102501/M20/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-102501/M20/src/phoenix_be.c	2026-12-05 11:37:28.396949611 +0000
+@@ -550,7 +550,7 @@
+     int rx_work = atomic_load(&s->rx_touch_gen) == prev && (atomic_load(&s->st_active) || ctu_rx_pending(b->core) > 0);
+     /* A back end that died stalled on the controller (hw_stalled) was not killed by its TX frame:
+      * that is the escalation ladder's case, and the frame must not be dropped as poison. */
+-    int tx_work = !hw_stalled && atomic_load(&s->tx_touch_gen) == prev && atomic_load(&s->tx_done) != atomic_load(&s->tx_head);
++    int tx_work = atomic_load(&s->tx_touch_gen) == prev && atomic_load(&s->tx_done) != atomic_load(&s->tx_head);
+     int rx_same = s->snap_valid && s->snap_rx_head == atomic_load(&s->rx_head) && s->snap_rpp == rpp_now(b) &&
+                   s->snap_st_active == atomic_load(&s->st_active) && s->snap_st_nwords == atomic_load(&s->st_nwords);
+     int tx_same = s->snap_valid && s->snap_tx_done == atomic_load(&s->tx_done);
+    M20 canctl-test exit 0  === [2026-12-05 11:37:39] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M20 fe-stall exit 0  === [2026-12-05 11:37:51] RESULT fe-stall: 0 failure(s)
+    M20 fe-crash exit 0  === [2026-12-05 11:38:09] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M20 fe-crashpoints exit 0  === [2026-12-05 11:38:34] RESULT fe-crashpoints: 0 failure(s)
+    M20 poison exit 0  === [2026-12-05 11:38:57] RESULT poison: 0 failure(s)
+    M20 crashpoints exit 0  === [2026-12-05 11:40:06] RESULT crashpoints: 28 result line(s), 0 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+    M20 hang exit 0  RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+    M20 fuzz exit 0  === [2026-12-05 11:41:09] RESULT fuzz: front ends 1, back-end deaths 0, 0 of 4 traffic line(s) inexact
+    M20 wedge exit 0  === [2026-12-05 11:42:38] RESULT wedge: 0 failure(s)
+    M20 standby exit 0  === [2026-12-05 11:44:19] RESULT standby: 0 failure(s)
+    M20 compare exit 0  === [2026-12-05 11:45:06] RESULT compare: phoenix 0 of 4 line(s) inexact; restarted one-process driver hurt in 4 line(s)
+    M20 live-update exit 0  === [2026-12-05 11:45:26] RESULT live-update: 0 failure(s)
+PASS
+VERDICT M20 survived -
+
+=== [2026-12-05 11:45:26] mutant M21
+M21 applied to src/phoenix_be.c [ladder]: Off-by-one in the ladder: the controller reset happens one stalled start later than configured.
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-102501/M21/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-102501/M21/src/phoenix_be.c	2026-12-05 11:45:26.535998907 +0000
+@@ -675,7 +675,7 @@
+     s->stall_starts = hw_stalled ? s->stall_starts + 1 : 0;
+     if (!hw_stalled) return;
+     logf_(b, "escalation: start %u in a row after a TX hardware stall", s->stall_starts);
+-    if (o->esc_n <= 0 || s->stall_starts < (uint32_t)o->esc_n) return;   /* rung 1: this restart may do */
++    if (o->esc_n <= 0 || s->stall_starts <= (uint32_t)o->esc_n) return;   /* rung 1: this restart may do */
+     uint64_t now = ph_now_ns();
+     if (s->esc_win_start_ns == 0 || now - s->esc_win_start_ns > (uint64_t)o->esc_win_s * 1000000000ull) {
+         s->esc_win_start_ns = now;
+    M21 canctl-test exit 0  === [2026-12-05 11:45:37] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M21 fe-stall exit 0  === [2026-12-05 11:45:51] RESULT fe-stall: 0 failure(s)
+    M21 fe-crash exit 0  === [2026-12-05 11:46:07] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M21 fe-crashpoints exit 0  === [2026-12-05 11:46:33] RESULT fe-crashpoints: 0 failure(s)
+    M21 poison exit 0  === [2026-12-05 11:46:55] RESULT poison: 0 failure(s)
+    M21 crashpoints exit 0  === [2026-12-05 11:48:04] RESULT crashpoints: 28 result line(s), 0 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+    M21 hang exit 0  === [2026-12-05 11:48:50] RESULT hang (plms): 0 failure(s)
+    M21 fuzz exit 0  === [2026-12-05 11:49:07] RESULT fuzz: front ends 1, back-end deaths 0, 0 of 4 traffic line(s) inexact
+    M21 wedge exit 1  === [2026-12-05 11:50:36] RESULT wedge: 1 failure(s)
+KILL wedge 1
+VERDICT M21 killed wedge
+
+=== [2026-12-05 11:50:36] mutant M22
+M22 applied to src/phoenix_be.c [ladder]: Off-by-one in the alarm rung: one extra controller reset is allowed in the window before the alarm.
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-102501/M22/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-102501/M22/src/phoenix_be.c	2026-12-05 11:50:36.921428024 +0000
+@@ -681,7 +681,7 @@
+         s->esc_win_start_ns = now;
+         s->esc_win_count = 0;
+     }
+-    if (o->alarm_m > 0 && s->esc_win_count >= (uint32_t)o->alarm_m) { esc_alarm(b); return; }   /* rung 3 */
++    if (o->alarm_m > 0 && s->esc_win_count > (uint32_t)o->alarm_m) { esc_alarm(b); return; }   /* rung 3 */
+     s->esc_win_count++;
+     esc_reset(b, "restarts did not clear a TX stall");  /* rung 2 */
+ }
+    M22 canctl-test exit 0  === [2026-12-05 11:50:47] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M22 fe-stall exit 0  === [2026-12-05 11:51:00] RESULT fe-stall: 0 failure(s)
+    M22 fe-crash exit 0  === [2026-12-05 11:51:17] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M22 fe-crashpoints exit 0  === [2026-12-05 11:51:43] RESULT fe-crashpoints: 0 failure(s)
+    M22 poison exit 0  === [2026-12-05 11:52:06] RESULT poison: 0 failure(s)
+    M22 crashpoints exit 0  === [2026-12-05 11:53:15] RESULT crashpoints: 28 result line(s), 0 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+    M22 hang exit 0  === [2026-12-05 11:53:59] RESULT hang (plms): 0 failure(s)
+    M22 fuzz exit 0  === [2026-12-05 11:54:17] RESULT fuzz: front ends 1, back-end deaths 0, 0 of 4 traffic line(s) inexact
+    M22 wedge exit 1  === [2026-12-05 11:55:47] RESULT wedge: 2 failure(s)
+KILL wedge 1
+VERDICT M22 killed wedge
+
+=== [2026-12-05 11:55:47] mutant M23
+M23 applied to src/phoenix_be.c [ladder]: The window-expiry test is inverted, so the reset count is zeroed at every escalation inside the window.
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-102501/M23/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-102501/M23/src/phoenix_be.c	2026-12-05 11:55:47.338843125 +0000
+@@ -677,7 +677,7 @@
+     logf_(b, "escalation: start %u in a row after a TX hardware stall", s->stall_starts);
+     if (o->esc_n <= 0 || s->stall_starts < (uint32_t)o->esc_n) return;   /* rung 1: this restart may do */
+     uint64_t now = ph_now_ns();
+-    if (s->esc_win_start_ns == 0 || now - s->esc_win_start_ns > (uint64_t)o->esc_win_s * 1000000000ull) {
++    if (s->esc_win_start_ns == 0 || now - s->esc_win_start_ns < (uint64_t)o->esc_win_s * 1000000000ull) {
+         s->esc_win_start_ns = now;
+         s->esc_win_count = 0;
+     }
+    M23 canctl-test exit 0  === [2026-12-05 11:55:58] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M23 fe-stall exit 0  === [2026-12-05 11:56:10] RESULT fe-stall: 0 failure(s)
+    M23 fe-crash exit 0  === [2026-12-05 11:56:28] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M23 fe-crashpoints exit 0  === [2026-12-05 11:56:53] RESULT fe-crashpoints: 0 failure(s)
+    M23 poison exit 0  === [2026-12-05 11:57:16] RESULT poison: 0 failure(s)
+    M23 crashpoints exit 0  === [2026-12-05 11:58:24] RESULT crashpoints: 28 result line(s), 0 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+    M23 hang exit 0  === [2026-12-05 11:59:09] RESULT hang (plms): 0 failure(s)
+    M23 fuzz exit 0  === [2026-12-05 11:59:27] RESULT fuzz: front ends 1, back-end deaths 0, 0 of 4 traffic line(s) inexact
+    M23 wedge exit 1  === [2026-12-05 12:00:57] RESULT wedge: 4 failure(s)
+KILL wedge 1
+VERDICT M23 killed wedge
+
+=== [2026-12-05 12:00:57] mutant M24
+M24 applied to src/phoenix_be.c [standby]: The standby takes over a lock whose holder died but never marks the robust mutex consistent.
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-102501/M24/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-102501/M24/src/phoenix_be.c	2026-12-05 12:00:57.551714353 +0000
+@@ -725,7 +725,7 @@
+         to.tv_nsec += 20000000; if (to.tv_nsec >= 1000000000) { to.tv_sec++; to.tv_nsec -= 1000000000; }
+         int e = pthread_mutex_timedlock(&s->be_lock, &to);
+         if (e == 0) return waited;
+-        if (e == EOWNERDEAD) { pthread_mutex_consistent(&s->be_lock); return waited; }   /* the holder died */
++        if (e == EOWNERDEAD) return waited;   /* the holder died */
+         if (e != ETIMEDOUT) { logf_(b, "serving lock: %s", strerror(e)); return -1; }
+         if (!waited) { waited = 1; logf_(b, "hot standby: another back end is serving; waiting to take over"); }
+         if (hb_hdl && fsp_plms_WatchdogHeartbeat(hb_hdl) != FSP_PLMS_STATUS_EOK) atomic_fetch_add(&s->c_hb_fail, 1);
+    M24 canctl-test exit 0  === [2026-12-05 12:01:06] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M24 fe-stall exit 0  === [2026-12-05 12:01:20] RESULT fe-stall: 0 failure(s)
+    M24 fe-crash exit 0  === [2026-12-05 12:01:36] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M24 fe-crashpoints exit 0  RESULT point=fe_rx_after_reply:301 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=19 gap_max_ms=0.00 gap_mean_ms
+    M24 poison exit 0  === [2026-12-05 12:02:26] RESULT poison: 0 failure(s)
+    M24 crashpoints exit 0  === [2026-12-05 12:03:33] RESULT crashpoints: 28 result line(s), 0 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+    M24 hang exit 0  === [2026-12-05 12:04:19] RESULT hang (plms): 0 failure(s)
+    M24 fuzz exit 0  === [2026-12-05 12:04:36] RESULT fuzz: front ends 1, back-end deaths 0, 0 of 4 traffic line(s) inexact
+    M24 wedge exit 0  === [2026-12-05 12:06:06] RESULT wedge: 0 failure(s)
+    M24 standby exit 1  === [2026-12-05 12:07:47] RESULT standby: 1 failure(s)
+KILL standby 1
+VERDICT M24 killed standby
+
+=== [2026-12-05 12:07:47] mutant M25
+M25 applied to src/phoenix_be.c [standby]: The waiting standby never beats, because waited is already set when the beat condition is checked.
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-102501/M25/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-102501/M25/src/phoenix_be.c	2026-12-05 12:07:47.370807508 +0000
+@@ -728,7 +728,7 @@
+         if (e == EOWNERDEAD) { pthread_mutex_consistent(&s->be_lock); return waited; }   /* the holder died */
+         if (e != ETIMEDOUT) { logf_(b, "serving lock: %s", strerror(e)); return -1; }
+         if (!waited) { waited = 1; logf_(b, "hot standby: another back end is serving; waiting to take over"); }
+-        if (hb_hdl && fsp_plms_WatchdogHeartbeat(hb_hdl) != FSP_PLMS_STATUS_EOK) atomic_fetch_add(&s->c_hb_fail, 1);
++        if (!waited && hb_hdl && fsp_plms_WatchdogHeartbeat(hb_hdl) != FSP_PLMS_STATUS_EOK) atomic_fetch_add(&s->c_hb_fail, 1);
+     }
+ }
+ 
+    M25 canctl-test exit 0  === [2026-12-05 12:07:58] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M25 fe-stall exit 0  === [2026-12-05 12:08:10] RESULT fe-stall: 0 failure(s)
+    M25 fe-crash exit 0  === [2026-12-05 12:08:28] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M25 fe-crashpoints exit 0  === [2026-12-05 12:08:53] RESULT fe-crashpoints: 0 failure(s)
+    M25 poison exit 0  === [2026-12-05 12:09:16] RESULT poison: 0 failure(s)
+    M25 crashpoints exit 0  === [2026-12-05 12:10:24] RESULT crashpoints: 28 result line(s), 0 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+    M25 hang exit 0  === [2026-12-05 12:11:09] RESULT hang (plms): 0 failure(s)
+    M25 fuzz exit 0  === [2026-12-05 12:11:27] RESULT fuzz: front ends 1, back-end deaths 0, 0 of 4 traffic line(s) inexact
+    M25 wedge exit 0  === [2026-12-05 12:12:57] RESULT wedge: 0 failure(s)
+    M25 standby exit 1  === [2026-12-05 12:14:37] RESULT standby: 1 failure(s)
+KILL standby 1
+VERDICT M25 killed standby
+
+=== [2026-12-05 12:14:37] mutant M26
+M26 applied to src/phoenix_fe.c [frontend]: A restarted front end moves rx_tail to the seq of the last queued frame, not past it.
+diff -ru <repo>/src/phoenix_fe.c /tmp/phoenix-mutants-20261205-102501/M26/src/phoenix_fe.c
+--- <repo>/src/phoenix_fe.c	2026-12-05 08:46:44.298375568 +0000
++++ /tmp/phoenix-mutants-20261205-102501/M26/src/phoenix_fe.c	2026-12-05 12:14:37.307611892 +0000
+@@ -367,7 +367,7 @@
+      * the frame is already in q; skip it in the ring so it is not queued twice. */
+     uint64_t qh = atomic_load(&s->q_head);
+     if (qh) {
+-        uint64_t next = s->q[(qh - 1) % PH_FEQ].seq + 1;
++        uint64_t next = s->q[(qh - 1) % PH_FEQ].seq;
+         if (next > atomic_load(&s->rx_tail)) atomic_store(&s->rx_tail, next);
+     }
+     unsigned fgen = atomic_fetch_add(&s->fe_generation, 1) + 1;
+    M26 canctl-test exit 0  === [2026-12-05 12:14:48] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M26 fe-stall exit 0  === [2026-12-05 12:14:59] RESULT fe-stall: 0 failure(s)
+    M26 fe-crash exit 0  === [2026-12-05 12:15:18] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M26 fe-crashpoints exit 1  === [2026-12-05 12:15:43] RESULT fe-crashpoints: 1 failure(s)
+KILL fe-crashpoints 1
+VERDICT M26 killed fe-crashpoints
+
+=== [2026-12-05 12:15:43] mutant M27
+M27 applied to src/phoenix_fe.c [frontend]: deliver commits the queue tail before replying to the client, so a death or failed reply in between loses the frame.
+diff -ru <repo>/src/phoenix_fe.c /tmp/phoenix-mutants-20261205-102501/M27/src/phoenix_fe.c
+--- <repo>/src/phoenix_fe.c	2026-12-05 08:46:44.298375568 +0000
++++ /tmp/phoenix-mutants-20261205-102501/M27/src/phoenix_fe.c	2026-12-05 12:15:43.355458912 +0000
+@@ -165,9 +165,9 @@
+     if (t == atomic_load_explicit(&s->q_head, memory_order_relaxed)) return 0;
+     CAN_MSG m;
+     frame_to_msg(&s->q[t % PH_FEQ].f, &m);
+-    if (reply_msg(rcvid, &m) == -1) return -1;
+-    fcp(FCP_RX_AFTER_REPLY);
+     atomic_store_explicit(&s->q_tail, t + 1, memory_order_release);
++    fcp(FCP_RX_AFTER_REPLY);
++    if (reply_msg(rcvid, &m) == -1) return -1;
+     return 1;
+ }
+ 
+    M27 canctl-test exit 0  === [2026-12-05 12:15:54] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M27 fe-stall exit 0  === [2026-12-05 12:16:05] RESULT fe-stall: 0 failure(s)
+    M27 fe-crash exit 0  === [2026-12-05 12:16:23] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M27 fe-crashpoints exit 1  === [2026-12-05 12:16:49] RESULT fe-crashpoints: 1 failure(s)
+KILL fe-crashpoints 1
+VERDICT M27 killed fe-crashpoints
+
+=== [2026-12-05 12:16:49] mutant M28
+M28 applied to src/phoenix_fe.c [frontend]: The pump releases the ring slot before the frame is committed to the client queue.
+diff -ru <repo>/src/phoenix_fe.c /tmp/phoenix-mutants-20261205-102501/M28/src/phoenix_fe.c
+--- <repo>/src/phoenix_fe.c	2026-12-05 08:46:44.298375568 +0000
++++ /tmp/phoenix-mutants-20261205-102501/M28/src/phoenix_fe.c	2026-12-05 12:16:49.314480158 +0000
+@@ -185,9 +185,9 @@
+         struct ph_slot *q = &s->q[qh % PH_FEQ];
+         q->seq = tail;
+         q->f = s->rx[tail % PH_RING].f;
+-        atomic_store_explicit(&s->q_head, qh + 1, memory_order_release);   /* queued */
+-        fcp(FCP_RX_AFTER_QUEUE);
+         atomic_store_explicit(&s->rx_tail, tail + 1, memory_order_release);
++        fcp(FCP_RX_AFTER_QUEUE);
++        atomic_store_explicit(&s->q_head, qh + 1, memory_order_release);   /* queued */
+     }
+ 
+     for (int i = 0; i < fe.nw; i++) {
+    M28 canctl-test exit 0  === [2026-12-05 12:16:58] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M28 fe-stall exit 0  === [2026-12-05 12:17:11] RESULT fe-stall: 0 failure(s)
+    M28 fe-crash exit 0  === [2026-12-05 12:17:27] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M28 fe-crashpoints exit 1  === [2026-12-05 12:17:55] RESULT fe-crashpoints: 1 failure(s)
+KILL fe-crashpoints 1
+VERDICT M28 killed fe-crashpoints
+
+=== [2026-12-05 12:17:55] mutant M29
+M29 applied to include/phoenix_shm.h [shm-layout]: The serving lock is not created robust, so a dead holder's lock is never handed over with EOWNERDEAD.
+diff -ru <repo>/include/phoenix_shm.h /tmp/phoenix-mutants-20261205-102501/M29/include/phoenix_shm.h
+--- <repo>/include/phoenix_shm.h	2026-12-05 05:20:56.936171155 +0000
++++ /tmp/phoenix-mutants-20261205-102501/M29/include/phoenix_shm.h	2026-12-05 12:17:55.228197168 +0000
+@@ -131,7 +131,7 @@
+     pthread_mutexattr_t ma;
+     pthread_mutexattr_init(&ma);
+     pthread_mutexattr_setpshared(&ma, PTHREAD_PROCESS_SHARED);
+-    pthread_mutexattr_setrobust(&ma, PTHREAD_MUTEX_ROBUST);
++    pthread_mutexattr_setrobust(&ma, PTHREAD_MUTEX_STALLED);
+     pthread_mutex_init(&s->be_lock, &ma);
+     pthread_mutexattr_destroy(&ma);
+ }
+    M29 canctl-test exit 1  === [2026-12-05 12:18:04] RESULT canctl-test back-end kill: frames read across the kill: 0x111 (must be 0x111 0x222 0x333)
+KILL canctl-test 1
+VERDICT M29 killed canctl-test
+
+=== [2026-12-05 12:18:04] mutant M30
+M30 applied to src/phoenix_shm.c [shm-layout]: The 'create died before ftruncate' test is inverted, so every front-end restart wipes an existing, valid shared-memory object.
+diff -ru <repo>/src/phoenix_shm.c /tmp/phoenix-mutants-20261205-102501/M30/src/phoenix_shm.c
+--- <repo>/src/phoenix_shm.c	2026-12-04 15:37:29.078802508 +0000
++++ /tmp/phoenix-mutants-20261205-102501/M30/src/phoenix_shm.c	2026-12-05 12:18:04.215499630 +0000
+@@ -82,7 +82,7 @@
+     int fd = shm_open(name, O_RDWR, 0);
+     if (fd == -1) return ph_shm_create(unit);   /* nothing to reuse: first start */
+     struct stat st;
+-    if (fstat(fd, &st) == 0 && st.st_size == 0) { close(fd); return ph_shm_create(unit); }   /* a create that died before ftruncate */
++    if (fstat(fd, &st) == 0 && st.st_size != 0) { close(fd); return ph_shm_create(unit); }   /* a create that died before ftruncate */
+     /* It exists. A restart must never silently wipe it: it holds the clients' queued frames and the
+      * back end's state. If it was made by an incompatible build (other layout version or size),
+      * refuse and say so; the operator decides (phoenix-fe -c starts clean on purpose). */
+    M30 canctl-test exit 1  === [2026-12-05 12:18:15] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+KILL canctl-test 1
+VERDICT M30 killed canctl-test
+
+=== [2026-12-05 12:18:15] per mutant
+id   verdict   killed_by       seconds  area         bug
+M01  killed    fe-stall        23       rx-ring      Off-by-one in the RX ring full check lets the producer write one slot past capacity, overwriting the oldest unconsumed slot.
+M02  killed    canctl-test     9        rx-ring      The producer writes the frame into the slot after head, not the slot at head, which the consumer reads.
+M03  killed    canctl-test     11       rx-ring      The front-end pump stops one entry short of rx_head, so the newest published frame stays in the ring until another frame arrives.
+M04  killed    crashpoints     157      rx-recovery  When the popped word is already in staging but the count was not bumped, recovery resumes at the old count, so the next FIFO word overwrites the st
+M05  survived  -               477      rx-recovery  The fallback read-pointer unit is wrong (words, not bytes), so a kill during the very first frame miscounts the words consumed.
+M06  killed    crashpoints     158      rx-recovery  A resumed read computes the frame length one word short, leaving the last word in the FIFO.
+M07  survived  -               477      barrier      The RX commit uses a relaxed store, so the slot contents may become visible after the new rx_head.
+M08  survived  -               477      barrier      The front end publishes tx_head with a relaxed store, so the back end may see the new head before the slot's frame is written.
+M09  killed    crashpoints     158      tx-journal   The journal is written after the transmit command, not before it, so a death in between leaves a sent frame unjournaled.
+M10  killed    crashpoints     157      tx-journal   The journal stores the buffer index without the +1, so buffer 0 encodes as 'no frame in flight'.
+M11  killed    crashpoints     159      tx-journal   The journal names the new frame before the buffer is cleared and refilled, while the buffer still shows the previous frame's TX_OK state.
+M12  killed    canctl-test     11       tx-recovery  The in-flight test accepts a stale journal entry for an earlier, already completed seq.
+M13  killed    crashpoints     158      tx-recovery  Recovery finds the in-flight frame was sent but does not advance tx_done, so the TX thread sends it again.
+M14  killed    crashpoints     156      tx-recovery  A frame that never left is marked done, not resent.
+M15  killed    fe-stall        23       heartbeat    The back end stops beating while it waits on a full RX ring (front-end back-pressure).
+M16  killed    hang            208      heartbeat    The last TX progress value is never saved, so the 'TX thread has not moved' check always passes after the first frame.
+M17  survived  -               480      heartbeat    The parked TX thread no longer reports progress, so heartbeats stop while the alarm is latched.
+M18  killed    poison          90       guard        The RX stuck streak counts a start where either condition holds, not only one with work pending and nothing moved.
+M19  survived  -               479      guard        The alternation test is inverted, so when both directions are stuck the guard keeps dropping RX and never moves to TX.
+M20  survived  -               478      guard        The guard counts a back end that died stalled on the controller as killed by its TX frame.
+M21  killed    wedge           310      ladder       Off-by-one in the ladder: the controller reset happens one stalled start later than configured.
+M22  killed    wedge           311      ladder       Off-by-one in the alarm rung: one extra controller reset is allowed in the window before the alarm.
+M23  killed    wedge           310      ladder       The window-expiry test is inverted, so the reset count is zeroed at every escalation inside the window.
+M24  killed    standby         410      standby      The standby takes over a lock whose holder died but never marks the robust mutex consistent.
+M25  killed    standby         410      standby      The waiting standby never beats, because waited is already set when the beat condition is checked.
+M26  killed    fe-crashpoints  66       frontend     A restarted front end moves rx_tail to the seq of the last queued frame, not past it.
+M27  killed    fe-crashpoints  66       frontend     deliver commits the queue tail before replying to the client, so a death or failed reply in between loses the frame.
+M28  killed    fe-crashpoints  66       frontend     The pump releases the ring slot before the frame is committed to the client queue.
+M29  killed    canctl-test     9        shm-layout   The serving lock is not created robust, so a dead holder's lock is never handed over with EOWNERDEAD.
+M30  killed    canctl-test     11       shm-layout   The 'create died before ftruncate' test is inverted, so every front-end restart wipes an existing, valid shared-memory object.
+
+=== [2026-12-05 12:18:15] RESULT mutate: 24 of 30 compiled mutants killed (0 by timeout), 6 survived, 0 stillborn  (tsv <repo>/logs/mutate-20261205-102501.tsv)

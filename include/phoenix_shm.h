@@ -18,13 +18,14 @@
 
 #define PH_MAGIC     0x50484E58u     /* "PHNX" */
 #ifndef PH_VERSION
-#define PH_VERSION   7u              /* layout version: bump on any change to struct ph_shm */
+#define PH_VERSION   8u              /* layout version: bump on any change to struct ph_shm */
 #endif
 #define PH_RING      1024u           /* entries per ring, power of two */
 #define PH_FEQ       4096u           /* front-end client receive queue (frames), power of two */
 #define PH_STAGE_MAX 20u             /* words in the largest frame: 4 header + 16 data */
 
 enum { PH_BE_NONE = 0, PH_BE_RECOVERING = 1, PH_BE_SERVING = 2 };
+enum { PH_FLUSH_NONE = 0, PH_FLUSH_RRB = 1, PH_FLUSH_RESET = 2 };   /* st_flush */
 
 struct ph_slot {
     uint64_t         seq;
@@ -108,6 +109,14 @@ struct ph_shm {
      * and the standby recovers and serves without waiting for a new process to be spawned and loaded. */
     pthread_mutex_t  be_lock;
     _Atomic uint64_t c_takeovers;            /* starts that came from a waiting standby */
+    /* RX flush record (docs/FORMAL.md "Findings 1 and 2, fixed"): written before the RX FIFO is flushed
+     * (RRB) or the controller is reset by esc_reset, so a back end killed before it counted the loss
+     * leaves the next start enough to count it (rx_flush_finish). The count can come out high, never low. */
+    _Atomic uint64_t st_flush_base;          /* c_rx_lost before this flush: the count is stored as base + lost,
+                                                so finishing it twice does not count it twice */
+    _Atomic uint32_t st_flush;               /* PH_FLUSH_NONE, PH_FLUSH_RRB or PH_FLUSH_RESET */
+    _Atomic uint32_t st_flush_c1;            /* RX_FR_CTR, read before the pending count */
+    _Atomic uint32_t st_flush_n;             /* frames known lost then: pending, plus the cut frame for RRB */
 #ifdef PH_TEST_PAD
     uint8_t          test_pad[PH_TEST_PAD];  /* test builds only: same layout version, different size (live-update.sh) */
 #endif

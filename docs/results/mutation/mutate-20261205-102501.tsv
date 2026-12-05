@@ -1,0 +1,31 @@
+id	verdict	killed_by	seconds	area	bug
+M01	killed	fe-stall	23	rx-ring	Off-by-one in the RX ring full check lets the producer write one slot past capacity, overwriting the oldest unconsumed slot.
+M02	killed	canctl-test	9	rx-ring	The producer writes the frame into the slot after head, not the slot at head, which the consumer reads.
+M03	killed	canctl-test	11	rx-ring	The front-end pump stops one entry short of rx_head, so the newest published frame stays in the ring until another frame arrives.
+M04	killed	crashpoints	157	rx-recovery	When the popped word is already in staging but the count was not bumped, recovery resumes at the old count, so the next FIFO word overwrites the staged one.
+M05	survived	-	477	rx-recovery	The fallback read-pointer unit is wrong (words, not bytes), so a kill during the very first frame miscounts the words consumed.
+M06	killed	crashpoints	158	rx-recovery	A resumed read computes the frame length one word short, leaving the last word in the FIFO.
+M07	survived	-	477	barrier	The RX commit uses a relaxed store, so the slot contents may become visible after the new rx_head.
+M08	survived	-	477	barrier	The front end publishes tx_head with a relaxed store, so the back end may see the new head before the slot's frame is written.
+M09	killed	crashpoints	158	tx-journal	The journal is written after the transmit command, not before it, so a death in between leaves a sent frame unjournaled.
+M10	killed	crashpoints	157	tx-journal	The journal stores the buffer index without the +1, so buffer 0 encodes as 'no frame in flight'.
+M11	killed	crashpoints	159	tx-journal	The journal names the new frame before the buffer is cleared and refilled, while the buffer still shows the previous frame's TX_OK state.
+M12	killed	canctl-test	11	tx-recovery	The in-flight test accepts a stale journal entry for an earlier, already completed seq.
+M13	killed	crashpoints	158	tx-recovery	Recovery finds the in-flight frame was sent but does not advance tx_done, so the TX thread sends it again.
+M14	killed	crashpoints	156	tx-recovery	A frame that never left is marked done, not resent.
+M15	killed	fe-stall	23	heartbeat	The back end stops beating while it waits on a full RX ring (front-end back-pressure).
+M16	killed	hang	208	heartbeat	The last TX progress value is never saved, so the 'TX thread has not moved' check always passes after the first frame.
+M17	survived	-	480	heartbeat	The parked TX thread no longer reports progress, so heartbeats stop while the alarm is latched.
+M18	killed	poison	90	guard	The RX stuck streak counts a start where either condition holds, not only one with work pending and nothing moved.
+M19	survived	-	479	guard	The alternation test is inverted, so when both directions are stuck the guard keeps dropping RX and never moves to TX.
+M20	survived	-	478	guard	The guard counts a back end that died stalled on the controller as killed by its TX frame.
+M21	killed	wedge	310	ladder	Off-by-one in the ladder: the controller reset happens one stalled start later than configured.
+M22	killed	wedge	311	ladder	Off-by-one in the alarm rung: one extra controller reset is allowed in the window before the alarm.
+M23	killed	wedge	310	ladder	The window-expiry test is inverted, so the reset count is zeroed at every escalation inside the window.
+M24	killed	standby	410	standby	The standby takes over a lock whose holder died but never marks the robust mutex consistent.
+M25	killed	standby	410	standby	The waiting standby never beats, because waited is already set when the beat condition is checked.
+M26	killed	fe-crashpoints	66	frontend	A restarted front end moves rx_tail to the seq of the last queued frame, not past it.
+M27	killed	fe-crashpoints	66	frontend	deliver commits the queue tail before replying to the client, so a death or failed reply in between loses the frame.
+M28	killed	fe-crashpoints	66	frontend	The pump releases the ring slot before the frame is committed to the client queue.
+M29	killed	canctl-test	9	shm-layout	The serving lock is not created robust, so a dead holder's lock is never handed over with EOWNERDEAD.
+M30	killed	canctl-test	11	shm-layout	The 'create died before ftruncate' test is inverted, so every front-end restart wipes an existing, valid shared-memory object.

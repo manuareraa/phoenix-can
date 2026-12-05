@@ -107,6 +107,13 @@ TXL=$(grep -E '^RESULT tx ' "$LOG.B.harness" | grep -oE 'lost=[0-9]+' | head -1 
 NST=$(grep -c 'TX hardware wait over' "$LOG.B.belog")
 check "B: without the ladder TX never recovers (tx lost=$TXL, $NST stalled back ends, esc_resets=$(field "$HB" esc_resets))" '[ "${TXL:-0}" -gt 0 ] && [ "$NST" -ge 2 ] && [ "$(field "$HB" esc_resets)" = 0 ]'
 check "B: RX unaffected by the TX wedge" "result_ok '$LOG.B.harness' rx"
+# Each stalled back end is a restart with TX work pending and nothing moved, which is what the
+# crash-loop guard looks for; it must still leave the frame alone (a stall is the ladder's case, here
+# switched off), not drop it as poison after loop_n starts. A regression check: mutant M20 of
+# ai/mutants-20261205-101452.json (guard ignoring hw_stalled) still passes it, because a stalled back
+# end after the first one never starts a new frame, so the guard's "touched" test already leaves it out
+# (ai/README.md).
+check "B: the crash-loop guard dropped nothing across $NST stalled back ends (poison_tx=$(field "$HB" poison_tx))" '[ "$NST" -ge 3 ] && [ "$(field "$HB" poison_tx)" = 0 ] && [ "$(field "$HB" poison_rx)" = 0 ]'
 
 # ---------------- C ----------------
 NC=$(( R * 24 ))
@@ -129,6 +136,11 @@ check "C: TX parked, not dropped: frames queued and none dropped by the guard (t
 check "C: QPLMS put component health in FAULT" 'grep -E "health" "$LOG.C.plms" | grep -q FAULT'
 check "C: the on_fault task wrote its HEALTH report" '[ "$(grep -c "^HEALTH .*alarm=1" "$LOG.C.plms")" -ge 2 ]'
 check "C: the back end stayed up while parked (be STARTED)" 'grep -E "\bbe\b" "$LOG.C.plms" | grep -q STARTED'
+# STARTED alone does not show it: a back end the watchdog restarts in a loop is STARTED again each
+# time. The parked TX thread must keep counting as alive (tx_parked), so QPLMS leaves it alone:
+# the back-end generation must not move while the alarm holds TX parked.
+sleep 4; HC2=$(health); echo "$HC2"
+check "C: no watchdog restarts while parked (be_gen $(field "$HC" be_gen) -> $(field "$HC2" be_gen) over 4+ s, alarm still $(field "$HC2" alarm))" '[ "$(field "$HC" be_gen)" = "$(field "$HC2" be_gen)" ] && [ "$(field "$HC2" alarm)" = 1 ]'
 
 step "C: stop the wedge, clear the alarm (phoenix-stat -c), run again"
 vm "sudo slay -f -9 ctucan-wedge >/dev/null 2>&1; cat /tmp/wedge-p.out"

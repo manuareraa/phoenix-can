@@ -282,6 +282,66 @@ static void rx_drain(struct be *b)
     }
 }
 
+/* ---- RX FIFO flush, counted exactly or high, never low (docs/FORMAL.md "Findings 1 and 2, fixed") ----
+ * A flush loses the frames pending when it starts plus any that arrive before the RRB. RX_FR_CTR counts
+ * every frame the controller stores in the FIFO; RRB leaves it alone (RXFCRST or a reset clears it). With
+ * c1, p1 read before the RRB and p2, c2 after it, in that order:
+ *     lost = p1 + (c2 - c1) - p2
+ * A frame that arrives between c1 and p1, or between p2 and c2, is counted twice: one too many, never one
+ * too few. The record (c1, p1 + the cut frame, c_rx_lost) is in shared memory before the RRB, so a back
+ * end killed after that leaves the count to the next start (rx_flush_finish), which repeats the RRB and
+ * counts again from the record. The count is stored as base + lost, not added, so a flush finished twice
+ * is counted once. Only the RX/main thread writes c_rx_lost, so nothing else moves it in between. */
+static unsigned rx_flush_count(struct be *b)
+{
+    struct ph_shm *s = b->s;
+    ctu_wr(b->core, CTU_COMMAND, CTU_CMD_RRB);
+    unsigned p2 = ctu_rx_pending(b->core);
+    uint32_t arrived = ctu_rd(b->core, CTU_RX_FR_CTR) - atomic_load(&s->st_flush_c1);   /* mod 2^32 */
+    unsigned lost = atomic_load(&s->st_flush_n) + (arrived > p2 ? arrived - p2 : 0u);
+    atomic_store(&s->c_rx_lost, atomic_load(&s->st_flush_base) + lost);
+    atomic_store(&s->st_active, 0);
+    atomic_store(&s->st_drop, 0);
+    atomic_store(&s->st_flush, PH_FLUSH_NONE);
+    return lost;
+}
+
+/* Flush the RX FIFO; cut = 1 when a frame was already cut in half (its header word left the FIFO). */
+static unsigned rx_flush(struct be *b, unsigned cut)
+{
+    struct ph_shm *s = b->s;
+    uint32_t c1 = ctu_rd(b->core, CTU_RX_FR_CTR);
+    unsigned p1 = ctu_rx_pending(b->core);
+    atomic_store(&s->st_flush_c1, c1);
+    atomic_store(&s->st_flush_n, p1 + cut);
+    atomic_store(&s->st_flush_base, atomic_load(&s->c_rx_lost));
+    atomic_store(&s->st_flush, PH_FLUSH_RRB);
+    atomic_thread_fence(memory_order_seq_cst);       /* the record is in shared memory before the RRB */
+    return rx_flush_count(b);
+}
+
+/* At start, before anything reads the RX FIFO: count a flush or an escalation reset that the last back
+ * end began but died before counting. core_reset: this start has just reset the controller. */
+static void rx_flush_finish(struct be *b, int core_reset)
+{
+    struct ph_shm *s = b->s;
+    uint32_t kind = atomic_load(&s->st_flush);
+    if (kind == PH_FLUSH_NONE) return;
+    if (kind == PH_FLUSH_RRB && !core_reset) {
+        unsigned lost = rx_flush_count(b);
+        logf_(b, "finished a FIFO flush the last back end died in: %u frame(s) lost", lost);
+        return;
+    }
+    /* The controller was reset since the record was written (FIFO and RX_FR_CTR gone), or an escalation
+     * reset was cut short: count what the record knew. High if the reset never happened. */
+    unsigned lost = atomic_load(&s->st_flush_n);
+    atomic_store(&s->c_rx_lost, atomic_load(&s->st_flush_base) + lost);
+    if (kind == PH_FLUSH_RESET) atomic_fetch_add(&s->c_esc_rx_lost, lost);   /* statistic: twice if killed here */
+    atomic_store(&s->st_flush, PH_FLUSH_NONE);
+    logf_(b, "counted %u RX frame(s) lost by a %s the last back end died in", lost,
+          kind == PH_FLUSH_RESET ? "controller reset" : "FIFO flush");
+}
+
 /* At start: finish or account for a frame whose read was cut short by our death. */
 static void rx_recover(struct be *b)
 {
@@ -320,11 +380,8 @@ static void rx_recover(struct be *b)
         return;
     }
     /* Header word lost, or state we can't explain: flush the FIFO and count it all. */
-    unsigned pending = ctu_rx_pending(b->core);
-    ctu_wr(b->core, CTU_COMMAND, CTU_CMD_RRB);
-    logf_(b, "RX state unclear (staged %u, consumed %u): flushed FIFO, %u frame(s) lost", n, consumed, pending + 1);
-    atomic_fetch_add(&s->c_rx_lost, pending + 1);
-    atomic_store(&s->st_active, 0);
+    unsigned lost = rx_flush(b, 1);
+    logf_(b, "RX state unclear (staged %u, consumed %u): flushed FIFO, %u frame(s) lost", n, consumed, lost);
 }
 
 /* ---- TX ---- */
@@ -514,13 +571,9 @@ static void drop_rx(struct be *b)
         return;
     }
     /* header word lost, or a word read but not stored: cannot find the frame's end */
-    unsigned pending = ctu_rx_pending(b->core);
-    ctu_wr(b->core, CTU_COMMAND, CTU_CMD_RRB);
-    atomic_store(&s->st_active, 0);
-    atomic_store(&s->st_drop, 0);
-    atomic_fetch_add(&s->c_rx_lost, pending + 1);
     atomic_fetch_add(&s->c_poison_flush, 1);
-    logf_(b, "crash loop: RX frame end unknown; flushed the RX FIFO (%u frame(s) lost)", pending + 1);
+    unsigned lost = rx_flush(b, 1);
+    logf_(b, "crash loop: RX frame end unknown; flushed the RX FIFO (%u frame(s) lost)", lost);
 }
 
 static void drop_tx(struct be *b)
@@ -622,7 +675,15 @@ static void esc_reset(struct be *b, const char *why)
     unsigned st = tx_state(b);
     int inflight = (j & 0xF) != 0 && (j >> 4) == done;
     unsigned lost = ctu_rx_pending(b->core);           /* arrived after the drain: the reset discards them */
-    if (ctu_reset(b->core) != 0) { logf_(b, "escalation: core reset failed"); return; }
+    atomic_store(&s->st_flush_n, lost);                /* record first: a kill after the reset still counts them */
+    atomic_store(&s->st_flush_base, atomic_load(&s->c_rx_lost));
+    atomic_store(&s->st_flush, PH_FLUSH_RESET);
+    atomic_thread_fence(memory_order_seq_cst);
+    int rst = ctu_reset(b->core);
+    atomic_store(&s->c_rx_lost, atomic_load(&s->st_flush_base) + lost);
+    if (lost) atomic_fetch_add(&s->c_esc_rx_lost, lost);
+    atomic_store(&s->st_flush, PH_FLUSH_NONE);
+    if (rst != 0) { logf_(b, "escalation: core reset failed (%u RX frame(s) counted lost)", lost); return; }
     ctu_enable(b->core, true);
     atomic_store(&s->st_active, 0);
     atomic_store(&s->st_drop, 0);
@@ -634,7 +695,6 @@ static void esc_reset(struct be *b, const char *why)
         atomic_fetch_add(&s->c_tx_resent, 1);          /* never confirmed sent: the TX thread sends it again */
     }
     atomic_store(&s->tx_journal, 0);
-    if (lost) { atomic_fetch_add(&s->c_rx_lost, lost); atomic_fetch_add(&s->c_esc_rx_lost, lost); }
     atomic_fetch_add(&s->c_core_resets, 1);
     atomic_fetch_add(&s->c_esc_resets, 1);
     s->stall_starts = 0;
@@ -780,6 +840,7 @@ int be_run(struct ph_shm *s, const struct be_opts *o)
          * enable. Anything in the FIFO or the TX buffers is gone. */
         if (ctu_reset(b.core) != 0) { fprintf(stderr, "phoenix-be: core reset failed\n"); return 1; }
         ctu_enable(b.core, true);
+        rx_flush_finish(&b, 1);                          /* a flush or reset the last back end died in */
         atomic_store(&s->st_active, 0);
         atomic_store(&s->tx_journal, 0);
         atomic_fetch_add(&s->c_core_resets, 1);
@@ -797,6 +858,7 @@ int be_run(struct ph_shm *s, const struct be_opts *o)
         logf_(&b, "core already enabled: no reset, no saved state (FIFO holds %u frame(s))", ctu_rx_pending(b.core));
     } else {
         logf_(&b, "core already enabled: recovering without reset (FIFO holds %u frame(s))", ctu_rx_pending(b.core));
+        rx_flush_finish(&b, 0);  /* first: a flush the last back end died in is finished before anything reads the FIFO */
         /* Did the last back end die stalled on the controller? (read before loop_guard moves snap_gen) */
         int hw_stalled = s->snap_valid && atomic_load(&s->hw_stall_gen) == s->snap_gen;
         loop_guard(&b, hw_stalled);

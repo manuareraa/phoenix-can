@@ -208,7 +208,7 @@ new shared memory from `phoenix-fe -c` starts at 0), the back end always resets 
 controller left enabled by an earlier run holds frames that no snapshot describes. A flag, not
 "generation 1", so a first start that fails early does not skip the reset. Before it drops a
 frame the guard takes a fresh snapshot, so a back end killed while dropping is not counted
-against the other direction. The shared-memory layout is version 7
+against the other direction. The shared-memory layout is version 8
 (`PH_VERSION`, `include/phoenix_shm.h`); an old segment is refused.
 
 Per direction, because a TX poison loop must be caught while RX traffic keeps flowing; the
@@ -917,6 +917,11 @@ suite on the VM. Full details, every mutant and every log: [ai/README.md](../ai/
   `wedge.sh`; the 4 mutants are then caught, and the unmutated code still passes.
 - **Now 26 of 30.** Left: two narrow cases with no test yet, one timing window no test hits reliably,
   and one change that made no difference in any tested case.
+- Second round, a fresh 30 from a stronger model (Claude Opus): **24 of 30 caught**, then **26 of 30**
+  after two new checks: `first-frame.sh` (a kill inside the very first frame, before the read-pointer
+  step is learned) and a check in `wedge.sh` that a back end parked by the alarm is not restarted by
+  the watchdog. Left: two barrier changes that x86's store order hides (they would matter on ARM), one
+  guard change with no observable effect, and one check that is redundant by construction.
 
 ## Not claimed
 

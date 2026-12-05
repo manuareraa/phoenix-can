@@ -51,7 +51,9 @@ Also measured, each with a negative control that fails:
   faster); a better worst case is not claimed.
 - **Do the tests catch real bugs?** An AI model read the recovery code and wrote 30 realistic bugs;
   the suite caught 22. Two of the misses showed real gaps in our tests, now closed: **26 of 30**
-  caught ([ai/README.md](ai/README.md)). The AI tests the tests; it is not in the driver.
+  caught. A second round by a stronger model, 30 new bugs: 24 caught, two more real gaps found and
+  closed, **26 of 30**; the other 4 make no difference on x86 or in any reachable case, each argued
+  ([ai/README.md](ai/README.md)). The AI tests the tests; it is not in the driver.
 - **Boot image:** `scripts/boot-image.sh` builds a fresh QNX 8.0 image with `mkqnximage` in which
   QPLMS starts Phoenix at boot. Nothing is copied or started by hand.
 

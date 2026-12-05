@@ -101,11 +101,39 @@ output in the matching folders.
 **Score now: 26 of 30** caught by the suite as it stands. Left: M10 and M28 (narrow cases with no test
 yet), M12 (a timing window no test hits reliably), M18 (no difference in any tested case).
 
+## Round 2 (5 December 2026): a stronger model, a fresh set of 30
+Same prompt and files, given this time to a Claude Opus model through `mutate-gen.py`
+(`mutate-gen-20261205-101452.log`, answer in `mutants-20261205-101452.json`, every edit checked to apply
+exactly once). Run against the full suite, unmutated code first:
+`docs/results/mutation/mutate-20261205-102501.log` (+ `.tsv`).
+
+**First pass: 24 of 30 killed, 6 survived** (none by timeout, none failed to compile).
+
+| mutant | the bug | verdict | what was done |
+|---|---|---|---|
+| M05 | fallback read-pointer step 1 instead of 4 when a back end dies inside the very first frame, before the step is learned | **real gap**: crash points fire every 211 or 401 passes, so the step is always learned first | **closed**: `scripts/first-frame.sh` kills every back end at its first word pop on fresh shared memory |
+| M17 | the parked TX thread (alarm latched) stops reporting progress, so heartbeats stop | **real gap**: wedge case C checked "be STARTED", which a watchdog restart loop also shows | **closed**: case C now checks the back-end generation does not move for 4 s while parked |
+| M07 | RX commit (`rx_head`) stored relaxed instead of release | equivalent on x86 [I]: x86 keeps stores in order (TSO) and the compiler did not move them; it would matter on ARM | no test on x86 can show it; covered by review only (the TLA+ model assumes stores are seen in order, [FORMAL.md](../docs/FORMAL.md)) |
+| M08 | front end publishes `tx_head` relaxed instead of release | equivalent on x86, same reason | same |
+| M19 | guard alternation inverted (drops RX twice before TX when both directions are stuck) | no observable difference [I]: the branch is reached only when both stuck counts hit `loop_n` on the same start just after an RX drop; both versions then drop every poison frame, only the order differs, and which direction a dying back end touches first is timing-dependent | no test: one would be flaky |
+| M20 | the guard ignores "died stalled on the controller" | equivalent today [V, from the code]: after the first stalled back end, each new one waits for the stuck frame inside `tx_recover` and never starts a frame, so the guard's "touched" test already leaves TX out. Same bug as round 1's M18 | kept as defence in depth; wedge case B now also checks the guard dropped nothing over 10 stalled back ends (a regression check, which M20 passes) |
+
+**Re-run against the new tests** (`docs/results/mutation/mutate-20261205-122259.log`, unmutated code
+first): M05 **killed** by `first-frame` (12 s), M17 **killed** by `wedge` (case C: generation kept
+moving while parked), M20 survived as expected. On the unmutated code the same day: `first-frame`,
+`wedge`, `crashpoints`, `poison`, `canctl-test` and `live-update` all pass
+(`docs/results/*-20261205-12*.log`).
+
+**Score now: 26 of 30** for round 2. The 4 left are 2 that only differ on weakly ordered CPUs (M07,
+M08), 1 with no observable effect (M19) and 1 equivalent by construction (M20). None of the 4 is a
+missing test we know how to write reliably.
+
 ### What this does and does not show
 - The tests fail when the recovery code is wrong in most of the ways an engineer might get it wrong:
-  26 of 30 bugs written by a model that had read the code and was asked to slip them past the tests.
-- The model found two real gaps in our tests (front-end crash windows, ladder timing). Both are
-  closed, and the new checks pass on the real code.
-- 30 mutants is a sample, not a proof. They were written by one model in one pass; they are realistic
+  26 of 30 bugs in each of two rounds, written by two models that had read the code and were asked to slip them past the tests.
+- The models found four real gaps in our tests (round 1: front-end crash windows, ladder timing;
+  round 2: a kill inside the very first frame, heartbeats while parked). All are closed, and the new
+  checks pass on the real code.
+- 30 mutants is a sample, not a proof. They were written by two models in one pass each; they are realistic
   but not exhaustive, and a survivor list is a to-do list, not a guarantee the rest is covered.
 - The AI is used to test the tests. It is not part of the driver and nothing it wrote ships.

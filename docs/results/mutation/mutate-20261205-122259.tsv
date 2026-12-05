@@ -1,0 +1,4 @@
+id	verdict	killed_by	seconds	area	bug
+M05	killed	first-frame	12	rx-recovery	The fallback read-pointer unit is wrong (words, not bytes), so a kill during the very first frame miscounts the words consumed.
+M17	killed	wedge	106	heartbeat	The parked TX thread no longer reports progress, so heartbeats stop while the alarm is latched.
+M20	survived	-	104	guard	The guard counts a back end that died stalled on the controller as killed by its TX frame.

@@ -1,0 +1,70 @@
+
+=== [2026-12-05 12:22:59] log <repo>/logs/mutate-20261205-122259.log  mutants <repo>/ai/mutants-20261205-101452.json  ids: 3  suite: first-frame wedge  per-test timeout 400s  work /tmp/phoenix-mutants-20261205-122259
+
+=== [2026-12-05 12:22:59] baseline: unmutated code through the whole suite
+    base first-frame exit 0  === [2026-12-05 12:23:12] RESULT first-frame: 0 failure(s)
+    base wedge exit 0  === [2026-12-05 12:24:46] RESULT wedge: 0 failure(s)
+PASS
+
+=== [2026-12-05 12:24:46] mutant M05
+M05 applied to src/phoenix_be.c [rx-recovery]: The fallback read-pointer unit is wrong (words, not bytes), so a kill during the very first frame miscounts the words consumed.
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-122259/M05/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 12:19:06.704046373 +0000
++++ /tmp/phoenix-mutants-20261205-122259/M05/src/phoenix_be.c	2026-12-05 12:24:46.229635646 +0000
+@@ -353,7 +353,7 @@
+     }
+     unsigned n = atomic_load(&s->st_nwords), unit = atomic_load(&s->ptr_unit);
+     uint32_t moved = (rpp_now(b) - atomic_load(&s->st_start_ptr)) & RPP_MASK;
+-    if (unit == 0) unit = 4;   /* first frame never got as far as learning it: QEMU value */
++    if (unit == 0) unit = 1;   /* first frame never got as far as learning it: QEMU value */
+     unsigned consumed = moved / unit;
+ 
+     if (consumed == n) {                                   /* staging is the whole truth */
+    M05 first-frame exit 1  === [2026-12-05 12:24:58] RESULT first-frame: 3 failure(s)
+KILL first-frame 1
+VERDICT M05 killed first-frame
+
+=== [2026-12-05 12:24:58] mutant M17
+M17 applied to src/phoenix_be.c [heartbeat]: The parked TX thread no longer reports progress, so heartbeats stop while the alarm is latched.
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-122259/M17/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 12:19:06.704046373 +0000
++++ /tmp/phoenix-mutants-20261205-122259/M17/src/phoenix_be.c	2026-12-05 12:24:58.834535710 +0000
+@@ -480,7 +480,6 @@
+     logf_(b, "TX parked by the alarm: %llu frame(s) queued; RX still served",
+           (unsigned long long)(atomic_load(&s->tx_head) - atomic_load(&s->tx_done)));
+     while (atomic_load(&s->alarm)) {
+-        atomic_fetch_add_explicit(&b->tx_alive, 1, memory_order_relaxed);
+         usleep(10000);
+     }
+     logf_(b, "alarm cleared by an operator: restarting so the next start resets the controller");
+    M17 first-frame exit 0  === [2026-12-05 12:25:10] RESULT first-frame: 0 failure(s)
+    M17 wedge exit 1  === [2026-12-05 12:26:44] RESULT wedge: 1 failure(s)
+KILL wedge 1
+VERDICT M17 killed wedge
+
+=== [2026-12-05 12:26:44] mutant M20
+M20 applied to src/phoenix_be.c [guard]: The guard counts a back end that died stalled on the controller as killed by its TX frame.
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-122259/M20/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 12:19:06.704046373 +0000
++++ /tmp/phoenix-mutants-20261205-122259/M20/src/phoenix_be.c	2026-12-05 12:26:44.422212065 +0000
+@@ -603,7 +603,7 @@
+     int rx_work = atomic_load(&s->rx_touch_gen) == prev && (atomic_load(&s->st_active) || ctu_rx_pending(b->core) > 0);
+     /* A back end that died stalled on the controller (hw_stalled) was not killed by its TX frame:
+      * that is the escalation ladder's case, and the frame must not be dropped as poison. */
+-    int tx_work = !hw_stalled && atomic_load(&s->tx_touch_gen) == prev && atomic_load(&s->tx_done) != atomic_load(&s->tx_head);
++    int tx_work = atomic_load(&s->tx_touch_gen) == prev && atomic_load(&s->tx_done) != atomic_load(&s->tx_head);
+     int rx_same = s->snap_valid && s->snap_rx_head == atomic_load(&s->rx_head) && s->snap_rpp == rpp_now(b) &&
+                   s->snap_st_active == atomic_load(&s->st_active) && s->snap_st_nwords == atomic_load(&s->st_nwords);
+     int tx_same = s->snap_valid && s->snap_tx_done == atomic_load(&s->tx_done);
+    M20 first-frame exit 0  === [2026-12-05 12:26:57] RESULT first-frame: 0 failure(s)
+    M20 wedge exit 0  === [2026-12-05 12:28:28] RESULT wedge: 0 failure(s)
+PASS
+VERDICT M20 survived -
+
+=== [2026-12-05 12:28:28] per mutant
+id   verdict   killed_by    seconds  area         bug
+M05  killed    first-frame  12       rx-recovery  The fallback read-pointer unit is wrong (words, not bytes), so a kill during the very first frame miscounts the words consumed.
+M17  killed    wedge        106      heartbeat    The parked TX thread no longer reports progress, so heartbeats stop while the alarm is latched.
+M20  survived  -            104      guard        The guard counts a back end that died stalled on the controller as killed by its TX frame.
+
+=== [2026-12-05 12:28:28] RESULT mutate: 2 of 3 compiled mutants killed (0 by timeout), 1 survived, 0 stillborn  (tsv <repo>/logs/mutate-20261205-122259.tsv)

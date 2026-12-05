@@ -15,7 +15,7 @@ STAMP=$(date +%Y%m%d-%H%M%S)
 LOG="$ROOT/logs/mutate-$STAMP.log"; TSV="$ROOT/logs/mutate-$STAMP.tsv"; exec > >(tee -a "$LOG") 2>&1
 . "$ROOT/scripts/env.sh"          # also takes the VM lock once for the whole run (children inherit it)
 MJ="${1:?usage: scripts/mutate.sh ai/mutants-<time>.json}"; MJ="$(cd "$(dirname "$MJ")" && pwd)/$(basename "$MJ")"
-SUITE="${SUITE:-canctl-test fe-stall fe-crash fe-crashpoints poison crashpoints hang fuzz wedge standby compare live-update}"
+SUITE="${SUITE:-canctl-test fe-stall fe-crash fe-crashpoints poison crashpoints first-frame hang fuzz wedge standby compare live-update}"
 TMO="${TMO:-400}"
 WORK="${WORK:-/tmp/phoenix-mutants-$STAMP}"
 IDS="${IDS-$(python3 "$ROOT/ai/mutate-apply.py" "$MJ" --list)}"
