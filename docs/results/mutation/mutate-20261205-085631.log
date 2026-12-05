@@ -1,0 +1,30 @@
+
+=== [2026-12-05 08:56:31] log ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/logs/mutate-20261205-085631.log  mutants ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/ai/mutants-20261205-115618.json  ids: 1  suite: wedge  per-test timeout 400s  work /tmp/phoenix-mutants-20261205-085631
+
+=== [2026-12-05 08:56:31] baseline: unmutated code through the whole suite
+    base wedge exit 0  === [2026-12-05 08:58:03] RESULT wedge: 0 failure(s)
+PASS
+
+=== [2026-12-05 08:58:03] mutant M20
+M20 applied to src/phoenix_be.c [ladder]: Reset threshold is off by one.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-085631/M20/src/phoenix_be.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-085631/M20/src/phoenix_be.c	2026-12-05 08:58:03.936042310 +0000
+@@ -675,7 +675,7 @@
+     s->stall_starts = hw_stalled ? s->stall_starts + 1 : 0;
+     if (!hw_stalled) return;
+     logf_(b, "escalation: start %u in a row after a TX hardware stall", s->stall_starts);
+-    if (o->esc_n <= 0 || s->stall_starts < (uint32_t)o->esc_n) return;   /* rung 1: this restart may do */
++    if (o->esc_n <= 0 || s->stall_starts <= (uint32_t)o->esc_n) return;   /* rung 1: this restart may do */
+     uint64_t now = ph_now_ns();
+     if (s->esc_win_start_ns == 0 || now - s->esc_win_start_ns > (uint64_t)o->esc_win_s * 1000000000ull) {
+         s->esc_win_start_ns = now;
+    M20 wedge exit 1  === [2026-12-05 08:59:34] RESULT wedge: 1 failure(s)
+KILL wedge 1
+VERDICT M20 killed wedge
+
+=== [2026-12-05 08:59:34] per mutant
+id   verdict  killed_by  seconds  area    bug
+M20  killed   wedge      91       ladder  Reset threshold is off by one.
+
+=== [2026-12-05 08:59:34] RESULT mutate: 1 of 1 compiled mutants killed (0 by timeout), 0 survived, 0 stillborn  (tsv ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/logs/mutate-20261205-085631.tsv)

@@ -1,0 +1,53 @@
+
+=== [2026-12-05 07:55:44] log /tmp/phoenix-mutants-20261205-064333/M22/logs/fe-stall-20261205-075544.log  target qnxuser@192.168.122.146  supervisor plms  load: 10000 frames at 2500/s each way, CAN FD 64 B  stall: 1.2s (ring fills in about 409 ms)
+
+=== [2026-12-05 07:55:44] build
+
+=== [2026-12-05 07:55:44] copy to the VM
+
+=== [2026-12-05 07:55:45] start: front end by hand, back end under QPLMS (restart + 2 x 100 ms heartbeat watchdog)
+
+=== [2026-12-05 07:55:48] traffic, and a 1.2s SIGSTOP of phoenix-fe 1.5 s in
+bash: line 1: date: command not found
+stopped at
+bash: line 1: date: command not found
+continued at
+phoenix-harness: mode phoenix, 10000 frames each way at 2500/s (FD 64 bytes), 0 kills every 800 ms after 500 ms
+kills delivered: 0
+run ids 0x102/0x202; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 10000 of 10000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+backend: restarts during run 0, generation 1, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 1, core_resets 1, last recovery 0.590 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT rx mode=phoenix sent=10000 delivered=7478 lost=2522 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT tx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+LATENCY rx normal n=7478 min_us=632.8 p50_us=1138.2 p99_us=1331244.4 p999_us=1346783.2 max_us=1354580.2 mean_us=176286.5 sd_us=417874.1
+LATENCY tx normal n=10000 min_us=971.4 p50_us=1206272.7 p99_us=1353979.7 p999_us=1356349.8 max_us=1357031.8 mean_us=903872.2 sd_us=561790.3
+E2E rx max_delta=2 checked=7478 ok=7477 ok_some_lost=0 wrong_sequence=1 repeated=0 integrity_fail=0 faults=1 faults_per_kill=0.00
+E2E tx max_delta=2 checked=10000 ok=10000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=10000 on_time=6340 late=1138 lost=2522 on_time_pct=63.400
+ONTIME tx deadline_ms=10 sent=10000 on_time=2780 late=7220 lost=0 on_time_pct=27.800
+ACTUATOR rx period_ms=0.40 fresh=7478 max_fresh_gap_ms=1355.11 trips t15=1 t20=1 t25=1 t30=1 t40=1 t50=1 t100=1 kills=0
+ACTGAP rx gap_ms=1355.11 from_seq=756 to_seq=757 at_ms=1111.05 since_kill_ms=-1.00 rel_ms=0.53 wr_ms=-1.00
+ACTUATOR tx period_ms=0.40 fresh=10000 max_fresh_gap_ms=1348.80 trips t15=1 t20=1 t25=1 t30=1 t40=1 t50=1 t100=1 kills=0
+ACTGAP tx gap_ms=1348.80 from_seq=2779 to_seq=2780 at_ms=1118.32 since_kill_ms=-1.00 rel_ms=-6.32 wr_ms=1347.94
+
+=== [2026-12-05 07:55:58] back-end log
+phoenix-be[346746912] gen 0: QPLMS watchdog: connected, heartbeat on
+phoenix-be[346746912] gen 1: serving, software v1 (recovery took 0.590 ms; started t=14782238.709 ms, serving t=14782239.299 ms)
+back-end starts in the log: 1   restarts during run: 0   controller overruns: 1   RX lost: 2522
+PASS no back-end restart while the front end was stopped (restarts during run 0, starts in log 1)
+PASS tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT tx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+PASS rx: 0 duplicated, 0 corrupt, 0 client errors, 0 unknown (RESULT rx mode=phoenix sent=10000 delivered=7478 lost=2522 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+PASS rx: any loss came with a controller overrun (lost=2522, overruns=1)
+PASS the stall really filled the ring: the back end stopped draining the controller, which overran (overruns=1)
+
+=== [2026-12-05 07:55:59] summary
+PASS no back-end restart while the front end was stopped (restarts during run 0, starts in log 1)
+PASS rx: 0 duplicated, 0 corrupt, 0 client errors, 0 unknown (RESULT rx mode=phoenix sent=10000 delivered=7478 lost=2522 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+PASS rx: any loss came with a controller overrun (lost=2522, overruns=1)
+PASS the stall really filled the ring: the back end stopped draining the controller, which overran (overruns=1)
+PASS tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT tx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+
+=== [2026-12-05 07:55:59] RESULT fe-stall: 0 failure(s)

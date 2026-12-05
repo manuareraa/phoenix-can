@@ -1,0 +1,216 @@
+
+=== [2026-12-05 08:10:28] log /tmp/phoenix-mutants-20261205-064333/M24/logs/wedge-20261205-081028.log  target qnxuser@192.168.122.146  load: 4000 frames at 500/s each way, CAN FD 64 B, under QPLMS
+
+=== [2026-12-05 08:10:28] build
+
+=== [2026-12-05 08:10:28] copy to the VM
+
+=== [2026-12-05 08:10:29] push the security policy (phx_ops_t: the only type with plms/control)
+pushed
+1
+
+=== [2026-12-05 08:10:30] A: one-shot wedge 3 s into the run, ladder on (esc_n 2, alarm_m 3, window 60 s)
+ctucan-wedge: core 0 TX_PRIORITY 0x1111 -> 0x1111 (TX_STATUS 0x8884) restored
+plmsctrl: 	 fe  	 STARTED 
+plmsctrl: 	 be  	 STARTED 
+plmsctrl: 	 health  	 STARTED 
+HEALTH unit=0 state=serving alarm=0 alarm_age_ms=0 be_gen=1 fe_gen=1 tx_backlog=0 hw_stalls=0 stall_starts=0 esc_resets=0 esc_win=0 esc_rx_lost=0 alarms=0 core_resets=1 rx=0 tx=0 rx_lost=0 rx_resumed=0 tx_recovered_tok=0 tx_resent=0 tx_errors=0 poison_rx=0 poison_tx=0 poison_flush=0 overruns=0 hb_fail=0
+ctucan-wedge: core 0 TX_PRIORITY 0x1111 -> 0x0 (TX_STATUS 0x8884) one-shot
+phoenix-harness: mode phoenix, 4000 frames each way at 500/s (FD 64 bytes), 0 kills every 800 ms after 500 ms
+kills delivered: 0
+run ids 0x130/0x230; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 4000 of 4000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+backend: restarts during run 2, generation 3, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 1, overruns 0, core_resets 2, last recovery 2.726 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT rx mode=phoenix sent=4000 delivered=4000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT tx mode=phoenix sent=4000 delivered=4000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+LATENCY rx normal n=4000 min_us=647.0 p50_us=921.5 p99_us=1296.5 p999_us=5267.0 max_us=8355.0 mean_us=946.4 sd_us=272.7
+LATENCY tx normal n=4000 min_us=1332.8 p50_us=1616.6 p99_us=2408158.7 p999_us=2466930.8 max_us=2473303.6 mean_us=467401.1 sd_us=741905.8
+E2E rx max_delta=2 checked=4000 ok=4000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=4000 ok=4000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=4000 on_time=4000 late=0 lost=0 on_time_pct=100.000
+ONTIME tx deadline_ms=10 sent=4000 on_time=2496 late=1504 lost=0 on_time_pct=62.400
+ACTUATOR rx period_ms=2.00 fresh=4000 max_fresh_gap_ms=9.37 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP rx gap_ms=9.37 from_seq=2622 to_seq=2623 at_ms=5244.99 since_kill_ms=-1.00 rel_ms=1.02 wr_ms=-1.00
+ACTUATOR tx period_ms=2.00 fresh=4000 max_fresh_gap_ms=2473.78 trips t15=1 t20=1 t25=1 t30=1 t40=1 t50=1 t100=1 kills=0
+ACTGAP tx gap_ms=2473.78 from_seq=1391 to_seq=1392 at_ms=2783.53 since_kill_ms=-1.00 rel_ms=0.47 wr_ms=1.96
+
+=== [2026-12-05 08:10:48] A: back-end log
+phoenix-be[393289760] gen 1: serving, software v1 (recovery took 0.624 ms; started t=15666483.032 ms, serving t=15666483.656 ms)
+phoenix-be[393289760] gen 1: TX hardware wait over 1000 ms (buffer state 1): controller not responding; heartbeats stop
+phoenix-be[393437213] gen 2: escalation: start 1 in a row after a TX hardware stall
+phoenix-be[393437213] gen 2: serving, software v1 (recovery took 0.582 ms; started t=15672971.505 ms, serving t=15672972.087 ms)
+phoenix-be[393437213] gen 2: TX hardware wait over 1000 ms (buffer state 1): controller not responding; heartbeats stop
+phoenix-be[393441312] gen 3: escalation: start 2 in a row after a TX hardware stall
+phoenix-be[393441312] gen 3: escalation: controller reset and re-initialised (restarts did not clear a TX stall); TX seq 1392 will be resent, 0 RX frame(s) discarded from the FIFO (frames sent during the reset itself are not seen), reset 1 in this window
+phoenix-be[393441312] gen 3: serving, software v1 (recovery took 2.726 ms; started t=15674202.539 ms, serving t=15674205.266 ms)
+HEALTH unit=0 state=serving alarm=0 alarm_age_ms=0 be_gen=3 fe_gen=1 tx_backlog=0 hw_stalls=2 stall_starts=0 esc_resets=1 esc_win=1 esc_rx_lost=0 alarms=0 core_resets=2 rx=4000 tx=4000 rx_lost=0 rx_resumed=0 tx_recovered_tok=0 tx_resent=1 tx_errors=0 poison_rx=0 poison_tx=0 poison_flush=0 overruns=0 hb_fail=0
+A: TX outage = largest send-to-receive latency of any TX frame, max_us=2473303.6
+PASS A tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors, 0 unknown (RESULT tx mode=phoenix sent=4000 delivered=4000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+PASS A rx: lost <= 1 (the 1 reset), 0 dup / corrupt / unknown, losses flagged by E2E (RESULT rx mode=phoenix sent=4000 delivered=4000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+PASS A: the wedge stalled TX (hw_stalls=2)
+PASS A: exactly 1 escalation reset (1 in the log, esc_resets=1)
+PASS A: no frame dropped by the crash-loop guard, no alarm
+PASS A: QPLMS component health still STARTED
+
+=== [2026-12-05 08:10:48] B: negative control, same wedge with the ladder off (-e 0): restarts only
+ctucan-wedge: core 0 TX_PRIORITY 0x1111 -> 0x1111 (TX_STATUS 0x8884) restored
+plmsctrl: 	 fe  	 STARTED 
+plmsctrl: 	 be  	 STARTED 
+plmsctrl: 	 health  	 STARTED 
+HEALTH unit=0 state=serving alarm=0 alarm_age_ms=0 be_gen=1 fe_gen=1 tx_backlog=0 hw_stalls=0 stall_starts=0 esc_resets=0 esc_win=0 esc_rx_lost=0 alarms=0 core_resets=1 rx=0 tx=0 rx_lost=0 rx_resumed=0 tx_recovered_tok=0 tx_resent=0 tx_errors=0 poison_rx=0 poison_tx=0 poison_flush=0 overruns=0 hb_fail=0
+ctucan-wedge: core 0 TX_PRIORITY 0x1111 -> 0x0 (TX_STATUS 0x8884) one-shot
+phoenix-harness: mode phoenix, 4000 frames each way at 500/s (FD 64 bytes), 0 kills every 800 ms after 500 ms
+note: client TX did not finish (driver did not come back); counted as lost
+kills delivered: 0
+run ids 0x131/0x231; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 4000 of 4000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+backend: restarts during run 9, generation 10, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 0.484 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT rx mode=phoenix sent=4000 delivered=4000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT tx mode=phoenix sent=4000 delivered=1395 lost=2605 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+LATENCY rx normal n=4000 min_us=658.5 p50_us=919.4 p99_us=1847.2 p999_us=7729.4 max_us=11498.8 mean_us=974.1 sd_us=435.8
+LATENCY tx normal n=1395 min_us=1306.1 p50_us=1544.4 p99_us=1965.9 p999_us=2764.9 max_us=3732.8 mean_us=1564.1 sd_us=144.9
+E2E rx max_delta=2 checked=4000 ok=4000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=1395 ok=1395 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=4000 on_time=3999 late=1 lost=0 on_time_pct=99.975
+ONTIME tx deadline_ms=10 sent=4000 on_time=1395 late=0 lost=2605 on_time_pct=34.875
+ACTUATOR rx period_ms=2.00 fresh=4000 max_fresh_gap_ms=12.55 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP rx gap_ms=12.55 from_seq=3238 to_seq=3239 at_ms=6476.96 since_kill_ms=-1.00 rel_ms=1.05 wr_ms=-1.00
+ACTUATOR tx period_ms=2.00 fresh=1395 max_fresh_gap_ms=4.15 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP tx gap_ms=4.15 from_seq=813 to_seq=814 at_ms=1627.58 since_kill_ms=-1.00 rel_ms=0.42 wr_ms=3.54
+phoenix-be[393924641] gen 9: TX hardware wait over 1000 ms (buffer state 1): controller not responding; heartbeats stop
+phoenix-be[393928733] gen 10: escalation: start 9 in a row after a TX hardware stall
+phoenix-be[393928733] gen 10: TX hardware wait over 1000 ms (buffer state 1): controller not responding; heartbeats stop
+phoenix-be[393953313] gen 11: escalation: start 10 in a row after a TX hardware stall
+HEALTH unit=0 state=serving alarm=0 alarm_age_ms=0 be_gen=11 fe_gen=1 tx_backlog=1024 hw_stalls=11 stall_starts=10 esc_resets=0 esc_win=0 esc_rx_lost=0 alarms=0 core_resets=1 rx=4000 tx=1395 rx_lost=0 rx_resumed=0 tx_recovered_tok=0 tx_resent=0 tx_errors=0 poison_rx=0 poison_tx=0 poison_flush=0 overruns=0 hb_fail=0
+PASS B: without the ladder TX never recovers (tx lost=2605, 10 stalled back ends, esc_resets=0)
+PASS B: RX unaffected by the TX wedge
+
+=== [2026-12-05 08:11:07] C: persistent wedge (TX_PRIORITY re-written every 1 ms), 12000 frames at 500/s: expect 3 resets, then the alarm
+ctucan-wedge: core 0 TX_PRIORITY 0x0 -> 0x1111 (TX_STATUS 0x8881) restored
+plmsctrl: 	 fe  	 STARTED 
+plmsctrl: 	 be  	 STARTED 
+plmsctrl: 	 health  	 STARTED 
+HEALTH unit=0 state=serving alarm=0 alarm_age_ms=0 be_gen=1 fe_gen=1 tx_backlog=0 hw_stalls=0 stall_starts=0 esc_resets=0 esc_win=0 esc_rx_lost=0 alarms=0 core_resets=1 rx=0 tx=0 rx_lost=0 rx_resumed=0 tx_recovered_tok=0 tx_resent=0 tx_errors=0 poison_rx=0 poison_tx=0 poison_flush=0 overruns=0 hb_fail=0
+phoenix-harness: mode phoenix, 12000 frames each way at 500/s (FD 64 bytes), 0 kills every 800 ms after 500 ms
+note: client TX did not finish (driver did not come back); counted as lost
+kills delivered: 0
+run ids 0x132/0x232; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 12000 of 12000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+backend: restarts during run 8, generation 9, rx_lost 0, rx_resumed 1, tx_recovered_tok 0, tx_resent 3, overruns 0, core_resets 4, last recovery 0.623 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT rx mode=phoenix sent=12000 delivered=12000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT tx mode=phoenix sent=12000 delivered=12 lost=11988 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+LATENCY rx normal n=12000 min_us=668.0 p50_us=918.2 p99_us=1479.9 p999_us=5712.7 max_us=8957.0 mean_us=946.4 sd_us=304.9
+LATENCY tx normal n=12 min_us=2466281.6 p50_us=4928549.1 p99_us=7385790.2 p999_us=7385790.2 max_us=7387417.9 mean_us=4519090.1 sd_us=1964943.9
+E2E rx max_delta=2 checked=12000 ok=12000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=12 ok=12 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=12000 on_time=12000 late=0 lost=0 on_time_pct=100.000
+ONTIME tx deadline_ms=10 sent=12000 on_time=0 late=12 lost=11988 on_time_pct=0.000
+ACTUATOR rx period_ms=2.00 fresh=12000 max_fresh_gap_ms=9.98 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP rx gap_ms=9.98 from_seq=4317 to_seq=4318 at_ms=8635.07 since_kill_ms=-1.00 rel_ms=1.03 wr_ms=-1.00
+ACTUATOR tx period_ms=2.00 fresh=12 max_fresh_gap_ms=2469.02 trips t15=2 t20=2 t25=2 t30=2 t40=2 t50=2 t100=2 kills=0
+ACTGAP tx gap_ms=2469.02 from_seq=4 to_seq=5 at_ms=2474.28 since_kill_ms=-1.00 rel_ms=-2464.28 wr_ms=-2463.16
+
+=== [2026-12-05 08:11:44] C: back-end log
+phoenix-be[394383392] gen 3: TX hardware wait over 1000 ms (buffer state 1): controller not responding; heartbeats stop
+phoenix-be[394387485] gen 4: escalation: start 1 in a row after a TX hardware stall
+phoenix-be[394387485] gen 4: TX hardware wait over 1000 ms (buffer state 1): controller not responding; heartbeats stop
+phoenix-be[394391584] gen 5: escalation: start 2 in a row after a TX hardware stall
+phoenix-be[394391584] gen 5: escalation: controller reset and re-initialised (restarts did not clear a TX stall); TX seq 5 will be resent, 0 RX frame(s) discarded from the FIFO (frames sent during the reset itself are not seen), reset 2 in this window
+phoenix-be[394391584] gen 5: TX hardware wait over 1000 ms (buffer state 1): controller not responding; heartbeats stop
+phoenix-be[394395677] gen 6: escalation: start 1 in a row after a TX hardware stall
+phoenix-be[394395677] gen 6: TX hardware wait over 1000 ms (buffer state 1): controller not responding; heartbeats stop
+phoenix-be[394399776] gen 7: escalation: start 2 in a row after a TX hardware stall
+phoenix-be[394399776] gen 7: escalation: controller reset and re-initialised (restarts did not clear a TX stall); TX seq 9 will be resent, 0 RX frame(s) discarded from the FIFO (frames sent during the reset itself are not seen), reset 3 in this window
+phoenix-be[394399776] gen 7: TX hardware wait over 1000 ms (buffer state 1): controller not responding; heartbeats stop
+phoenix-be[394403869] gen 8: escalation: start 1 in a row after a TX hardware stall
+phoenix-be[394403869] gen 8: TX hardware wait over 1000 ms (buffer state 1): controller not responding; heartbeats stop
+phoenix-be[394407968] gen 9: escalation: start 2 in a row after a TX hardware stall
+phoenix-be[394407968] gen 9: ALARM: controller still stalls after 3 reset(s) in 60 s; TX parked, RX still served, operator action needed (phoenix-stat -c clears it)
+phoenix-be[394407968] gen 9: TX parked by the alarm: 1024 frame(s) queued; RX still served
+HEALTH unit=0 state=serving alarm=1 alarm_age_ms=22353 be_gen=9 fe_gen=1 tx_backlog=1024 hw_stalls=8 stall_starts=0 esc_resets=3 esc_win=3 esc_rx_lost=0 alarms=1 core_resets=4 rx=12000 tx=12 rx_lost=0 rx_resumed=1 tx_recovered_tok=0 tx_resent=3 tx_errors=0 poison_rx=0 poison_tx=0 poison_flush=0 overruns=0 hb_fail=0
+
+=== [2026-12-05 08:11:44] C: QPLMS view
+plmsctrl: 	 health  	 FAULT 
+plmsctrl: 	 be  	 STARTED 
+--- /tmp/health.log
+phoenix-stat[394227743]: watching /dev/can0/rx0 for the escalation alarm
+phoenix-stat: ALARM latched on /dev/can0/rx0: exiting so QPLMS marks component FAULT
+HEALTH unit=0 state=serving alarm=1 alarm_age_ms=23 be_gen=9 fe_gen=1 tx_backlog=1024 hw_stalls=8 stall_starts=0 esc_resets=3 esc_win=3 esc_rx_lost=0 alarms=1 core_resets=4 rx=4943 tx=12 rx_lost=0 rx_resumed=1 tx_recovered_tok=0 tx_resent=3 tx_errors=0 poison_rx=0 poison_tx=0 poison_flush=0 overruns=0 hb_fail=0
+HEALTH unit=0 state=serving alarm=1 alarm_age_ms=33 be_gen=9 fe_gen=1 tx_backlog=1024 hw_stalls=8 stall_starts=0 esc_resets=3 esc_win=3 esc_rx_lost=0 alarms=1 core_resets=4 rx=4948 tx=12 rx_lost=0 rx_resumed=1 tx_recovered_tok=0 tx_resent=3 tx_errors=0 poison_rx=0 poison_tx=0 poison_flush=0 overruns=0 hb_fail=0
+PASS C: alarm latched after 3 resets (alarm=1 esc_resets=3 alarms=1)
+PASS C: RX kept flowing through the 3 resets and the alarm: lost <= 3, 0 dup / corrupt / unknown, losses flagged by E2E (RESULT rx mode=phoenix sent=12000 delivered=12000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+PASS C: TX parked, not dropped: frames queued and none dropped by the guard (tx_backlog=1024)
+PASS C: QPLMS put component health in FAULT
+PASS C: the on_fault task wrote its HEALTH report
+PASS C: the back end stayed up while parked (be STARTED)
+
+=== [2026-12-05 08:11:44] C: stop the wedge, clear the alarm (phoenix-stat -c), run again
+ctucan-wedge: core 0 TX_PRIORITY 0x1111 -> 0x0 (TX_STATUS 0x8888) persistent
+phoenix-stat: QPLMS start "health": status -1 (Operation not permitted); needs ability plms/control
+rc=1
+PASS C: re-arm as plain root (type default) is refused (EPERM, no plms/control)
+phoenix-stat: alarm cleared; the back end restarts and resets the controller
+phoenix-stat: asked QPLMS to start component "health" again
+plmsctrl: 	 health  	 STARTED 
+phoenix-harness: mode phoenix, 4000 frames each way at 500/s (FD 64 bytes), 0 kills every 800 ms after 500 ms
+kills delivered: 0
+run ids 0x133/0x233; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 4000 of 4000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+backend: restarts during run 0, generation 10, rx_lost 0, rx_resumed 1, tx_recovered_tok 0, tx_resent 4, overruns 0, core_resets 5, last recovery 0.817 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT rx mode=phoenix sent=4000 delivered=4000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT tx mode=phoenix sent=4000 delivered=4000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+LATENCY rx normal n=4000 min_us=546.3 p50_us=722.7 p99_us=1258.2 p999_us=3529.9 max_us=5911.8 mean_us=756.5 sd_us=203.8
+LATENCY tx normal n=4000 min_us=725.9 p50_us=1513.0 p99_us=2213.0 p999_us=5668.7 max_us=8891.3 mean_us=1554.8 sd_us=294.2
+E2E rx max_delta=2 checked=4000 ok=4000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=4000 ok=4000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=4000 on_time=4000 late=0 lost=0 on_time_pct=100.000
+ONTIME tx deadline_ms=10 sent=4000 on_time=4000 late=0 lost=0 on_time_pct=100.000
+ACTUATOR rx period_ms=2.00 fresh=4000 max_fresh_gap_ms=8.19 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP rx gap_ms=8.19 from_seq=914 to_seq=915 at_ms=1828.83 since_kill_ms=-1.00 rel_ms=7.42 wr_ms=-1.00
+ACTUATOR tx period_ms=2.00 fresh=4000 max_fresh_gap_ms=9.42 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP tx gap_ms=9.42 from_seq=913 to_seq=914 at_ms=1827.47 since_kill_ms=-1.00 rel_ms=0.53 wr_ms=8.86
+phoenix-be[394407968] gen 9: escalation: start 2 in a row after a TX hardware stall
+phoenix-be[394407968] gen 9: serving, software v1 (recovery took 0.623 ms; started t=15717768.173 ms, serving t=15717768.796 ms)
+phoenix-be[394407968] gen 9: alarm cleared by an operator: restarting so the next start resets the controller
+phoenix-be[394854429] gen 10: escalation: controller reset and re-initialised (alarm cleared by an operator); TX seq 12 will be resent, 0 RX frame(s) discarded from the FIFO (frames sent during the reset itself are not seen), reset 0 in this window
+phoenix-be[394854429] gen 10: serving, software v1 (recovery took 0.817 ms; started t=15740923.621 ms, serving t=15740924.438 ms)
+HEALTH unit=0 state=serving alarm=0 alarm_age_ms=0 be_gen=10 fe_gen=1 tx_backlog=0 hw_stalls=8 stall_starts=0 esc_resets=4 esc_win=0 esc_rx_lost=0 alarms=1 core_resets=5 rx=16000 tx=5036 rx_lost=0 rx_resumed=1 tx_recovered_tok=0 tx_resent=4 tx_errors=0 poison_rx=0 poison_tx=0 poison_flush=0 overruns=0 hb_fail=0
+PASS C after clear rx: lossless (RESULT rx mode=phoenix sent=4000 delivered=4000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+PASS C after clear tx: lossless (RESULT tx mode=phoenix sent=4000 delivered=4000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+PASS C after clear: alarm off, backlog drained, the clear cost exactly 1 more reset (esc_resets=4)
+PASS C after clear: QPLMS component health STARTED again
+
+=== [2026-12-05 08:11:59] summary
+PASS A tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors, 0 unknown (RESULT tx mode=phoenix sent=4000 delivered=4000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+PASS A rx: lost <= 1 (the 1 reset), 0 dup / corrupt / unknown, losses flagged by E2E (RESULT rx mode=phoenix sent=4000 delivered=4000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+PASS A: the wedge stalled TX (hw_stalls=2)
+PASS A: exactly 1 escalation reset (1 in the log, esc_resets=1)
+PASS A: no frame dropped by the crash-loop guard, no alarm
+PASS A: QPLMS component health still STARTED
+PASS B: without the ladder TX never recovers (tx lost=2605, 10 stalled back ends, esc_resets=0)
+PASS B: RX unaffected by the TX wedge
+PASS C: alarm latched after 3 resets (alarm=1 esc_resets=3 alarms=1)
+PASS C: RX kept flowing through the 3 resets and the alarm: lost <= 3, 0 dup / corrupt / unknown, losses flagged by E2E (RESULT rx mode=phoenix sent=12000 delivered=12000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+PASS C: TX parked, not dropped: frames queued and none dropped by the guard (tx_backlog=1024)
+PASS C: QPLMS put component health in FAULT
+PASS C: the on_fault task wrote its HEALTH report
+PASS C: the back end stayed up while parked (be STARTED)
+PASS C: re-arm as plain root (type default) is refused (EPERM, no plms/control)
+PASS C after clear rx: lossless (RESULT rx mode=phoenix sent=4000 delivered=4000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+PASS C after clear tx: lossless (RESULT tx mode=phoenix sent=4000 delivered=4000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+PASS C after clear: alarm off, backlog drained, the clear cost exactly 1 more reset (esc_resets=4)
+PASS C after clear: QPLMS component health STARTED again
+
+=== [2026-12-05 08:11:59] RESULT wedge: 0 failure(s)

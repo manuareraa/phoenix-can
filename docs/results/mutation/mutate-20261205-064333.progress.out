@@ -1,0 +1,747 @@
+
+=== [2026-12-05 06:43:33] log ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/logs/mutate-20261205-064333.log  mutants ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/ai/mutants-20261205-115618.json  ids: 30  suite: canctl-test fe-stall fe-crash poison crashpoints hang fuzz wedge standby compare live-update  per-test timeout 400s  work /tmp/phoenix-mutants-20261205-064333
+
+=== [2026-12-05 06:43:33] mutant M01
+M01 applied to src/phoenix_be.c [rx-ring]: Ring-full test is off by one, so the producer overwrites the oldest unconsumed slot.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M01/src/phoenix_be.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-064333/M01/src/phoenix_be.c	2026-12-05 06:43:33.923410912 +0000
+@@ -171,7 +171,7 @@
+     struct ph_shm *s = b->s;
+     poison_check(f);
+     uint64_t head = atomic_load_explicit(&s->rx_head, memory_order_relaxed);
+-    while (head - atomic_load_explicit(&s->rx_tail, memory_order_acquire) >= PH_RING) {
++    while (head - atomic_load_explicit(&s->rx_tail, memory_order_acquire) > PH_RING) {
+         sem_post(&s->rx_sem);
+         /* A full ring means the front end (the consumer) is slow or stopped. That is back-pressure,
+          * not a hung back end, so keep beating: without this, a front end stalled for over 200 ms
+    M01 canctl-test exit 0  === [2026-12-05 06:43:45] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M01 fe-stall exit 1  === [2026-12-05 06:43:56] RESULT fe-stall: 1 failure(s)
+KILL fe-stall 1
+VERDICT M01 killed fe-stall
+
+=== [2026-12-05 06:43:56] mutant M02
+M02 applied to src/phoenix_be.c [rx-ring]: Drain loop leaves the last pending frame in the FIFO.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M02/src/phoenix_be.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-064333/M02/src/phoenix_be.c	2026-12-05 06:43:56.511707516 +0000
+@@ -270,7 +270,7 @@
+         atomic_fetch_add(&s->c_overrun, 1);
+         ctu_wr(b->core, CTU_COMMAND, CTU_CMD_CDO);
+     }
+-    while (ctu_rx_pending(b->core) > 0) {
++    while (ctu_rx_pending(b->core) > 1) {
+         atomic_store_explicit(&s->st_seq, atomic_load(&s->rx_head), memory_order_relaxed);
+         atomic_store_explicit(&s->st_start_ptr, rpp_now(b), memory_order_relaxed);
+         atomic_store_explicit(&s->st_nwords, 0, memory_order_relaxed);
+    M02 canctl-test exit 1  === [2026-12-05 06:44:07] RESULT canctl-test back-end kill: frames read across the kill: 0x7FF 0x111 0x1ABCDEF (must be 0x111 0x222 0x333)
+KILL canctl-test 1
+VERDICT M02 killed canctl-test
+
+=== [2026-12-05 06:44:07] mutant M03
+M03 applied to src/phoenix_be.c [rx-recovery]: Published-then-died check requires two published frames, so a frame already in the ring is resumed as unfinished.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M03/src/phoenix_be.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-064333/M03/src/phoenix_be.c	2026-12-05 06:44:07.660313481 +0000
+@@ -287,7 +287,7 @@
+ {
+     struct ph_shm *s = b->s;
+     if (!atomic_load_explicit(&s->st_active, memory_order_acquire)) return;
+-    if (atomic_load(&s->rx_head) != atomic_load(&s->st_seq)) {   /* published, then died */
++    if (atomic_load(&s->rx_head) > atomic_load(&s->st_seq) + 1) {   /* published, then died */
+         atomic_store(&s->st_active, 0);
+         return;
+     }
+    M03 canctl-test exit 0  === [2026-12-05 06:44:18] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M03 fe-stall exit 0  === [2026-12-05 06:44:30] RESULT fe-stall: 0 failure(s)
+    M03 fe-crash exit 0  === [2026-12-05 06:44:48] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M03 poison exit 0  === [2026-12-05 06:45:11] RESULT poison: 0 failure(s)
+    M03 crashpoints exit 1  === [2026-12-05 06:46:20] RESULT crashpoints: 28 result line(s), 2 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+KILL crashpoints 1
+VERDICT M03 killed crashpoints
+
+=== [2026-12-05 06:46:20] mutant M04
+M04 applied to src/phoenix_be.c [rx-recovery]: '||' instead of '&&': any non-drop cut read is abandoned as if nothing was read.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M04/src/phoenix_be.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-064333/M04/src/phoenix_be.c	2026-12-05 06:46:20.152636954 +0000
+@@ -297,7 +297,7 @@
+     unsigned consumed = moved / unit;
+ 
+     if (consumed == n) {                                   /* staging is the whole truth */
+-        if (n == 0 && !atomic_load(&s->st_drop)) { atomic_store(&s->st_active, 0); return; }
++        if (n == 0 || !atomic_load(&s->st_drop)) { atomic_store(&s->st_active, 0); return; }
+         /* n == 0 during a drop: the drop began and nothing left the FIFO yet; finish it */
+         logf_(b, "resuming a frame cut after %u word(s)%s", n, atomic_load(&s->st_drop) ? " (a drop in progress)" : "");
+         atomic_fetch_add(&s->c_rx_resumed, 1);
+    M04 canctl-test exit 0  === [2026-12-05 06:46:29] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M04 fe-stall exit 0  === [2026-12-05 06:46:42] RESULT fe-stall: 0 failure(s)
+    M04 fe-crash exit 0  === [2026-12-05 06:46:58] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M04 poison exit 1  === [2026-12-05 06:47:23] RESULT poison: 4 failure(s)
+KILL poison 1
+VERDICT M04 killed poison
+
+=== [2026-12-05 06:47:23] mutant M05
+M05 applied to src/phoenix_be.c [rx-recovery]: Resumed read computes the frame word count one short.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M05/src/phoenix_be.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-064333/M05/src/phoenix_be.c	2026-12-05 06:47:23.871917332 +0000
+@@ -226,7 +226,7 @@
+     struct ph_shm *s = b->s;
+     atomic_store_explicit(&s->rx_touch_gen, atomic_load_explicit(&s->generation, memory_order_relaxed), memory_order_relaxed);
+     poison_read_check(s, from);      /* after the touch stamp: a crash here is "handling a frame" */
+-    unsigned total = from > 0 ? CTU_FF_RWCNT(s->st_words[0]) + 1u : 0;
++    unsigned total = from > 0 ? CTU_FF_RWCNT(s->st_words[0]) : 0;
+     for (unsigned i = from; total == 0 || i < total; i++) {
+         uint32_t w;
+         if (i < PH_STAGE_MAX) { pop_word(b->core, &s->st_words[i]); w = s->st_words[i]; }
+    M05 canctl-test exit 0  === [2026-12-05 06:47:32] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M05 fe-stall exit 0  === [2026-12-05 06:47:46] RESULT fe-stall: 0 failure(s)
+    M05 fe-crash exit 0  === [2026-12-05 06:48:02] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M05 poison exit 0  === [2026-12-05 06:48:27] RESULT poison: 0 failure(s)
+    M05 crashpoints exit 1  === [2026-12-05 06:49:34] RESULT crashpoints: 28 result line(s), 12 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 g
+KILL crashpoints 1
+VERDICT M05 killed crashpoints
+
+=== [2026-12-05 06:49:34] mutant M06
+M06 applied to src/phoenix_be.c [tx-journal]: Journal omits the +1, so buffer 0 encodes as 'none'.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M06/src/phoenix_be.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-064333/M06/src/phoenix_be.c	2026-12-05 06:49:34.440780466 +0000
+@@ -380,7 +380,7 @@
+         if (st != CTU_TXS_ETY) ctu_wr(b->core, CTU_TX_COMMAND, CTU_TXC_TXCE | CTU_TXC_TXB(TXBUF));
+         if (ctu_fill(b->core, TXBUF, f) != 0) { usleep(1000); continue; }
+         cp(CP_TX_AFTER_FILL);
+-        atomic_store_explicit(&s->tx_journal, (seq << 4) | (TXBUF + 1), memory_order_release);
++        atomic_store_explicit(&s->tx_journal, (seq << 4) | TXBUF, memory_order_release);
+         cp(CP_TX_AFTER_JOURNAL);
+         ctu_wr(b->core, CTU_TX_COMMAND, CTU_TXC_TXCR | CTU_TXC_TXB(TXBUF));
+         st = tx_wait(b, t0);
+    M06 canctl-test exit 0  === [2026-12-05 06:49:45] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M06 fe-stall exit 0  === [2026-12-05 06:49:57] RESULT fe-stall: 0 failure(s)
+    M06 fe-crash exit 0  === [2026-12-05 06:50:15] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M06 poison exit 0  === [2026-12-05 06:50:38] RESULT poison: 0 failure(s)
+    M06 crashpoints exit 1  === [2026-12-05 06:51:47] RESULT crashpoints: 28 result line(s), 10 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 g
+KILL crashpoints 1
+VERDICT M06 killed crashpoints
+
+=== [2026-12-05 06:51:47] mutant M07
+M07 applied to src/phoenix_fe.c [tx-journal]: TX ring full check is off by one: the slot of the unsent frame is overwritten.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c /tmp/phoenix-mutants-20261205-064333/M07/src/phoenix_fe.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c	2026-12-05 03:14:41.548250024 +0000
++++ /tmp/phoenix-mutants-20261205-064333/M07/src/phoenix_fe.c	2026-12-05 06:51:47.205351859 +0000
+@@ -173,7 +173,7 @@
+ {
+     struct ph_shm *s = fe.s;
+     uint64_t head = atomic_load_explicit(&s->tx_head, memory_order_relaxed);
+-    if (head - atomic_load_explicit(&s->tx_done, memory_order_acquire) >= PH_RING) return EAGAIN;
++    if (head - atomic_load_explicit(&s->tx_done, memory_order_acquire) > PH_RING) return EAGAIN;
+     struct ph_slot *slot = &s->tx[head % PH_RING];
+     slot->seq = head;
+     msg_to_frame(m, &slot->f);
+    M07 canctl-test exit 0  === [2026-12-05 06:51:58] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M07 fe-stall exit 0  === [2026-12-05 06:52:09] RESULT fe-stall: 0 failure(s)
+    M07 fe-crash exit 0  === [2026-12-05 06:52:28] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M07 poison exit 0  === [2026-12-05 06:52:53] RESULT poison: 0 failure(s)
+    M07 crashpoints exit 0  === [2026-12-05 06:53:59] RESULT crashpoints: 28 result line(s), 0 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+    M07 hang exit 0  === [2026-12-05 06:54:46] RESULT hang (plms): 0 failure(s)
+    M07 fuzz exit 0  === [2026-12-05 06:55:04] RESULT fuzz: front ends 1, back-end deaths 0, 0 of 4 traffic line(s) inexact
+    M07 wedge exit 1  === [2026-12-05 06:56:34] RESULT wedge: 1 failure(s)
+KILL wedge 1
+VERDICT M07 killed wedge
+
+=== [2026-12-05 06:56:34] mutant M08
+M08 applied to src/phoenix_be.c [tx-recovery]: Stale-journal check uses '>' so an old journal entry (seq < done) counts as in flight.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M08/src/phoenix_be.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-064333/M08/src/phoenix_be.c	2026-12-05 06:56:34.874715466 +0000
+@@ -398,7 +398,7 @@
+     struct ph_shm *s = b->s;
+     uint64_t j = atomic_load_explicit(&s->tx_journal, memory_order_acquire);
+     uint64_t done = atomic_load(&s->tx_done);
+-    if ((j & 0xF) == 0 || (j >> 4) != done) return;        /* nothing in flight */
++    if ((j & 0xF) == 0 || (j >> 4) > done) return;        /* nothing in flight */
+     unsigned st = tx_wait(b, ph_now_ns());
+     if (st == CTU_TXS_TOK) {
+         atomic_store_explicit(&s->tx_done, done + 1, memory_order_release);
+    M08 canctl-test exit 1  === [2026-12-05 06:56:47] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x0 0x0 0x0 (must be 0x111 0x222 0x333)
+KILL canctl-test 1
+VERDICT M08 killed canctl-test
+
+=== [2026-12-05 06:56:47] mutant M09
+M09 applied to src/phoenix_be.c [tx-recovery]: Recovery counts the frame as sent but does not advance tx_done.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M09/src/phoenix_be.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-064333/M09/src/phoenix_be.c	2026-12-05 06:56:47.401806510 +0000
+@@ -401,7 +401,7 @@
+     if ((j & 0xF) == 0 || (j >> 4) != done) return;        /* nothing in flight */
+     unsigned st = tx_wait(b, ph_now_ns());
+     if (st == CTU_TXS_TOK) {
+-        atomic_store_explicit(&s->tx_done, done + 1, memory_order_release);
++        atomic_store_explicit(&s->tx_done, done, memory_order_release);
+         atomic_fetch_add(&s->c_tx, 1);
+         atomic_fetch_add(&s->c_tx_recovered_tok, 1);
+         logf_(b, "TX seq %llu was sent before the crash: marked done, not resent", (unsigned long long)done);
+    M09 canctl-test exit 0  === [2026-12-05 06:56:59] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M09 fe-stall exit 0  === [2026-12-05 06:57:12] RESULT fe-stall: 0 failure(s)
+    M09 fe-crash exit 0  === [2026-12-05 06:57:28] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M09 poison exit 0  === [2026-12-05 06:57:55] RESULT poison: 0 failure(s)
+    M09 crashpoints exit 1  === [2026-12-05 06:59:02] RESULT crashpoints: 28 result line(s), 10 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 g
+KILL crashpoints 1
+VERDICT M09 killed crashpoints
+
+=== [2026-12-05 06:59:02] mutant M10
+M10 applied to src/phoenix_be.c [tx-recovery]: Escalation reset trusts the buffer state without checking that the journal says a frame is in flight.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M10/src/phoenix_be.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-064333/M10/src/phoenix_be.c	2026-12-05 06:59:03.051366547 +0000
+@@ -626,7 +626,7 @@
+     ctu_enable(b->core, true);
+     atomic_store(&s->st_active, 0);
+     atomic_store(&s->st_drop, 0);
+-    if (inflight && st == CTU_TXS_TOK) {               /* it left before the wedge: not resent */
++    if (st == CTU_TXS_TOK) {               /* it left before the wedge: not resent */
+         atomic_store_explicit(&s->tx_done, done + 1, memory_order_release);
+         atomic_fetch_add(&s->c_tx, 1);
+         atomic_fetch_add(&s->c_tx_recovered_tok, 1);
+    M10 canctl-test exit 0  === [2026-12-05 06:59:15] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M10 fe-stall exit 0  === [2026-12-05 06:59:30] RESULT fe-stall: 0 failure(s)
+    M10 fe-crash exit 0  === [2026-12-05 06:59:46] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M10 poison exit 0  === [2026-12-05 07:00:11] RESULT poison: 0 failure(s)
+    M10 crashpoints exit 0  === [2026-12-05 07:01:20] RESULT crashpoints: 28 result line(s), 0 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+    M10 hang exit 0  === [2026-12-05 07:02:05] RESULT hang (plms): 0 failure(s)
+    M10 fuzz exit 0  === [2026-12-05 07:02:25] RESULT fuzz: front ends 1, back-end deaths 0, 0 of 4 traffic line(s) inexact
+    M10 wedge exit 0  === [2026-12-05 07:03:56] RESULT wedge: 0 failure(s)
+    M10 standby exit 0  === [2026-12-05 07:05:35] RESULT standby: 0 failure(s)
+    M10 compare exit 0  === [2026-12-05 07:06:24] RESULT compare: phoenix 0 of 4 line(s) inexact; restarted one-process driver hurt in 4 line(s)
+    M10 live-update exit 0  === [2026-12-05 07:06:43] RESULT live-update: 0 failure(s)
+PASS
+VERDICT M10 survived -
+
+=== [2026-12-05 07:06:43] mutant M11
+M11 applied to src/phoenix_be.c [barrier]: Staging is marked finished before the frame is committed to the ring.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M11/src/phoenix_be.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-064333/M11/src/phoenix_be.c	2026-12-05 07:06:43.923835717 +0000
+@@ -181,6 +181,7 @@
+         usleep(200);
+     }
+     struct ph_slot *slot = &s->rx[head % PH_RING];
++    atomic_store_explicit(&s->st_active, 0, memory_order_release);
+     slot->seq = head;
+     slot->f = *f;
+     cp(CP_RX_BEFORE_COMMIT);
+    M11 canctl-test exit 0  === [2026-12-05 07:06:55] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M11 fe-stall exit 0  === [2026-12-05 07:07:06] RESULT fe-stall: 0 failure(s)
+    M11 fe-crash exit 0  === [2026-12-05 07:07:25] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M11 poison exit 0  === [2026-12-05 07:07:48] RESULT poison: 0 failure(s)
+    M11 crashpoints exit 1  === [2026-12-05 07:08:57] RESULT crashpoints: 28 result line(s), 2 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+KILL crashpoints 1
+VERDICT M11 killed crashpoints
+
+=== [2026-12-05 07:08:57] mutant M12
+M12 applied to src/phoenix_fe.c [barrier]: TX slot is published to the back end before its content is written.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c /tmp/phoenix-mutants-20261205-064333/M12/src/phoenix_fe.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c	2026-12-05 03:14:41.548250024 +0000
++++ /tmp/phoenix-mutants-20261205-064333/M12/src/phoenix_fe.c	2026-12-05 07:08:57.123237358 +0000
+@@ -176,8 +176,8 @@
+     if (head - atomic_load_explicit(&s->tx_done, memory_order_acquire) >= PH_RING) return EAGAIN;
+     struct ph_slot *slot = &s->tx[head % PH_RING];
+     slot->seq = head;
+-    msg_to_frame(m, &slot->f);
+     atomic_store_explicit(&s->tx_head, head + 1, memory_order_release);
++    msg_to_frame(m, &slot->f);
+     sem_post(&s->tx_sem);
+     return EOK;
+ }
+    M12 canctl-test exit 0  === [2026-12-05 07:09:06] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M12 fe-stall exit 0  === [2026-12-05 07:09:20] RESULT fe-stall: 0 failure(s)
+    M12 fe-crash exit 0  === [2026-12-05 07:09:36] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M12 poison exit 0  === [2026-12-05 07:10:01] RESULT poison: 0 failure(s)
+    M12 crashpoints exit 0  === [2026-12-05 07:11:07] RESULT crashpoints: 28 result line(s), 0 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+    M12 hang exit 0  === [2026-12-05 07:11:54] RESULT hang (plms): 0 failure(s)
+    M12 fuzz exit 0  === [2026-12-05 07:12:10] RESULT fuzz: front ends 1, back-end deaths 0, 0 of 4 traffic line(s) inexact
+    M12 wedge exit 0  === [2026-12-05 07:13:40] RESULT wedge: 0 failure(s)
+    M12 standby exit 0  === [2026-12-05 07:15:21] RESULT standby: 0 failure(s)
+    M12 compare exit 0  === [2026-12-05 07:16:08] RESULT compare: phoenix 0 of 4 line(s) inexact; restarted one-process driver hurt in 4 line(s)
+    M12 live-update exit 0  === [2026-12-05 07:16:30] RESULT live-update: 0 failure(s)
+PASS
+VERDICT M12 survived -
+
+=== [2026-12-05 07:16:30] mutant M13
+M13 applied to src/phoenix_fe.c [barrier]: The ring slot is released before the frame is queued for clients.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c /tmp/phoenix-mutants-20261205-064333/M13/src/phoenix_fe.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c	2026-12-05 03:14:41.548250024 +0000
++++ /tmp/phoenix-mutants-20261205-064333/M13/src/phoenix_fe.c	2026-12-05 07:16:30.201587127 +0000
+@@ -141,8 +141,8 @@
+         struct ph_slot *q = &s->q[qh % PH_FEQ];
+         q->seq = tail;
+         q->f = s->rx[tail % PH_RING].f;
+-        atomic_store_explicit(&s->q_head, qh + 1, memory_order_release);   /* queued */
+         atomic_store_explicit(&s->rx_tail, tail + 1, memory_order_release);
++        atomic_store_explicit(&s->q_head, qh + 1, memory_order_release);   /* queued */
+     }
+ 
+     for (int i = 0; i < fe.nw; i++) {
+    M13 canctl-test exit 0  === [2026-12-05 07:16:39] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M13 fe-stall exit 0  === [2026-12-05 07:16:53] RESULT fe-stall: 0 failure(s)
+    M13 fe-crash exit 0  === [2026-12-05 07:17:10] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M13 poison exit 0  === [2026-12-05 07:17:36] RESULT poison: 0 failure(s)
+    M13 crashpoints exit 0  === [2026-12-05 07:18:47] RESULT crashpoints: 28 result line(s), 0 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+    M13 hang exit 0  === [2026-12-05 07:19:35] RESULT hang (plms): 0 failure(s)
+    M13 fuzz exit 0  === [2026-12-05 07:19:56] RESULT fuzz: front ends 1, back-end deaths 0, 0 of 4 traffic line(s) inexact
+    M13 wedge exit 0  === [2026-12-05 07:21:29] RESULT wedge: 0 failure(s)
+    M13 standby exit 0  === [2026-12-05 07:23:09] RESULT standby: 0 failure(s)
+    M13 compare exit 0  === [2026-12-05 07:23:59] RESULT compare: phoenix 0 of 4 line(s) inexact; restarted one-process driver hurt in 4 line(s)
+    M13 live-update exit 1  === [2026-12-05 07:24:22] RESULT live-update: 1 failure(s)
+KILL live-update 1
+VERDICT M13 killed live-update
+
+=== [2026-12-05 07:24:22] mutant M14
+M14 applied to src/phoenix_be.c [heartbeat]: The back end stops beating while it waits on a full RX ring.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M14/src/phoenix_be.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-064333/M14/src/phoenix_be.c	2026-12-05 07:24:22.312610941 +0000
+@@ -177,7 +177,6 @@
+          * not a hung back end, so keep beating: without this, a front end stalled for over 200 ms
+          * made QPLMS kill a healthy back end (found by review; scripts/fe-stall.sh tests it). The
+          * beat still needs the TX thread to be moving, so a stuck TX path is still caught. */
+-        hb_beat(b);
+         usleep(200);
+     }
+     struct ph_slot *slot = &s->rx[head % PH_RING];
+    M14 canctl-test exit 0  === [2026-12-05 07:24:36] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M14 fe-stall exit 1  === [2026-12-05 07:24:50] RESULT fe-stall: 1 failure(s)
+KILL fe-stall 1
+VERDICT M14 killed fe-stall
+
+=== [2026-12-05 07:24:50] mutant M15
+M15 applied to src/phoenix_be.c [heartbeat]: TX-progress check never fires, so beats continue while the TX thread is stuck.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M15/src/phoenix_be.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-064333/M15/src/phoenix_be.c	2026-12-05 07:24:50.195674746 +0000
+@@ -594,7 +594,7 @@
+     uint64_t now = ph_now_ns();
+     if (now - hb_last_ns < 20000000ull) return;           /* at most every 20 ms */
+     uint64_t tx = atomic_load_explicit(&b->tx_alive, memory_order_relaxed);
+-    if (tx == hb_last_tx) return;                          /* TX thread has not moved: no beat */
++    if (tx < hb_last_tx) return;                          /* TX thread has not moved: no beat */
+     hb_last_tx = tx;
+     hb_last_ns = now;
+     if (fsp_plms_WatchdogHeartbeat(hb_hdl) != FSP_PLMS_STATUS_EOK)
+    M15 canctl-test exit 0  === [2026-12-05 07:25:03] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M15 fe-stall exit 0  === [2026-12-05 07:25:17] RESULT fe-stall: 0 failure(s)
+    M15 fe-crash exit 0  === [2026-12-05 07:25:36] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M15 poison exit 0  === [2026-12-05 07:26:02] RESULT poison: 0 failure(s)
+    M15 crashpoints exit 0  === [2026-12-05 07:27:11] RESULT crashpoints: 28 result line(s), 0 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+    M15 hang exit 1  === [2026-12-05 07:28:01] RESULT hang (plms): 2 failure(s)
+KILL hang 1
+VERDICT M15 killed hang
+
+=== [2026-12-05 07:28:01] mutant M16
+M16 applied to src/phoenix_be.c [heartbeat]: Beat interval slips from 20 ms to 2 s.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M16/src/phoenix_be.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-064333/M16/src/phoenix_be.c	2026-12-05 07:28:01.291289662 +0000
+@@ -592,7 +592,7 @@
+ {
+     if (!hb_hdl) return;
+     uint64_t now = ph_now_ns();
+-    if (now - hb_last_ns < 20000000ull) return;           /* at most every 20 ms */
++    if (now - hb_last_ns < 2000000000ull) return;           /* at most every 20 ms */
+     uint64_t tx = atomic_load_explicit(&b->tx_alive, memory_order_relaxed);
+     if (tx == hb_last_tx) return;                          /* TX thread has not moved: no beat */
+     hb_last_tx = tx;
+    M16 canctl-test exit 0  === [2026-12-05 07:28:14] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M16 fe-stall exit 1  === [2026-12-05 07:28:27] RESULT fe-stall: 1 failure(s)
+KILL fe-stall 1
+VERDICT M16 killed fe-stall
+
+=== [2026-12-05 07:28:27] mutant M17
+M17 applied to src/phoenix_be.c [guard]: TX threshold is off by one compared with RX.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M17/src/phoenix_be.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-064333/M17/src/phoenix_be.c	2026-12-05 07:28:27.422418000 +0000
+@@ -559,7 +559,7 @@
+     if (!s->rx_streak || !s->tx_streak) s->last_drop = 0;     /* not both stuck: no alternation */
+     uint32_t n = (uint32_t)b->o->loop_n;
+     if (n > 0) {
+-        int rx_due = s->rx_streak >= n, tx_due = s->tx_streak >= n;
++        int rx_due = s->rx_streak >= n, tx_due = s->tx_streak > n;
+         if (rx_due && tx_due) { if (s->last_drop == 1) rx_due = 0; else tx_due = 0; }
+         if (rx_due || tx_due) snap_take(b);   /* if this back end dies while dropping, the next one must
+                                                  not count that death against the other direction */
+    M17 canctl-test exit 0  === [2026-12-05 07:28:40] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M17 fe-stall exit 0  === [2026-12-05 07:28:54] RESULT fe-stall: 0 failure(s)
+    M17 fe-crash exit 0  === [2026-12-05 07:29:13] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M17 poison exit 0  === [2026-12-05 07:29:39] RESULT poison: 0 failure(s)
+    M17 crashpoints exit 0  === [2026-12-05 07:30:48] RESULT crashpoints: 28 result line(s), 0 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+    M17 hang exit 0  === [2026-12-05 07:31:33] RESULT hang (plms): 0 failure(s)
+    M17 fuzz exit 0  === [2026-12-05 07:31:53] RESULT fuzz: front ends 1, back-end deaths 0, 0 of 4 traffic line(s) inexact
+    M17 wedge exit 1  === [2026-12-05 07:33:25] RESULT wedge: 1 failure(s)
+KILL wedge 1
+VERDICT M17 killed wedge
+
+=== [2026-12-05 07:33:25] mutant M18
+M18 applied to src/phoenix_be.c [guard]: Hardware-stall verdict is ignored, so a frame stuck behind a wedged controller counts as poison.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M18/src/phoenix_be.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-064333/M18/src/phoenix_be.c	2026-12-05 07:33:25.955108937 +0000
+@@ -550,7 +550,7 @@
+     int rx_work = atomic_load(&s->rx_touch_gen) == prev && (atomic_load(&s->st_active) || ctu_rx_pending(b->core) > 0);
+     /* A back end that died stalled on the controller (hw_stalled) was not killed by its TX frame:
+      * that is the escalation ladder's case, and the frame must not be dropped as poison. */
+-    int tx_work = !hw_stalled && atomic_load(&s->tx_touch_gen) == prev && atomic_load(&s->tx_done) != atomic_load(&s->tx_head);
++    int tx_work = (hw_stalled || 1) && atomic_load(&s->tx_touch_gen) == prev && atomic_load(&s->tx_done) != atomic_load(&s->tx_head);
+     int rx_same = s->snap_valid && s->snap_rx_head == atomic_load(&s->rx_head) && s->snap_rpp == rpp_now(b) &&
+                   s->snap_st_active == atomic_load(&s->st_active) && s->snap_st_nwords == atomic_load(&s->st_nwords);
+     int tx_same = s->snap_valid && s->snap_tx_done == atomic_load(&s->tx_done);
+    M18 canctl-test exit 0  === [2026-12-05 07:33:40] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M18 fe-stall exit 0  === [2026-12-05 07:33:56] RESULT fe-stall: 0 failure(s)
+    M18 fe-crash exit 0  === [2026-12-05 07:34:14] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M18 poison exit 0  === [2026-12-05 07:34:44] RESULT poison: 0 failure(s)
+    M18 crashpoints exit 0  === [2026-12-05 07:35:55] RESULT crashpoints: 28 result line(s), 0 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+    M18 hang exit 0  === [2026-12-05 07:36:41] RESULT hang (plms): 0 failure(s)
+    M18 fuzz exit 0  === [2026-12-05 07:36:59] RESULT fuzz: front ends 1, back-end deaths 0, 0 of 4 traffic line(s) inexact
+    M18 wedge exit 0  === [2026-12-05 07:38:32] RESULT wedge: 0 failure(s)
+    M18 standby exit 0  === [2026-12-05 07:40:14] RESULT standby: 0 failure(s)
+    M18 compare exit 0  === [2026-12-05 07:41:02] RESULT compare: phoenix 0 of 4 line(s) inexact; restarted one-process driver hurt in 4 line(s)
+    M18 live-update exit 1  === [2026-12-05 07:41:26] RESULT live-update: 1 failure(s)
+KILL live-update 1
+VERDICT M18 killed live-update
+
+=== [2026-12-05 07:41:26] mutant M19
+M19 applied to src/phoenix_be.c [guard]: The TX drop is counted but tx_done is not advanced.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M19/src/phoenix_be.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-064333/M19/src/phoenix_be.c	2026-12-05 07:41:26.503299690 +0000
+@@ -537,7 +537,7 @@
+     }
+     if (st != CTU_TXS_ETY) ctu_wr(b->core, CTU_TX_COMMAND, CTU_TXC_TXCE | CTU_TXC_TXB(TXBUF));
+     atomic_store(&s->tx_journal, 0);
+-    atomic_store_explicit(&s->tx_done, done + 1, memory_order_release);
++    atomic_store_explicit(&s->tx_done, done, memory_order_release);
+     atomic_fetch_add(&s->c_poison_tx, 1);
+     logf_(b, "crash loop: dropped TX seq %llu after %u stuck restarts", (unsigned long long)done, s->tx_streak);
+ }
+    M19 canctl-test exit 0  === [2026-12-05 07:41:40] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M19 fe-stall exit 0  === [2026-12-05 07:41:56] RESULT fe-stall: 0 failure(s)
+    M19 fe-crash exit 0  === [2026-12-05 07:42:13] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M19 poison exit 1  === [2026-12-05 07:42:40] RESULT poison: 2 failure(s)
+KILL poison 1
+VERDICT M19 killed poison
+
+=== [2026-12-05 07:42:40] mutant M20
+M20 applied to src/phoenix_be.c [ladder]: Reset threshold is off by one.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M20/src/phoenix_be.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-064333/M20/src/phoenix_be.c	2026-12-05 07:42:40.129474508 +0000
+@@ -675,7 +675,7 @@
+     s->stall_starts = hw_stalled ? s->stall_starts + 1 : 0;
+     if (!hw_stalled) return;
+     logf_(b, "escalation: start %u in a row after a TX hardware stall", s->stall_starts);
+-    if (o->esc_n <= 0 || s->stall_starts < (uint32_t)o->esc_n) return;   /* rung 1: this restart may do */
++    if (o->esc_n <= 0 || s->stall_starts <= (uint32_t)o->esc_n) return;   /* rung 1: this restart may do */
+     uint64_t now = ph_now_ns();
+     if (s->esc_win_start_ns == 0 || now - s->esc_win_start_ns > (uint64_t)o->esc_win_s * 1000000000ull) {
+         s->esc_win_start_ns = now;
+    M20 canctl-test exit 0  === [2026-12-05 07:42:53] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M20 fe-stall exit 0  === [2026-12-05 07:43:08] RESULT fe-stall: 0 failure(s)
+    M20 fe-crash exit 0  === [2026-12-05 07:43:26] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M20 poison exit 0  === [2026-12-05 07:43:53] RESULT poison: 0 failure(s)
+    M20 crashpoints exit 0  === [2026-12-05 07:45:01] RESULT crashpoints: 28 result line(s), 0 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+    M20 hang exit 0  === [2026-12-05 07:45:49] RESULT hang (plms): 0 failure(s)
+    M20 fuzz exit 0  === [2026-12-05 07:46:08] RESULT fuzz: front ends 1, back-end deaths 0, 0 of 4 traffic line(s) inexact
+    M20 wedge exit 0  === [2026-12-05 07:47:40] RESULT wedge: 0 failure(s)
+    M20 standby exit 0  === [2026-12-05 07:49:22] RESULT standby: 0 failure(s)
+    M20 compare exit 0  === [2026-12-05 07:50:10] RESULT compare: phoenix 0 of 4 line(s) inexact; restarted one-process driver hurt in 4 line(s)
+    M20 live-update exit 1  === [2026-12-05 07:50:33] RESULT live-update: 1 failure(s)
+KILL live-update 1
+VERDICT M20 killed live-update
+
+=== [2026-12-05 07:50:33] mutant M21
+M21 applied to src/phoenix_be.c [ladder]: Alarm threshold is off by one: one more reset than configured before the alarm.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M21/src/phoenix_be.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-064333/M21/src/phoenix_be.c	2026-12-05 07:50:33.878514652 +0000
+@@ -681,7 +681,7 @@
+         s->esc_win_start_ns = now;
+         s->esc_win_count = 0;
+     }
+-    if (o->alarm_m > 0 && s->esc_win_count >= (uint32_t)o->alarm_m) { esc_alarm(b); return; }   /* rung 3 */
++    if (o->alarm_m > 0 && s->esc_win_count > (uint32_t)o->alarm_m) { esc_alarm(b); return; }   /* rung 3 */
+     s->esc_win_count++;
+     esc_reset(b, "restarts did not clear a TX stall");  /* rung 2 */
+ }
+    M21 canctl-test exit 0  === [2026-12-05 07:50:47] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M21 fe-stall exit 0  === [2026-12-05 07:51:02] RESULT fe-stall: 0 failure(s)
+    M21 fe-crash exit 0  === [2026-12-05 07:51:20] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M21 poison exit 0  === [2026-12-05 07:51:47] RESULT poison: 0 failure(s)
+    M21 crashpoints exit 0  === [2026-12-05 07:52:57] RESULT crashpoints: 28 result line(s), 0 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+    M21 hang exit 0  === [2026-12-05 07:53:42] RESULT hang (plms): 0 failure(s)
+    M21 fuzz exit 0  === [2026-12-05 07:54:00] RESULT fuzz: front ends 1, back-end deaths 0, 0 of 4 traffic line(s) inexact
+    M21 wedge exit 1  === [2026-12-05 07:55:31] RESULT wedge: 2 failure(s)
+KILL wedge 1
+VERDICT M21 killed wedge
+
+=== [2026-12-05 07:55:31] mutant M22
+M22 applied to src/phoenix_be.c [ladder]: Stall stamp is compared with the current generation instead of the predecessor's.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M22/src/phoenix_be.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-064333/M22/src/phoenix_be.c	2026-12-05 07:55:31.321842131 +0000
+@@ -798,7 +798,7 @@
+     } else {
+         logf_(&b, "core already enabled: recovering without reset (FIFO holds %u frame(s))", ctu_rx_pending(b.core));
+         /* Did the last back end die stalled on the controller? (read before loop_guard moves snap_gen) */
+-        int hw_stalled = s->snap_valid && atomic_load(&s->hw_stall_gen) == s->snap_gen;
++        int hw_stalled = s->snap_valid && atomic_load(&s->hw_stall_gen) == atomic_load(&s->generation);
+         loop_guard(&b, hw_stalled);
+ #ifndef PH_MUTANT_NO_RECOVERY   /* test-only mutant: proves the crash-point tests catch a missing recovery */
+         rx_recover(&b);         /* TX recovery runs first thing in the TX thread */
+    M22 canctl-test exit 0  === [2026-12-05 07:55:44] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M22 fe-stall exit 0  === [2026-12-05 07:55:59] RESULT fe-stall: 0 failure(s)
+    M22 fe-crash exit 0  === [2026-12-05 07:56:15] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M22 poison exit 0  === [2026-12-05 07:56:41] RESULT poison: 0 failure(s)
+    M22 crashpoints exit 0  === [2026-12-05 07:57:50] RESULT crashpoints: 28 result line(s), 0 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+    M22 hang exit 0  === [2026-12-05 07:58:35] RESULT hang (plms): 0 failure(s)
+    M22 fuzz exit 0  === [2026-12-05 07:58:55] RESULT fuzz: front ends 1, back-end deaths 0, 0 of 4 traffic line(s) inexact
+    M22 wedge exit 1  === [2026-12-05 08:00:30] RESULT wedge: 7 failure(s)
+KILL wedge 1
+VERDICT M22 killed wedge
+
+=== [2026-12-05 08:00:30] mutant M23
+M23 applied to src/phoenix_be.c [standby]: Standby takes over a dead holder's lock without marking the mutex consistent.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M23/src/phoenix_be.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-064333/M23/src/phoenix_be.c	2026-12-05 08:00:30.547896189 +0000
+@@ -725,7 +725,7 @@
+         to.tv_nsec += 20000000; if (to.tv_nsec >= 1000000000) { to.tv_sec++; to.tv_nsec -= 1000000000; }
+         int e = pthread_mutex_timedlock(&s->be_lock, &to);
+         if (e == 0) return waited;
+-        if (e == EOWNERDEAD) { pthread_mutex_consistent(&s->be_lock); return waited; }   /* the holder died */
++        if (e == EOWNERDEAD) { return waited; }   /* the holder died */
+         if (e != ETIMEDOUT) { logf_(b, "serving lock: %s", strerror(e)); return -1; }
+         if (!waited) { waited = 1; logf_(b, "hot standby: another back end is serving; waiting to take over"); }
+         if (hb_hdl && fsp_plms_WatchdogHeartbeat(hb_hdl) != FSP_PLMS_STATUS_EOK) atomic_fetch_add(&s->c_hb_fail, 1);
+    M23 canctl-test exit 0  === [2026-12-05 08:00:43] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M23 fe-stall exit 0  === [2026-12-05 08:00:58] RESULT fe-stall: 0 failure(s)
+    M23 fe-crash exit 0  === [2026-12-05 08:01:14] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M23 poison exit 0  === [2026-12-05 08:01:40] RESULT poison: 0 failure(s)
+    M23 crashpoints exit 0  === [2026-12-05 08:02:49] RESULT crashpoints: 28 result line(s), 0 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+    M23 hang exit 0  === [2026-12-05 08:03:34] RESULT hang (plms): 0 failure(s)
+    M23 fuzz exit 0  === [2026-12-05 08:03:54] RESULT fuzz: front ends 1, back-end deaths 0, 0 of 4 traffic line(s) inexact
+    M23 wedge exit 0  === [2026-12-05 08:05:25] RESULT wedge: 0 failure(s)
+    M23 standby exit 1  === [2026-12-05 08:07:05] RESULT standby: 2 failure(s)
+KILL standby 1
+VERDICT M23 killed standby
+
+=== [2026-12-05 08:07:05] mutant M24
+M24 applied to src/phoenix_be.c [standby]: Takeover returns 0, so a standby that took over is not reported as a takeover.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M24/src/phoenix_be.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-064333/M24/src/phoenix_be.c	2026-12-05 08:07:05.099809845 +0000
+@@ -725,7 +725,7 @@
+         to.tv_nsec += 20000000; if (to.tv_nsec >= 1000000000) { to.tv_sec++; to.tv_nsec -= 1000000000; }
+         int e = pthread_mutex_timedlock(&s->be_lock, &to);
+         if (e == 0) return waited;
+-        if (e == EOWNERDEAD) { pthread_mutex_consistent(&s->be_lock); return waited; }   /* the holder died */
++        if (e == EOWNERDEAD) { pthread_mutex_consistent(&s->be_lock); return 0; }   /* the holder died */
+         if (e != ETIMEDOUT) { logf_(b, "serving lock: %s", strerror(e)); return -1; }
+         if (!waited) { waited = 1; logf_(b, "hot standby: another back end is serving; waiting to take over"); }
+         if (hb_hdl && fsp_plms_WatchdogHeartbeat(hb_hdl) != FSP_PLMS_STATUS_EOK) atomic_fetch_add(&s->c_hb_fail, 1);
+    M24 canctl-test exit 0  === [2026-12-05 08:07:17] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M24 fe-stall exit 0  === [2026-12-05 08:07:31] RESULT fe-stall: 0 failure(s)
+    M24 fe-crash exit 0  === [2026-12-05 08:07:49] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M24 poison exit 0  === [2026-12-05 08:08:14] RESULT poison: 0 failure(s)
+    M24 crashpoints exit 0  === [2026-12-05 08:09:23] RESULT crashpoints: 28 result line(s), 0 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+    M24 hang exit 0  === [2026-12-05 08:10:08] RESULT hang (plms): 0 failure(s)
+    M24 fuzz exit 0  === [2026-12-05 08:10:28] RESULT fuzz: front ends 1, back-end deaths 0, 0 of 4 traffic line(s) inexact
+    M24 wedge exit 0  === [2026-12-05 08:11:59] RESULT wedge: 0 failure(s)
+    M24 standby exit 1  === [2026-12-05 08:13:38] RESULT standby: 1 failure(s)
+KILL standby 1
+VERDICT M24 killed standby
+
+=== [2026-12-05 08:13:38] mutant M25
+M25 applied to include/phoenix_shm.h [standby]: The serving lock is not robust.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/include/phoenix_shm.h /tmp/phoenix-mutants-20261205-064333/M25/include/phoenix_shm.h
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/include/phoenix_shm.h	2026-12-05 05:20:56.936171155 +0000
++++ /tmp/phoenix-mutants-20261205-064333/M25/include/phoenix_shm.h	2026-12-05 08:13:38.265304145 +0000
+@@ -131,7 +131,7 @@
+     pthread_mutexattr_t ma;
+     pthread_mutexattr_init(&ma);
+     pthread_mutexattr_setpshared(&ma, PTHREAD_PROCESS_SHARED);
+-    pthread_mutexattr_setrobust(&ma, PTHREAD_MUTEX_ROBUST);
++    (void)0;
+     pthread_mutex_init(&s->be_lock, &ma);
+     pthread_mutexattr_destroy(&ma);
+ }
+    M25 canctl-test exit 1  === [2026-12-05 08:13:49] RESULT canctl-test back-end kill: frames read across the kill: 0x111 (must be 0x111 0x222 0x333)
+KILL canctl-test 1
+VERDICT M25 killed canctl-test
+
+=== [2026-12-05 08:13:49] mutant M26
+M26 applied to src/phoenix_fe.c [frontend]: Frame is committed as delivered before the reply is sent.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c /tmp/phoenix-mutants-20261205-064333/M26/src/phoenix_fe.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c	2026-12-05 03:14:41.548250024 +0000
++++ /tmp/phoenix-mutants-20261205-064333/M26/src/phoenix_fe.c	2026-12-05 08:13:49.652252938 +0000
+@@ -122,8 +122,8 @@
+     if (t == atomic_load_explicit(&s->q_head, memory_order_relaxed)) return 0;
+     CAN_MSG m;
+     frame_to_msg(&s->q[t % PH_FEQ].f, &m);
+-    if (reply_msg(rcvid, &m) == -1) return -1;
+     atomic_store_explicit(&s->q_tail, t + 1, memory_order_release);
++    if (reply_msg(rcvid, &m) == -1) return -1;
+     return 1;
+ }
+ 
+    M26 canctl-test exit 0  === [2026-12-05 08:14:00] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M26 fe-stall exit 0  === [2026-12-05 08:14:12] RESULT fe-stall: 0 failure(s)
+    M26 fe-crash exit 0  === [2026-12-05 08:14:30] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M26 poison exit 0  === [2026-12-05 08:14:53] RESULT poison: 0 failure(s)
+    M26 crashpoints exit 0  === [2026-12-05 08:16:02] RESULT crashpoints: 28 result line(s), 0 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+    M26 hang exit 0  === [2026-12-05 08:16:46] RESULT hang (plms): 0 failure(s)
+    M26 fuzz exit 0  === [2026-12-05 08:17:02] RESULT fuzz: front ends 1, back-end deaths 0, 0 of 4 traffic line(s) inexact
+    M26 wedge exit 0  === [2026-12-05 08:18:32] RESULT wedge: 0 failure(s)
+    M26 standby exit 0  === [2026-12-05 08:20:13] RESULT standby: 0 failure(s)
+    M26 compare exit 0  === [2026-12-05 08:21:02] RESULT compare: phoenix 0 of 4 line(s) inexact; restarted one-process driver hurt in 4 line(s)
+    M26 live-update exit 0  === [2026-12-05 08:21:22] RESULT live-update: 0 failure(s)
+PASS
+VERDICT M26 survived -
+
+=== [2026-12-05 08:21:22] mutant M27
+M27 applied to src/phoenix_fe.c [frontend]: Restart skips only up to the last queued frame, not past it.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c /tmp/phoenix-mutants-20261205-064333/M27/src/phoenix_fe.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c	2026-12-05 03:14:41.548250024 +0000
++++ /tmp/phoenix-mutants-20261205-064333/M27/src/phoenix_fe.c	2026-12-05 08:21:22.473393960 +0000
+@@ -321,7 +321,7 @@
+      * the frame is already in q; skip it in the ring so it is not queued twice. */
+     uint64_t qh = atomic_load(&s->q_head);
+     if (qh) {
+-        uint64_t next = s->q[(qh - 1) % PH_FEQ].seq + 1;
++        uint64_t next = s->q[(qh - 1) % PH_FEQ].seq;
+         if (next > atomic_load(&s->rx_tail)) atomic_store(&s->rx_tail, next);
+     }
+     unsigned fgen = atomic_fetch_add(&s->fe_generation, 1) + 1;
+    M27 canctl-test exit 0  === [2026-12-05 08:21:33] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M27 fe-stall exit 0  === [2026-12-05 08:21:45] RESULT fe-stall: 0 failure(s)
+    M27 fe-crash exit 0  === [2026-12-05 08:22:03] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M27 poison exit 0  === [2026-12-05 08:22:26] RESULT poison: 0 failure(s)
+    M27 crashpoints exit 0  === [2026-12-05 08:23:32] RESULT crashpoints: 28 result line(s), 0 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+    M27 hang exit 0  === [2026-12-05 08:24:19] RESULT hang (plms): 0 failure(s)
+    M27 fuzz exit 0  === [2026-12-05 08:24:35] RESULT fuzz: front ends 1, back-end deaths 0, 0 of 4 traffic line(s) inexact
+    M27 wedge exit 0  === [2026-12-05 08:26:05] RESULT wedge: 0 failure(s)
+    M27 standby exit 0  === [2026-12-05 08:27:46] RESULT standby: 0 failure(s)
+    M27 compare exit 0  === [2026-12-05 08:28:32] RESULT compare: phoenix 0 of 4 line(s) inexact; restarted one-process driver hurt in 4 line(s)
+    M27 live-update exit 0  === [2026-12-05 08:28:54] RESULT live-update: 0 failure(s)
+PASS
+VERDICT M27 survived -
+
+=== [2026-12-05 08:28:54] mutant M28
+M28 applied to src/phoenix_fe.c [frontend]: A failed reply (client gone) stops delivery to all later waiters.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c /tmp/phoenix-mutants-20261205-064333/M28/src/phoenix_fe.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c	2026-12-05 03:14:41.548250024 +0000
++++ /tmp/phoenix-mutants-20261205-064333/M28/src/phoenix_fe.c	2026-12-05 08:28:54.883475365 +0000
+@@ -147,7 +147,7 @@
+ 
+     for (int i = 0; i < fe.nw; i++) {
+         int r = deliver(fe.w[i].rcvid);
+-        if (r == 0) break;
++        if (r <= 0) break;
+         fe.w[i--] = fe.w[--fe.nw];                  /* delivered, or that client is gone */
+     }
+ }
+    M28 canctl-test exit 0  === [2026-12-05 08:29:03] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M28 fe-stall exit 0  === [2026-12-05 08:29:17] RESULT fe-stall: 0 failure(s)
+    M28 fe-crash exit 0  === [2026-12-05 08:29:33] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M28 poison exit 0  === [2026-12-05 08:29:58] RESULT poison: 0 failure(s)
+    M28 crashpoints exit 0  === [2026-12-05 08:31:05] RESULT crashpoints: 28 result line(s), 0 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+    M28 hang exit 0  === [2026-12-05 08:31:51] RESULT hang (plms): 0 failure(s)
+    M28 fuzz exit 0  === [2026-12-05 08:32:07] RESULT fuzz: front ends 1, back-end deaths 0, 0 of 4 traffic line(s) inexact
+    M28 wedge exit 0  === [2026-12-05 08:33:37] RESULT wedge: 0 failure(s)
+    M28 standby exit 0  === [2026-12-05 08:35:18] RESULT standby: 0 failure(s)
+    M28 compare exit 0  === [2026-12-05 08:36:05] RESULT compare: phoenix 0 of 4 line(s) inexact; restarted one-process driver hurt in 4 line(s)
+    M28 live-update exit 0  === [2026-12-05 08:36:27] RESULT live-update: 0 failure(s)
+PASS
+VERDICT M28 survived -
+
+=== [2026-12-05 08:36:27] mutant M29
+M29 applied to src/phoenix_shm.c [shm-layout]: Layout version is no longer checked.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_shm.c /tmp/phoenix-mutants-20261205-064333/M29/src/phoenix_shm.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_shm.c	2026-12-04 15:37:29.078802508 +0000
++++ /tmp/phoenix-mutants-20261205-064333/M29/src/phoenix_shm.c	2026-12-05 08:36:27.871556000 +0000
+@@ -36,7 +36,7 @@
+     if (fstat(fd, &st) == -1 || pread(fd, &h, sizeof(h), 0) != (ssize_t)sizeof(h)) {
+         fprintf(stderr, "phoenix: %s: too small or unreadable\n", name); return -2;
+     }
+-    if (h.magic != PH_MAGIC || h.version != PH_VERSION || h.layout_size != sizeof(struct ph_shm)
++    if (h.magic != PH_MAGIC || h.layout_size != sizeof(struct ph_shm)
+         || st.st_size != (off_t)sizeof(struct ph_shm)) {
+         char m[256];   /* one write, so it cannot interleave with stdout on a shared terminal */
+         snprintf(m, sizeof(m), "phoenix: %s is incompatible: it has magic 0x%08x layout v%u size %u (file %lld bytes); "
+    M29 canctl-test exit 0  === [2026-12-05 08:36:36] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M29 fe-stall exit 0  === [2026-12-05 08:36:50] RESULT fe-stall: 0 failure(s)
+    M29 fe-crash exit 0  === [2026-12-05 08:37:06] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0
+    M29 poison exit 0  === [2026-12-05 08:37:31] RESULT poison: 0 failure(s)
+    M29 crashpoints exit 0  === [2026-12-05 08:38:37] RESULT crashpoints: 28 result line(s), 0 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 gu
+    M29 hang exit 0  === [2026-12-05 08:39:24] RESULT hang (plms): 0 failure(s)
+    M29 fuzz exit 0  === [2026-12-05 08:39:40] RESULT fuzz: front ends 1, back-end deaths 0, 0 of 4 traffic line(s) inexact
+    M29 wedge exit 0  === [2026-12-05 08:41:10] RESULT wedge: 0 failure(s)
+    M29 standby exit 0  === [2026-12-05 08:42:51] RESULT standby: 0 failure(s)
+    M29 compare exit 0  === [2026-12-05 08:43:38] RESULT compare: phoenix 0 of 4 line(s) inexact; restarted one-process driver hurt in 4 line(s)
+    M29 live-update exit 1  === [2026-12-05 08:44:00] RESULT live-update: 2 failure(s)
+KILL live-update 1
+VERDICT M29 killed live-update
+
+=== [2026-12-05 08:44:00] mutant M30
+M30 applied to include/phoenix_shm.h [shm-layout]: Staging area too small for the largest frame (4 header + 16 data words).
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/include/phoenix_shm.h /tmp/phoenix-mutants-20261205-064333/M30/include/phoenix_shm.h
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/include/phoenix_shm.h	2026-12-05 05:20:56.936171155 +0000
++++ /tmp/phoenix-mutants-20261205-064333/M30/include/phoenix_shm.h	2026-12-05 08:44:00.229131360 +0000
+@@ -22,7 +22,7 @@
+ #endif
+ #define PH_RING      1024u           /* entries per ring, power of two */
+ #define PH_FEQ       4096u           /* front-end client receive queue (frames), power of two */
+-#define PH_STAGE_MAX 20u             /* words in the largest frame: 4 header + 16 data */
++#define PH_STAGE_MAX 16u             /* words in the largest frame: 4 header + 16 data */
+ 
+ enum { PH_BE_NONE = 0, PH_BE_RECOVERING = 1, PH_BE_SERVING = 2 };
+ 
+    M30 canctl-test exit 0  === [2026-12-05 08:44:09] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)
+    M30 fe-stall exit 1  === [2026-12-05 08:44:22] RESULT fe-stall: 1 failure(s)
+KILL fe-stall 1
+VERDICT M30 killed fe-stall
+
+=== [2026-12-05 08:44:22] per mutant
+id   verdict   killed_by    seconds  area         bug
+M01  killed    fe-stall     23       rx-ring      Ring-full test is off by one, so the producer overwrites the oldest unconsumed slot.
+M02  killed    canctl-test  11       rx-ring      Drain loop leaves the last pending frame in the FIFO.
+M03  killed    crashpoints  133      rx-recovery  Published-then-died check requires two published frames, so a frame already in the ring is resumed as unfinished.
+M04  killed    poison       63       rx-recovery  '||' instead of '&&': any non-drop cut read is abandoned as if nothing was read.
+M05  killed    crashpoints  131      rx-recovery  Resumed read computes the frame word count one short.
+M06  killed    crashpoints  133      tx-journal   Journal omits the +1, so buffer 0 encodes as 'none'.
+M07  killed    wedge        287      tx-journal   TX ring full check is off by one: the slot of the unsent frame is overwritten.
+M08  killed    canctl-test  13       tx-recovery  Stale-journal check uses '>' so an old journal entry (seq < done) counts as in flight.
+M09  killed    crashpoints  135      tx-recovery  Recovery counts the frame as sent but does not advance tx_done.
+M10  survived  -            461      tx-recovery  Escalation reset trusts the buffer state without checking that the journal says a frame is in flight.
+M11  killed    crashpoints  134      barrier      Staging is marked finished before the frame is committed to the ring.
+M12  survived  -            453      barrier      TX slot is published to the back end before its content is written.
+M13  killed    live-update  472      barrier      The ring slot is released before the frame is queued for clients.
+M14  killed    fe-stall     28       heartbeat    The back end stops beating while it waits on a full RX ring.
+M15  killed    hang         191      heartbeat    TX-progress check never fires, so beats continue while the TX thread is stuck.
+M16  killed    fe-stall     26       heartbeat    Beat interval slips from 20 ms to 2 s.
+M17  killed    wedge        298      guard        TX threshold is off by one compared with RX.
+M18  killed    live-update  481      guard        Hardware-stall verdict is ignored, so a frame stuck behind a wedged controller counts as poison.
+M19  killed    poison       74       guard        The TX drop is counted but tx_done is not advanced.
+M20  killed    live-update  473      ladder       Reset threshold is off by one.
+M21  killed    wedge        298      ladder       Alarm threshold is off by one: one more reset than configured before the alarm.
+M22  killed    wedge        299      ladder       Stall stamp is compared with the current generation instead of the predecessor's.
+M23  killed    standby      395      standby      Standby takes over a dead holder's lock without marking the mutex consistent.
+M24  killed    standby      393      standby      Takeover returns 0, so a standby that took over is not reported as a takeover.
+M25  killed    canctl-test  11       standby      The serving lock is not robust.
+M26  survived  -            453      frontend     Frame is committed as delivered before the reply is sent.
+M27  survived  -            452      frontend     Restart skips only up to the last queued frame, not past it.
+M28  survived  -            453      frontend     A failed reply (client gone) stops delivery to all later waiters.
+M29  killed    live-update  453      shm-layout   Layout version is no longer checked.
+M30  killed    fe-stall     22       shm-layout   Staging area too small for the largest frame (4 header + 16 data words).
+
+=== [2026-12-05 08:44:22] RESULT mutate: 25 of 30 compiled mutants killed (0 by timeout), 5 survived, 0 stillborn  (tsv ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/logs/mutate-20261205-064333.tsv)

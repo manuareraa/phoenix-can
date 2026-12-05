@@ -1,0 +1,31 @@
+id	verdict	killed_by	seconds	area	bug
+M01	killed	fe-stall	23	rx-ring	Ring-full test is off by one, so the producer overwrites the oldest unconsumed slot.
+M02	killed	canctl-test	11	rx-ring	Drain loop leaves the last pending frame in the FIFO.
+M03	killed	crashpoints	133	rx-recovery	Published-then-died check requires two published frames, so a frame already in the ring is resumed as unfinished.
+M04	killed	poison	63	rx-recovery	'||' instead of '&&': any non-drop cut read is abandoned as if nothing was read.
+M05	killed	crashpoints	131	rx-recovery	Resumed read computes the frame word count one short.
+M06	killed	crashpoints	133	tx-journal	Journal omits the +1, so buffer 0 encodes as 'none'.
+M07	killed	wedge	287	tx-journal	TX ring full check is off by one: the slot of the unsent frame is overwritten.
+M08	killed	canctl-test	13	tx-recovery	Stale-journal check uses '>' so an old journal entry (seq < done) counts as in flight.
+M09	killed	crashpoints	135	tx-recovery	Recovery counts the frame as sent but does not advance tx_done.
+M10	survived	-	461	tx-recovery	Escalation reset trusts the buffer state without checking that the journal says a frame is in flight.
+M11	killed	crashpoints	134	barrier	Staging is marked finished before the frame is committed to the ring.
+M12	survived	-	453	barrier	TX slot is published to the back end before its content is written.
+M13	killed	live-update	472	barrier	The ring slot is released before the frame is queued for clients.
+M14	killed	fe-stall	28	heartbeat	The back end stops beating while it waits on a full RX ring.
+M15	killed	hang	191	heartbeat	TX-progress check never fires, so beats continue while the TX thread is stuck.
+M16	killed	fe-stall	26	heartbeat	Beat interval slips from 20 ms to 2 s.
+M17	killed	wedge	298	guard	TX threshold is off by one compared with RX.
+M18	killed	live-update	481	guard	Hardware-stall verdict is ignored, so a frame stuck behind a wedged controller counts as poison.
+M19	killed	poison	74	guard	The TX drop is counted but tx_done is not advanced.
+M20	killed	live-update	473	ladder	Reset threshold is off by one.
+M21	killed	wedge	298	ladder	Alarm threshold is off by one: one more reset than configured before the alarm.
+M22	killed	wedge	299	ladder	Stall stamp is compared with the current generation instead of the predecessor's.
+M23	killed	standby	395	standby	Standby takes over a dead holder's lock without marking the mutex consistent.
+M24	killed	standby	393	standby	Takeover returns 0, so a standby that took over is not reported as a takeover.
+M25	killed	canctl-test	11	standby	The serving lock is not robust.
+M26	survived	-	453	frontend	Frame is committed as delivered before the reply is sent.
+M27	survived	-	452	frontend	Restart skips only up to the last queued frame, not past it.
+M28	survived	-	453	frontend	A failed reply (client gone) stops delivery to all later waiters.
+M29	killed	live-update	453	shm-layout	Layout version is no longer checked.
+M30	killed	fe-stall	22	shm-layout	Staging area too small for the largest frame (4 header + 16 data words).

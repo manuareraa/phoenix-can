@@ -1,0 +1,313 @@
+=== [2026-12-05 07:05:35] log: /tmp/phoenix-mutants-20261205-064333/M10/logs/compare-20261205-070535.log  vm: 192.168.122.146  supervisor: plms  harness args: -n 10000 -r 2000 -k 8 -K 500
+=== [2026-12-05 07:05:35] build
+=== [2026-12-05 07:05:35] stop old copies, copy binaries
+=== [2026-12-05 07:05:36] set-up: none
+phoenix-harness: mode mono, 10000 frames each way at 2000/s (classic 8 bytes), 8 kills every 500 ms after 1000 ms
+  kill 1: no victim to kill
+  kill 2: no victim to kill
+  kill 3: no victim to kill
+note: client TX did not finish (driver did not come back); counted as lost
+kills delivered: 1
+run ids 0x169/0x269; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 10000 of 10000 RX-test frames; peer RX overruns 0
+RESULT setup=none sup=plms rx mode=mono sent=10000 delivered=2012 lost=7988 duplicated=0 corrupt=0 client_errors=1 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT setup=none sup=plms tx mode=mono sent=10000 delivered=2012 lost=7988 duplicated=0 corrupt=0 client_errors=1 gap_max_ms=0.90 gap_mean_ms=0.90 unknown=0
+LATENCY setup=none sup=plms rx normal n=2012 min_us=282.9 p50_us=369.4 p99_us=537.2 p999_us=1529.9 max_us=2202.5 mean_us=379.3 sd_us=84.0
+LATENCY setup=none sup=plms rx after_kill n=0
+LATENCY setup=none sup=plms tx normal n=2012 min_us=311.5 p50_us=706.2 p99_us=924.1 p999_us=1516.2 max_us=2005.6 mean_us=594.4 sd_us=203.5
+LATENCY setup=none sup=plms tx after_kill n=0
+E2E setup=none sup=plms rx max_delta=2 checked=2012 ok=2012 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E setup=none sup=plms tx max_delta=2 checked=2012 ok=2012 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME setup=none sup=plms rx deadline_ms=10 sent=10000 on_time=2012 late=0 lost=7988 on_time_pct=20.120
+ONTIME setup=none sup=plms tx deadline_ms=10 sent=10000 on_time=2012 late=0 lost=7988 on_time_pct=20.120
+OUTAGE setup=none sup=plms rx kills=0 kill_to_next_frame_ms median=0.00 max=0.00 period_ms=0.50
+OUTAGE setup=none sup=plms tx kills=1 kill_to_next_frame_ms median=0.07 max=0.07 period_ms=0.50
+ACTUATOR setup=none sup=plms rx period_ms=0.50 fresh=2012 max_fresh_gap_ms=1.97 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=1
+ACTGAP rx gap_ms=1.97 from_seq=25 to_seq=26 at_ms=12.95 since_kill_ms=-1.00 rel_ms=0.05 wr_ms=-1.00
+ACTUATOR setup=none sup=plms tx period_ms=0.50 fresh=2012 max_fresh_gap_ms=1.60 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=1
+ACTGAP tx gap_ms=1.60 from_seq=26 to_seq=27 at_ms=13.77 since_kill_ms=-1.00 rel_ms=-0.27 wr_ms=1.20
+=== [2026-12-05 07:05:52] driver log for none:
+phoenix-be[187846685] gen 0: QPLMS watchdog: NOT connected (No such file or directory): no hang detection (normal when not run by plms)
+phoenix-fe[187846685] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[187846685] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[187846685] gen 1: core reset and enabled
+phoenix-be[187846685] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.244 ms): ThreadCtl(IO) now refused
+phoenix-be[187846685] gen 1: serving, software v1 (recovery took 0.854 ms; started t=11773838.546 ms, serving t=11773839.400 ms)
+=== [2026-12-05 07:05:52] set-up: restart
+phoenix-harness: mode mono, 10000 frames each way at 2000/s (classic 8 bytes), 8 kills every 500 ms after 1000 ms
+kills delivered: 8
+run ids 0x16a/0x26a; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 10000 of 10000 RX-test frames; peer RX overruns 0
+RESULT setup=restart sup=plms rx mode=mono sent=10000 delivered=9910 lost=90 duplicated=0 corrupt=0 client_errors=8 gap_max_ms=7.16 gap_mean_ms=6.31 unknown=0
+RESULT setup=restart sup=plms tx mode=mono sent=10000 delivered=9994 lost=6 duplicated=0 corrupt=0 client_errors=8 gap_max_ms=6.92 gap_mean_ms=3.60 unknown=0
+LATENCY setup=restart sup=plms rx normal n=9194 min_us=212.6 p50_us=396.7 p99_us=512.1 p999_us=623.5 max_us=10672.7 mean_us=403.9 sd_us=183.0
+LATENCY setup=restart sup=plms rx after_kill n=716 min_us=310.3 p50_us=402.5 p99_us=544.9 p999_us=676.1 max_us=823.6 mean_us=410.4 sd_us=49.1
+LATENCY setup=restart sup=plms tx normal n=9194 min_us=259.4 p50_us=887.4 p99_us=55570.0 p999_us=83463.1 max_us=87042.0 mean_us=2568.3 sd_us=8960.9
+LATENCY setup=restart sup=plms tx after_kill n=800 min_us=287.5 p50_us=1021.8 p99_us=5849.0 p999_us=6445.9 max_us=6496.6 mean_us=1317.5 sd_us=1100.7
+E2E setup=restart sup=plms rx max_delta=2 checked=9910 ok=9902 ok_some_lost=0 wrong_sequence=8 repeated=0 integrity_fail=0 faults=8 faults_per_kill=1.00
+E2E setup=restart sup=plms tx max_delta=2 checked=9994 ok=9989 ok_some_lost=4 wrong_sequence=1 repeated=0 integrity_fail=0 faults=1 faults_per_kill=0.13
+ONTIME setup=restart sup=plms rx deadline_ms=10 sent=10000 on_time=9908 late=2 lost=90 on_time_pct=99.080
+ONTIME setup=restart sup=plms tx deadline_ms=10 sent=10000 on_time=9649 late=345 lost=6 on_time_pct=96.490
+OUTAGE setup=restart sup=plms rx kills=8 kill_to_next_frame_ms median=5.97 max=6.83 period_ms=0.50
+OUTAGE setup=restart sup=plms tx kills=8 kill_to_next_frame_ms median=0.17 max=6.39 period_ms=0.50
+ACTUATOR setup=restart sup=plms rx period_ms=0.50 fresh=9910 max_fresh_gap_ms=10.70 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=8
+ACTGAP rx gap_ms=10.70 from_seq=28 to_seq=29 at_ms=14.48 since_kill_ms=-1.00 rel_ms=0.03 wr_ms=-1.00
+ACTUATOR setup=restart sup=plms tx period_ms=0.50 fresh=9994 max_fresh_gap_ms=86.73 trips t15=2 t20=2 t25=2 t30=2 t40=2 t50=2 t100=0 kills=8
+ACTGAP tx gap_ms=86.73 from_seq=8539 to_seq=8540 at_ms=4270.31 since_kill_ms=266.25 rel_ms=-0.31 wr_ms=86.61
+=== [2026-12-05 07:06:01] driver log for restart:
+phoenix-be[188117009] gen 0: QPLMS watchdog: NOT connected (No such process): no hang detection (normal when not run by plms)
+phoenix-fe[188117009] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[188117009] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[188117009] gen 1: core reset and enabled
+phoenix-be[188117009] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.193 ms): ThreadCtl(IO) now refused
+phoenix-be[188117009] gen 1: serving, software v1 (recovery took 0.894 ms; started t=11788836.390 ms, serving t=11788837.284 ms)
+phoenix-be[188182545] gen 0: QPLMS watchdog: NOT connected (No such process): no hang detection (normal when not run by plms)
+phoenix-fe[188182545] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[188182545] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[188182545] gen 1: core reset and enabled
+phoenix-be[188182545] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.202 ms): ThreadCtl(IO) now refused
+phoenix-be[188182545] gen 1: serving, software v1 (recovery took 0.758 ms; started t=11791829.283 ms, serving t=11791830.041 ms)
+phoenix-be[188186641] gen 0: QPLMS watchdog: NOT connected (No such process): no hang detection (normal when not run by plms)
+phoenix-fe[188186641] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[188186641] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[188186641] gen 1: core reset and enabled
+phoenix-be[188186641] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.182 ms): ThreadCtl(IO) now refused
+phoenix-be[188186641] gen 1: serving, software v1 (recovery took 0.485 ms; started t=11792328.095 ms, serving t=11792328.580 ms)
+phoenix-be[188190737] gen 0: QPLMS watchdog: NOT connected (No such process): no hang detection (normal when not run by plms)
+phoenix-fe[188190737] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[188190737] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[188190737] gen 1: core reset and enabled
+phoenix-be[188190737] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.163 ms): ThreadCtl(IO) now refused
+phoenix-be[188190737] gen 1: serving, software v1 (recovery took 0.867 ms; started t=11792828.247 ms, serving t=11792829.113 ms)
+phoenix-be[188194833] gen 0: QPLMS watchdog: NOT connected (No such process): no hang detection (normal when not run by plms)
+phoenix-fe[188194833] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[188194833] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[188194833] gen 1: core reset and enabled
+phoenix-be[188194833] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.078 ms): ThreadCtl(IO) now refused
+phoenix-be[188194833] gen 1: serving, software v1 (recovery took 0.436 ms; started t=11793328.461 ms, serving t=11793328.898 ms)
+phoenix-be[188198929] gen 0: QPLMS watchdog: NOT connected (No such process): no hang detection (normal when not run by plms)
+phoenix-fe[188198929] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[188198929] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[188198929] gen 1: core reset and enabled
+phoenix-be[188198929] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.185 ms): ThreadCtl(IO) now refused
+phoenix-be[188198929] gen 1: serving, software v1 (recovery took 0.475 ms; started t=11793829.420 ms, serving t=11793829.895 ms)
+phoenix-be[188203025] gen 0: QPLMS watchdog: NOT connected (No such process): no hang detection (normal when not run by plms)
+phoenix-fe[188203025] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[188203025] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[188203025] gen 1: core reset and enabled
+phoenix-be[188203025] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.344 ms): ThreadCtl(IO) now refused
+phoenix-be[188203025] gen 1: serving, software v1 (recovery took 0.798 ms; started t=11794328.520 ms, serving t=11794329.318 ms)
+phoenix-be[188207121] gen 0: QPLMS watchdog: NOT connected (No such process): no hang detection (normal when not run by plms)
+phoenix-fe[188207121] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[188207121] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[188207121] gen 1: core reset and enabled
+phoenix-be[188207121] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.173 ms): ThreadCtl(IO) now refused
+phoenix-be[188207121] gen 1: serving, software v1 (recovery took 0.517 ms; started t=11794828.224 ms, serving t=11794828.741 ms)
+phoenix-be[188211217] gen 0: QPLMS watchdog: NOT connected (No such process): no hang detection (normal when not run by plms)
+phoenix-fe[188211217] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[188211217] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[188211217] gen 1: core reset and enabled
+phoenix-be[188211217] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.214 ms): ThreadCtl(IO) now refused
+phoenix-be[188211217] gen 1: serving, software v1 (recovery took 0.824 ms; started t=11795329.112 ms, serving t=11795329.936 ms)
+=== [2026-12-05 07:06:01] set-up: noreset
+phoenix-harness: mode mono, 10000 frames each way at 2000/s (classic 8 bytes), 8 kills every 500 ms after 1000 ms
+kills delivered: 8
+run ids 0x16b/0x26b; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 10000 of 10000 RX-test frames; peer RX overruns 0
+RESULT setup=noreset sup=plms rx mode=mono sent=10000 delivered=9980 lost=20 duplicated=0 corrupt=0 client_errors=8 gap_max_ms=10.54 gap_mean_ms=6.30 unknown=80
+RESULT setup=noreset sup=plms tx mode=mono sent=10000 delivered=9997 lost=3 duplicated=0 corrupt=0 client_errors=8 gap_max_ms=7.17 gap_mean_ms=3.12 unknown=0
+LATENCY setup=noreset sup=plms rx normal n=9200 min_us=251.1 p50_us=403.2 p99_us=512.5 p999_us=642.5 max_us=7965.1 mean_us=408.8 sd_us=159.6
+LATENCY setup=noreset sup=plms rx after_kill n=780 min_us=290.9 p50_us=411.3 p99_us=5953.5 p999_us=7238.1 max_us=7605.2 mean_us=811.6 sd_us=1216.4
+LATENCY setup=noreset sup=plms tx normal n=9197 min_us=246.6 p50_us=871.4 p99_us=1336.8 p999_us=5376.5 max_us=8046.8 mean_us=957.2 sd_us=333.9
+LATENCY setup=noreset sup=plms tx after_kill n=800 min_us=304.6 p50_us=912.1 p99_us=6261.0 p999_us=7380.0 max_us=7806.5 mean_us=1357.8 sd_us=1186.4
+E2E setup=noreset sup=plms rx max_delta=2 checked=9980 ok=9979 ok_some_lost=0 wrong_sequence=1 repeated=0 integrity_fail=80 faults=81 faults_per_kill=10.13
+E2E setup=noreset sup=plms tx max_delta=2 checked=9997 ok=9994 ok_some_lost=3 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME setup=noreset sup=plms rx deadline_ms=10 sent=10000 on_time=9980 late=0 lost=20 on_time_pct=99.800
+ONTIME setup=noreset sup=plms tx deadline_ms=10 sent=10000 on_time=9997 late=0 lost=3 on_time_pct=99.970
+OUTAGE setup=noreset sup=plms rx kills=8 kill_to_next_frame_ms median=6.17 max=10.24 period_ms=0.50
+OUTAGE setup=noreset sup=plms tx kills=8 kill_to_next_frame_ms median=0.15 max=6.81 period_ms=0.50
+ACTUATOR setup=noreset sup=plms rx period_ms=0.50 fresh=9980 max_fresh_gap_ms=10.54 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=8
+ACTGAP rx gap_ms=10.54 from_seq=5007 to_seq=5028 at_ms=2503.91 since_kill_ms=-0.29 rel_ms=10.15 wr_ms=-1.00
+ACTUATOR setup=noreset sup=plms tx period_ms=0.50 fresh=9997 max_fresh_gap_ms=7.81 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=8
+ACTGAP tx gap_ms=7.81 from_seq=2006 to_seq=2008 at_ms=1004.24 since_kill_ms=0.18 rel_ms=-0.24 wr_ms=7.28
+=== [2026-12-05 07:06:11] driver log for noreset:
+phoenix-be[188407825] gen 0: QPLMS watchdog: NOT connected (No such process): no hang detection (normal when not run by plms)
+phoenix-fe[188407825] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[188407825] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[188407825] gen 1: core already enabled: no reset, no saved state (FIFO holds 0 frame(s))
+phoenix-be[188407825] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.202 ms): ThreadCtl(IO) now refused
+phoenix-be[188407825] gen 1: serving, software v1 (recovery took 1.013 ms; started t=11798860.095 ms, serving t=11798861.108 ms)
+phoenix-be[188473361] gen 0: QPLMS watchdog: NOT connected (No such process): no hang detection (normal when not run by plms)
+phoenix-fe[188473361] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[188473361] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[188473361] gen 1: core already enabled: no reset, no saved state (FIFO holds 15 frame(s))
+phoenix-be[188473361] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.106 ms): ThreadCtl(IO) now refused
+phoenix-be[188473361] gen 1: serving, software v1 (recovery took 0.331 ms; started t=11801853.856 ms, serving t=11801854.187 ms)
+phoenix-be[188477457] gen 0: QPLMS watchdog: NOT connected (No such process): no hang detection (normal when not run by plms)
+phoenix-fe[188477457] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[188477457] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[188477457] gen 1: core already enabled: no reset, no saved state (FIFO holds 13 frame(s))
+phoenix-be[188477457] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.201 ms): ThreadCtl(IO) now refused
+phoenix-be[188477457] gen 1: serving, software v1 (recovery took 0.523 ms; started t=11802352.139 ms, serving t=11802352.662 ms)
+phoenix-be[188481553] gen 0: QPLMS watchdog: NOT connected (No such process): no hang detection (normal when not run by plms)
+phoenix-fe[188481553] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[188481553] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[188481553] gen 1: core already enabled: no reset, no saved state (FIFO holds 10 frame(s))
+phoenix-be[188481553] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.253 ms): ThreadCtl(IO) now refused
+phoenix-be[188481553] gen 1: serving, software v1 (recovery took 0.451 ms; started t=11802851.328 ms, serving t=11802851.779 ms)
+phoenix-be[188485649] gen 0: QPLMS watchdog: NOT connected (No such process): no hang detection (normal when not run by plms)
+phoenix-fe[188485649] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[188485649] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[188485649] gen 1: core already enabled: no reset, no saved state (FIFO holds 10 frame(s))
+phoenix-be[188485649] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.157 ms): ThreadCtl(IO) now refused
+phoenix-be[188485649] gen 1: serving, software v1 (recovery took 0.564 ms; started t=11803351.176 ms, serving t=11803351.741 ms)
+phoenix-be[188489745] gen 0: QPLMS watchdog: NOT connected (No such process): no hang detection (normal when not run by plms)
+phoenix-fe[188489745] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[188489745] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[188489745] gen 1: core already enabled: no reset, no saved state (FIFO holds 12 frame(s))
+phoenix-be[188489745] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.120 ms): ThreadCtl(IO) now refused
+phoenix-be[188489745] gen 1: serving, software v1 (recovery took 0.553 ms; started t=11803852.307 ms, serving t=11803852.861 ms)
+phoenix-be[188493841] gen 0: QPLMS watchdog: NOT connected (No such process): no hang detection (normal when not run by plms)
+phoenix-fe[188493841] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[188493841] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[188493841] gen 1: core already enabled: no reset, no saved state (FIFO holds 12 frame(s))
+phoenix-be[188493841] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.132 ms): ThreadCtl(IO) now refused
+phoenix-be[188493841] gen 1: serving, software v1 (recovery took 0.408 ms; started t=11804352.154 ms, serving t=11804352.562 ms)
+phoenix-be[188497937] gen 0: QPLMS watchdog: NOT connected (No such process): no hang detection (normal when not run by plms)
+phoenix-fe[188497937] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[188497937] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[188497937] gen 1: core already enabled: no reset, no saved state (FIFO holds 10 frame(s))
+phoenix-be[188497937] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.190 ms): ThreadCtl(IO) now refused
+phoenix-be[188497937] gen 1: serving, software v1 (recovery took 0.547 ms; started t=11804850.948 ms, serving t=11804851.496 ms)
+phoenix-be[188502033] gen 0: QPLMS watchdog: NOT connected (No such process): no hang detection (normal when not run by plms)
+phoenix-fe[188502033] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[188502033] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[188502033] gen 1: core already enabled: no reset, no saved state (FIFO holds 11 frame(s))
+phoenix-be[188502033] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.171 ms): ThreadCtl(IO) now refused
+phoenix-be[188502033] gen 1: serving, software v1 (recovery took 0.754 ms; started t=11805352.598 ms, serving t=11805353.352 ms)
+=== [2026-12-05 07:06:11] set-up: phoenix
+phoenix-harness: mode phoenix, 10000 frames each way at 2000/s (classic 8 bytes), 8 kills every 500 ms after 1000 ms
+kills delivered: 8
+run ids 0x16c/0x26c; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 10000 of 10000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+backend: restarts during run 8, generation 9, rx_lost 0, rx_resumed 0, tx_recovered_tok 1, tx_resent 0, overruns 0, core_resets 1, last recovery 0.384 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT setup=phoenix sup=plms rx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=6.47 gap_mean_ms=5.81 unknown=0
+RESULT setup=phoenix sup=plms tx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=7.03 gap_mean_ms=5.69 unknown=0
+LATENCY setup=phoenix sup=plms rx normal n=9199 min_us=255.4 p50_us=380.5 p99_us=512.7 p999_us=635.4 max_us=6050.0 mean_us=389.0 sd_us=131.6
+LATENCY setup=phoenix sup=plms rx after_kill n=801 min_us=273.1 p50_us=391.3 p99_us=5287.2 p999_us=6064.5 max_us=6460.8 mean_us=750.2 sd_us=1073.6
+LATENCY setup=phoenix sup=plms tx normal n=9200 min_us=279.2 p50_us=708.8 p99_us=32374.9 p999_us=60886.7 max_us=64628.1 mean_us=1230.6 sd_us=5183.4
+LATENCY setup=phoenix sup=plms tx after_kill n=800 min_us=300.6 p50_us=745.1 p99_us=96470.7 p999_us=99200.3 max_us=99621.4 mean_us=10797.7 sd_us=26755.2
+E2E setup=phoenix sup=plms rx max_delta=2 checked=10000 ok=10000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E setup=phoenix sup=plms tx max_delta=2 checked=10000 ok=10000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME setup=phoenix sup=plms rx deadline_ms=10 sent=10000 on_time=10000 late=0 lost=0 on_time_pct=100.000
+ONTIME setup=phoenix sup=plms tx deadline_ms=10 sent=10000 on_time=9747 late=253 lost=0 on_time_pct=97.470
+OUTAGE setup=phoenix sup=plms rx kills=8 kill_to_next_frame_ms median=5.44 max=6.47 period_ms=0.50
+OUTAGE setup=phoenix sup=plms tx kills=8 kill_to_next_frame_ms median=5.39 max=6.52 period_ms=0.50
+RESTART setup=phoenix sup=plms kills=8 kill_to_start_ms median=4.78 max=5.74 kill_to_serving_ms median=5.20 max=6.29
+ACTUATOR setup=phoenix sup=plms rx period_ms=0.50 fresh=10000 max_fresh_gap_ms=6.47 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=8
+ACTGAP rx gap_ms=6.47 from_seq=5001 to_seq=5002 at_ms=2500.99 since_kill_ms=-0.00 rel_ms=0.01 wr_ms=-1.00
+ACTUATOR setup=phoenix sup=plms tx period_ms=0.50 fresh=10000 max_fresh_gap_ms=94.21 trips t15=1 t20=1 t25=1 t30=1 t40=1 t50=1 t100=0 kills=8
+ACTGAP tx gap_ms=94.21 from_seq=5004 to_seq=5005 at_ms=2507.91 since_kill_ms=6.91 rel_ms=-5.41 wr_ms=93.65
+=== [2026-12-05 07:06:23] driver log for phoenix:
+phoenix-be[188723217] gen 0: QPLMS watchdog: connected, heartbeat on
+phoenix-be[188723217] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[188723217] gen 1: core reset and enabled
+phoenix-be[188723217] gen 1: privilege dropped after set-up (security type switched to derived type "run", id 3; took 0.204 ms): ThreadCtl(IO) now refused
+phoenix-be[188723217] gen 1: serving, software v1 (recovery took 0.456 ms; started t=11809448.952 ms, serving t=11809449.408 ms)
+phoenix-be[188788753] gen 1: QPLMS watchdog: connected, heartbeat on
+phoenix-be[188788753] gen 2: core already enabled: recovering without reset (FIFO holds 11 frame(s))
+phoenix-be[188788753] gen 2: privilege dropped after set-up (security type switched to derived type "run", id 3; took 0.128 ms): ThreadCtl(IO) now refused
+phoenix-be[188788753] gen 2: serving, software v1 (recovery took 0.380 ms; started t=11812433.597 ms, serving t=11812433.977 ms)
+phoenix-be[188792849] gen 2: QPLMS watchdog: connected, heartbeat on
+phoenix-be[188792849] gen 3: core already enabled: recovering without reset (FIFO holds 10 frame(s))
+phoenix-be[188792849] gen 3: privilege dropped after set-up (security type switched to derived type "run", id 3; took 0.204 ms): ThreadCtl(IO) now refused
+phoenix-be[188792849] gen 3: serving, software v1 (recovery took 0.381 ms; started t=11812933.019 ms, serving t=11812933.400 ms)
+phoenix-be[188796945] gen 3: QPLMS watchdog: connected, heartbeat on
+phoenix-be[188796945] gen 4: core already enabled: recovering without reset (FIFO holds 10 frame(s))
+phoenix-be[188796945] gen 4: privilege dropped after set-up (security type switched to derived type "run", id 3; took 0.296 ms): ThreadCtl(IO) now refused
+phoenix-be[188796945] gen 4: serving, software v1 (recovery took 0.511 ms; started t=11813432.949 ms, serving t=11813433.460 ms)
+phoenix-be[188801041] gen 4: QPLMS watchdog: connected, heartbeat on
+phoenix-be[188801041] gen 5: core already enabled: recovering without reset (FIFO holds 12 frame(s))
+phoenix-be[188801041] gen 5: privilege dropped after set-up (security type switched to derived type "run", id 3; took 0.337 ms): ThreadCtl(IO) now refused
+phoenix-be[188801041] gen 5: serving, software v1 (recovery took 0.559 ms; started t=11813933.982 ms, serving t=11813934.541 ms)
+phoenix-be[188805137] gen 5: QPLMS watchdog: connected, heartbeat on
+phoenix-be[188805137] gen 6: core already enabled: recovering without reset (FIFO holds 10 frame(s))
+phoenix-be[188805137] gen 6: privilege dropped after set-up (security type switched to derived type "run", id 3; took 0.175 ms): ThreadCtl(IO) now refused
+phoenix-be[188805137] gen 6: serving, software v1 (recovery took 0.492 ms; started t=11814433.041 ms, serving t=11814433.533 ms)
+phoenix-be[188809233] gen 6: QPLMS watchdog: connected, heartbeat on
+phoenix-be[188809233] gen 7: core already enabled: recovering without reset (FIFO holds 11 frame(s))
+phoenix-be[188809233] gen 7: privilege dropped after set-up (security type switched to derived type "run", id 3; took 0.263 ms): ThreadCtl(IO) now refused
+phoenix-be[188809233] gen 7: serving, software v1 (recovery took 0.481 ms; started t=11814933.608 ms, serving t=11814934.089 ms)
+phoenix-be[188813329] gen 7: QPLMS watchdog: connected, heartbeat on
+phoenix-be[188813329] gen 8: core already enabled: recovering without reset (FIFO holds 10 frame(s))
+phoenix-be[188813329] gen 8: privilege dropped after set-up (security type switched to derived type "run", id 3; took 0.228 ms): ThreadCtl(IO) now refused
+phoenix-be[188813329] gen 8: serving, software v1 (recovery took 0.439 ms; started t=11815432.942 ms, serving t=11815433.380 ms)
+phoenix-be[188817425] gen 8: QPLMS watchdog: connected, heartbeat on
+phoenix-be[188817425] gen 9: core already enabled: recovering without reset (FIFO holds 10 frame(s))
+phoenix-be[188817425] gen 9: privilege dropped after set-up (security type switched to derived type "run", id 3; took 0.177 ms): ThreadCtl(IO) now refused
+phoenix-be[188817425] gen 9: serving, software v1 (recovery took 0.384 ms; started t=11815933.291 ms, serving t=11815933.676 ms)
+phoenix-be[188817425] gen 9: TX seq 9002 was sent before the crash: marked done, not resent
+=== [2026-12-05 07:06:24] summary
+RESULT setup=none sup=plms rx mode=mono sent=10000 delivered=2012 lost=7988 duplicated=0 corrupt=0 client_errors=1 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT setup=none sup=plms tx mode=mono sent=10000 delivered=2012 lost=7988 duplicated=0 corrupt=0 client_errors=1 gap_max_ms=0.90 gap_mean_ms=0.90 unknown=0
+LATENCY setup=none sup=plms rx normal n=2012 min_us=282.9 p50_us=369.4 p99_us=537.2 p999_us=1529.9 max_us=2202.5 mean_us=379.3 sd_us=84.0
+LATENCY setup=none sup=plms rx after_kill n=0
+LATENCY setup=none sup=plms tx normal n=2012 min_us=311.5 p50_us=706.2 p99_us=924.1 p999_us=1516.2 max_us=2005.6 mean_us=594.4 sd_us=203.5
+LATENCY setup=none sup=plms tx after_kill n=0
+E2E setup=none sup=plms rx max_delta=2 checked=2012 ok=2012 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E setup=none sup=plms tx max_delta=2 checked=2012 ok=2012 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME setup=none sup=plms rx deadline_ms=10 sent=10000 on_time=2012 late=0 lost=7988 on_time_pct=20.120
+ONTIME setup=none sup=plms tx deadline_ms=10 sent=10000 on_time=2012 late=0 lost=7988 on_time_pct=20.120
+OUTAGE setup=none sup=plms rx kills=0 kill_to_next_frame_ms median=0.00 max=0.00 period_ms=0.50
+OUTAGE setup=none sup=plms tx kills=1 kill_to_next_frame_ms median=0.07 max=0.07 period_ms=0.50
+ACTUATOR setup=none sup=plms rx period_ms=0.50 fresh=2012 max_fresh_gap_ms=1.97 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=1
+ACTUATOR setup=none sup=plms tx period_ms=0.50 fresh=2012 max_fresh_gap_ms=1.60 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=1
+RESULT setup=restart sup=plms rx mode=mono sent=10000 delivered=9910 lost=90 duplicated=0 corrupt=0 client_errors=8 gap_max_ms=7.16 gap_mean_ms=6.31 unknown=0
+RESULT setup=restart sup=plms tx mode=mono sent=10000 delivered=9994 lost=6 duplicated=0 corrupt=0 client_errors=8 gap_max_ms=6.92 gap_mean_ms=3.60 unknown=0
+LATENCY setup=restart sup=plms rx normal n=9194 min_us=212.6 p50_us=396.7 p99_us=512.1 p999_us=623.5 max_us=10672.7 mean_us=403.9 sd_us=183.0
+LATENCY setup=restart sup=plms rx after_kill n=716 min_us=310.3 p50_us=402.5 p99_us=544.9 p999_us=676.1 max_us=823.6 mean_us=410.4 sd_us=49.1
+LATENCY setup=restart sup=plms tx normal n=9194 min_us=259.4 p50_us=887.4 p99_us=55570.0 p999_us=83463.1 max_us=87042.0 mean_us=2568.3 sd_us=8960.9
+LATENCY setup=restart sup=plms tx after_kill n=800 min_us=287.5 p50_us=1021.8 p99_us=5849.0 p999_us=6445.9 max_us=6496.6 mean_us=1317.5 sd_us=1100.7
+E2E setup=restart sup=plms rx max_delta=2 checked=9910 ok=9902 ok_some_lost=0 wrong_sequence=8 repeated=0 integrity_fail=0 faults=8 faults_per_kill=1.00
+E2E setup=restart sup=plms tx max_delta=2 checked=9994 ok=9989 ok_some_lost=4 wrong_sequence=1 repeated=0 integrity_fail=0 faults=1 faults_per_kill=0.13
+ONTIME setup=restart sup=plms rx deadline_ms=10 sent=10000 on_time=9908 late=2 lost=90 on_time_pct=99.080
+ONTIME setup=restart sup=plms tx deadline_ms=10 sent=10000 on_time=9649 late=345 lost=6 on_time_pct=96.490
+OUTAGE setup=restart sup=plms rx kills=8 kill_to_next_frame_ms median=5.97 max=6.83 period_ms=0.50
+OUTAGE setup=restart sup=plms tx kills=8 kill_to_next_frame_ms median=0.17 max=6.39 period_ms=0.50
+ACTUATOR setup=restart sup=plms rx period_ms=0.50 fresh=9910 max_fresh_gap_ms=10.70 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=8
+ACTUATOR setup=restart sup=plms tx period_ms=0.50 fresh=9994 max_fresh_gap_ms=86.73 trips t15=2 t20=2 t25=2 t30=2 t40=2 t50=2 t100=0 kills=8
+RESULT setup=noreset sup=plms rx mode=mono sent=10000 delivered=9980 lost=20 duplicated=0 corrupt=0 client_errors=8 gap_max_ms=10.54 gap_mean_ms=6.30 unknown=80
+RESULT setup=noreset sup=plms tx mode=mono sent=10000 delivered=9997 lost=3 duplicated=0 corrupt=0 client_errors=8 gap_max_ms=7.17 gap_mean_ms=3.12 unknown=0
+LATENCY setup=noreset sup=plms rx normal n=9200 min_us=251.1 p50_us=403.2 p99_us=512.5 p999_us=642.5 max_us=7965.1 mean_us=408.8 sd_us=159.6
+LATENCY setup=noreset sup=plms rx after_kill n=780 min_us=290.9 p50_us=411.3 p99_us=5953.5 p999_us=7238.1 max_us=7605.2 mean_us=811.6 sd_us=1216.4
+LATENCY setup=noreset sup=plms tx normal n=9197 min_us=246.6 p50_us=871.4 p99_us=1336.8 p999_us=5376.5 max_us=8046.8 mean_us=957.2 sd_us=333.9
+LATENCY setup=noreset sup=plms tx after_kill n=800 min_us=304.6 p50_us=912.1 p99_us=6261.0 p999_us=7380.0 max_us=7806.5 mean_us=1357.8 sd_us=1186.4
+E2E setup=noreset sup=plms rx max_delta=2 checked=9980 ok=9979 ok_some_lost=0 wrong_sequence=1 repeated=0 integrity_fail=80 faults=81 faults_per_kill=10.13
+E2E setup=noreset sup=plms tx max_delta=2 checked=9997 ok=9994 ok_some_lost=3 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME setup=noreset sup=plms rx deadline_ms=10 sent=10000 on_time=9980 late=0 lost=20 on_time_pct=99.800
+ONTIME setup=noreset sup=plms tx deadline_ms=10 sent=10000 on_time=9997 late=0 lost=3 on_time_pct=99.970
+OUTAGE setup=noreset sup=plms rx kills=8 kill_to_next_frame_ms median=6.17 max=10.24 period_ms=0.50
+OUTAGE setup=noreset sup=plms tx kills=8 kill_to_next_frame_ms median=0.15 max=6.81 period_ms=0.50
+ACTUATOR setup=noreset sup=plms rx period_ms=0.50 fresh=9980 max_fresh_gap_ms=10.54 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=8
+ACTUATOR setup=noreset sup=plms tx period_ms=0.50 fresh=9997 max_fresh_gap_ms=7.81 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=8
+RESULT setup=phoenix sup=plms rx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=6.47 gap_mean_ms=5.81 unknown=0
+RESULT setup=phoenix sup=plms tx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=7.03 gap_mean_ms=5.69 unknown=0
+LATENCY setup=phoenix sup=plms rx normal n=9199 min_us=255.4 p50_us=380.5 p99_us=512.7 p999_us=635.4 max_us=6050.0 mean_us=389.0 sd_us=131.6
+LATENCY setup=phoenix sup=plms rx after_kill n=801 min_us=273.1 p50_us=391.3 p99_us=5287.2 p999_us=6064.5 max_us=6460.8 mean_us=750.2 sd_us=1073.6
+LATENCY setup=phoenix sup=plms tx normal n=9200 min_us=279.2 p50_us=708.8 p99_us=32374.9 p999_us=60886.7 max_us=64628.1 mean_us=1230.6 sd_us=5183.4
+LATENCY setup=phoenix sup=plms tx after_kill n=800 min_us=300.6 p50_us=745.1 p99_us=96470.7 p999_us=99200.3 max_us=99621.4 mean_us=10797.7 sd_us=26755.2
+E2E setup=phoenix sup=plms rx max_delta=2 checked=10000 ok=10000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E setup=phoenix sup=plms tx max_delta=2 checked=10000 ok=10000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME setup=phoenix sup=plms rx deadline_ms=10 sent=10000 on_time=10000 late=0 lost=0 on_time_pct=100.000
+ONTIME setup=phoenix sup=plms tx deadline_ms=10 sent=10000 on_time=9747 late=253 lost=0 on_time_pct=97.470
+OUTAGE setup=phoenix sup=plms rx kills=8 kill_to_next_frame_ms median=5.44 max=6.47 period_ms=0.50
+OUTAGE setup=phoenix sup=plms tx kills=8 kill_to_next_frame_ms median=5.39 max=6.52 period_ms=0.50
+RESTART setup=phoenix sup=plms kills=8 kill_to_start_ms median=4.78 max=5.74 kill_to_serving_ms median=5.20 max=6.29
+ACTUATOR setup=phoenix sup=plms rx period_ms=0.50 fresh=10000 max_fresh_gap_ms=6.47 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=8
+ACTUATOR setup=phoenix sup=plms tx period_ms=0.50 fresh=10000 max_fresh_gap_ms=94.21 trips t15=1 t20=1 t25=1 t30=1 t40=1 t50=1 t100=0 kills=8
+=== [2026-12-05 07:06:24] back-end recovery times (start to serving)
+recoveries=28 min_ms=0.331 median_ms=0.511 max_ms=1.013
+=== [2026-12-05 07:06:24] RESULT compare: phoenix 0 of 4 line(s) inexact; restarted one-process driver hurt in 4 line(s)

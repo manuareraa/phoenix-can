@@ -1,0 +1,234 @@
+=== [2026-12-05 06:57:55] log: /tmp/phoenix-mutants-20261205-064333/M09/logs/crashpoints-20261205-065755.log  vm: 192.168.122.146  harness args: -n 6000 -r 1500 -k 0
+=== [2026-12-05 06:57:55] build
+=== [2026-12-05 06:57:55] stop old copies, copy binaries
+=== [2026-12-05 06:57:57] crash point rx_after_pop:401
+phoenix-harness: mode phoenix, 6000 frames each way at 1500/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x150/0x250; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 6000 of 6000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+BACKEND point=rx_after_pop:401 restarts during run 89, generation 90, rx_lost 0, rx_resumed 89, tx_recovered_tok 6, tx_resent 0, overruns 0, core_resets 1, last recovery 0.585 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT point=rx_after_pop:401 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT point=rx_after_pop:401 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=6 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+LATENCY rx normal n=6000 min_us=312.5 p50_us=517.0 p99_us=8403.3 p999_us=11710.2 max_us=12621.8 mean_us=1495.0 sd_us=2153.8
+LATENCY tx normal n=6000 min_us=311.2 p50_us=923.7 p99_us=8923.3 p999_us=11325.9 max_us=12824.4 mean_us=1739.1 sd_us=2165.5
+E2E rx max_delta=2 checked=6000 ok=6000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=6006 ok=6000 ok_some_lost=0 wrong_sequence=0 repeated=6 integrity_fail=0 faults=6 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=6000 on_time=5986 late=14 lost=0 on_time_pct=99.767
+ONTIME tx deadline_ms=10 sent=6000 on_time=5982 late=18 lost=0 on_time_pct=99.700
+ACTUATOR rx period_ms=0.67 fresh=6000 max_fresh_gap_ms=12.23 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP rx gap_ms=12.23 from_seq=1335 to_seq=1336 at_ms=890.69 since_kill_ms=-1.00 rel_ms=0.02 wr_ms=-1.00
+ACTUATOR tx period_ms=0.67 fresh=6000 max_fresh_gap_ms=12.09 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP tx gap_ms=12.09 from_seq=1336 to_seq=1337 at_ms=891.98 since_kill_ms=-1.00 rel_ms=-0.65 wr_ms=0.18
+=== [2026-12-05 06:58:05] back-end log for rx_after_pop:401 (recovery lines):
+deaths seen by phoenix-sup: 89
+     90 privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took N.N ms): ThreadCtl(IO) now refused
+     90 QPLMS watchdog: NOT connected (No such file or directory): no hang detection (normal when not run by plms)
+     89 resuming a frame cut after N word(s) (last word already in staging)
+     89 core already enabled: recovering without reset (FIFO holds N frame(s))
+      6 TX seq N was sent before the crash: marked done, not resent
+      1 core reset and enabled
+      1 CTU CAN FD: BARN phys NxfebN size NxN, irq N
+=== [2026-12-05 06:58:05] crash point rx_after_count:401
+phoenix-harness: mode phoenix, 6000 frames each way at 1500/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x151/0x251; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 6000 of 6000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+BACKEND point=rx_after_count:401 restarts during run 89, generation 90, rx_lost 0, rx_resumed 89, tx_recovered_tok 3, tx_resent 0, overruns 0, core_resets 1, last recovery 0.621 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT point=rx_after_count:401 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT point=rx_after_count:401 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=3 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+LATENCY rx normal n=6000 min_us=302.6 p50_us=521.5 p99_us=8278.7 p999_us=10817.8 max_us=12833.2 mean_us=1484.1 sd_us=2120.4
+LATENCY tx normal n=6000 min_us=318.8 p50_us=953.1 p99_us=8723.6 p999_us=10873.5 max_us=13267.8 mean_us=1784.6 sd_us=2122.2
+E2E rx max_delta=2 checked=6000 ok=6000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=6003 ok=6000 ok_some_lost=0 wrong_sequence=0 repeated=3 integrity_fail=0 faults=3 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=6000 on_time=5988 late=12 lost=0 on_time_pct=99.800
+ONTIME tx deadline_ms=10 sent=6000 on_time=5988 late=12 lost=0 on_time_pct=99.800
+ACTUATOR rx period_ms=0.67 fresh=6000 max_fresh_gap_ms=12.57 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP rx gap_ms=12.57 from_seq=1469 to_seq=1470 at_ms=980.28 since_kill_ms=-1.00 rel_ms=-0.25 wr_ms=-1.00
+ACTUATOR tx period_ms=0.67 fresh=6000 max_fresh_gap_ms=13.28 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP tx gap_ms=13.28 from_seq=1470 to_seq=1471 at_ms=980.66 since_kill_ms=-1.00 rel_ms=0.01 wr_ms=0.37
+=== [2026-12-05 06:58:15] back-end log for rx_after_count:401 (recovery lines):
+deaths seen by phoenix-sup: 89
+     90 privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took N.N ms): ThreadCtl(IO) now refused
+     90 QPLMS watchdog: NOT connected (No such file or directory): no hang detection (normal when not run by plms)
+     89 resuming a frame cut after N word(s)
+     89 core already enabled: recovering without reset (FIFO holds N frame(s))
+      3 TX seq N was sent before the crash: marked done, not resent
+      1 core reset and enabled
+      1 CTU CAN FD: BARN phys NxfebN size NxN, irq N
+=== [2026-12-05 06:58:15] crash point rx_before_commit:211
+phoenix-harness: mode phoenix, 6000 frames each way at 1500/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x152/0x252; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 6000 of 6000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+BACKEND point=rx_before_commit:211 restarts during run 28, generation 29, rx_lost 0, rx_resumed 28, tx_recovered_tok 2, tx_resent 0, overruns 0, core_resets 1, last recovery 0.511 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT point=rx_before_commit:211 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT point=rx_before_commit:211 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=2 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+LATENCY rx normal n=6000 min_us=228.6 p50_us=501.1 p99_us=7624.2 p999_us=9086.9 max_us=9957.6 mean_us=809.1 sd_us=1274.7
+LATENCY tx normal n=6000 min_us=277.0 p50_us=889.2 p99_us=7647.4 p999_us=9144.0 max_us=9694.0 mean_us=1062.0 sd_us=1220.1
+E2E rx max_delta=2 checked=6000 ok=6000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=6002 ok=6000 ok_some_lost=0 wrong_sequence=0 repeated=2 integrity_fail=0 faults=2 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=6000 on_time=6000 late=0 lost=0 on_time_pct=100.000
+ONTIME tx deadline_ms=10 sent=6000 on_time=6000 late=0 lost=0 on_time_pct=100.000
+ACTUATOR rx period_ms=0.67 fresh=6000 max_fresh_gap_ms=9.85 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP rx gap_ms=9.85 from_seq=1259 to_seq=1260 at_ms=839.83 since_kill_ms=-1.00 rel_ms=0.18 wr_ms=-1.00
+ACTUATOR tx period_ms=0.67 fresh=6000 max_fresh_gap_ms=9.92 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP tx gap_ms=9.92 from_seq=5250 to_seq=5251 at_ms=3500.43 since_kill_ms=-1.00 rel_ms=0.23 wr_ms=0.55
+=== [2026-12-05 06:58:25] back-end log for rx_before_commit:211 (recovery lines):
+deaths seen by phoenix-sup: 28
+     29 privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took N.N ms): ThreadCtl(IO) now refused
+     29 QPLMS watchdog: NOT connected (No such file or directory): no hang detection (normal when not run by plms)
+     28 resuming a frame cut after N word(s)
+     28 core already enabled: recovering without reset (FIFO holds N frame(s))
+      2 TX seq N was sent before the crash: marked done, not resent
+      1 core reset and enabled
+      1 CTU CAN FD: BARN phys NxfebN size NxN, irq N
+=== [2026-12-05 06:58:25] crash point rx_after_commit:211
+phoenix-harness: mode phoenix, 6000 frames each way at 1500/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x153/0x253; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 6000 of 6000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+BACKEND point=rx_after_commit:211 restarts during run 28, generation 29, rx_lost 0, rx_resumed 0, tx_recovered_tok 2, tx_resent 0, overruns 0, core_resets 1, last recovery 0.704 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT point=rx_after_commit:211 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT point=rx_after_commit:211 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=2 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+LATENCY rx normal n=6000 min_us=314.6 p50_us=512.0 p99_us=7907.8 p999_us=9399.5 max_us=10063.4 mean_us=834.6 sd_us=1310.6
+LATENCY tx normal n=6000 min_us=323.4 p50_us=878.9 p99_us=7916.7 p999_us=9376.5 max_us=10130.4 mean_us=1095.9 sd_us=1313.7
+E2E rx max_delta=2 checked=6000 ok=6000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=6002 ok=6000 ok_some_lost=0 wrong_sequence=0 repeated=2 integrity_fail=0 faults=2 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=6000 on_time=5999 late=1 lost=0 on_time_pct=99.983
+ONTIME tx deadline_ms=10 sent=6000 on_time=5999 late=1 lost=0 on_time_pct=99.983
+ACTUATOR rx period_ms=0.67 fresh=6000 max_fresh_gap_ms=10.21 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP rx gap_ms=10.21 from_seq=5484 to_seq=5485 at_ms=3656.53 since_kill_ms=-1.00 rel_ms=0.14 wr_ms=-1.00
+ACTUATOR tx period_ms=0.67 fresh=6000 max_fresh_gap_ms=10.35 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP tx gap_ms=10.35 from_seq=5484 to_seq=5485 at_ms=3656.45 since_kill_ms=-1.00 rel_ms=0.22 wr_ms=0.64
+=== [2026-12-05 06:58:33] back-end log for rx_after_commit:211 (recovery lines):
+deaths seen by phoenix-sup: 28
+     29 privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took N.N ms): ThreadCtl(IO) now refused
+     29 QPLMS watchdog: NOT connected (No such file or directory): no hang detection (normal when not run by plms)
+     28 core already enabled: recovering without reset (FIFO holds N frame(s))
+      2 TX seq N was sent before the crash: marked done, not resent
+      1 core reset and enabled
+      1 CTU CAN FD: BARN phys NxfebN size NxN, irq N
+=== [2026-12-05 06:58:33] crash point tx_after_fill:211
+phoenix-harness: mode phoenix, 6000 frames each way at 1500/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x154/0x254; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 6000 of 6000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+BACKEND point=tx_after_fill:211 restarts during run 28, generation 29, rx_lost 0, rx_resumed 11, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 0.701 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT point=tx_after_fill:211 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT point=tx_after_fill:211 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+LATENCY rx normal n=6000 min_us=305.8 p50_us=510.8 p99_us=7642.5 p999_us=9178.3 max_us=10226.9 mean_us=821.2 sd_us=1272.8
+LATENCY tx normal n=6000 min_us=314.0 p50_us=718.4 p99_us=8304.8 p999_us=9818.9 max_us=10401.2 mean_us=1099.7 sd_us=1386.9
+E2E rx max_delta=2 checked=6000 ok=6000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=6000 ok=6000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=6000 on_time=5999 late=1 lost=0 on_time_pct=99.983
+ONTIME tx deadline_ms=10 sent=6000 on_time=5996 late=4 lost=0 on_time_pct=99.933
+ACTUATOR rx period_ms=0.67 fresh=6000 max_fresh_gap_ms=10.39 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP rx gap_ms=10.39 from_seq=1679 to_seq=1680 at_ms=1119.87 since_kill_ms=-1.00 rel_ms=0.16 wr_ms=-1.00
+ACTUATOR tx period_ms=0.67 fresh=6000 max_fresh_gap_ms=10.14 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP tx gap_ms=10.14 from_seq=2729 to_seq=2730 at_ms=1820.26 since_kill_ms=-1.00 rel_ms=-0.26 wr_ms=0.77
+=== [2026-12-05 06:58:43] back-end log for tx_after_fill:211 (recovery lines):
+deaths seen by phoenix-sup: 28
+     29 privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took N.N ms): ThreadCtl(IO) now refused
+     29 QPLMS watchdog: NOT connected (No such file or directory): no hang detection (normal when not run by plms)
+     28 core already enabled: recovering without reset (FIFO holds N frame(s))
+     11 resuming a frame cut after N word(s) (last word already in staging)
+      1 core reset and enabled
+      1 CTU CAN FD: BARN phys NxfebN size NxN, irq N
+=== [2026-12-05 06:58:43] crash point tx_after_journal:211
+phoenix-harness: mode phoenix, 6000 frames each way at 1500/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x155/0x255; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 6000 of 6000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+BACKEND point=tx_after_journal:211 restarts during run 28, generation 29, rx_lost 0, rx_resumed 10, tx_recovered_tok 0, tx_resent 28, overruns 0, core_resets 1, last recovery 0.836 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT point=tx_after_journal:211 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT point=tx_after_journal:211 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+LATENCY rx normal n=6000 min_us=261.0 p50_us=513.3 p99_us=7550.8 p999_us=9087.7 max_us=9416.7 mean_us=825.0 sd_us=1273.2
+LATENCY tx normal n=6000 min_us=320.0 p50_us=755.6 p99_us=8372.5 p999_us=9735.3 max_us=10371.5 mean_us=1129.5 sd_us=1407.7
+E2E rx max_delta=2 checked=6000 ok=6000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=6000 ok=6000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=6000 on_time=6000 late=0 lost=0 on_time_pct=100.000
+ONTIME tx deadline_ms=10 sent=6000 on_time=5997 late=3 lost=0 on_time_pct=99.950
+ACTUATOR rx period_ms=0.67 fresh=6000 max_fresh_gap_ms=9.30 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP rx gap_ms=9.30 from_seq=1679 to_seq=1680 at_ms=1119.80 since_kill_ms=-1.00 rel_ms=0.20 wr_ms=-1.00
+ACTUATOR tx period_ms=0.67 fresh=6000 max_fresh_gap_ms=9.99 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP tx gap_ms=9.99 from_seq=4409 to_seq=4410 at_ms=2940.38 since_kill_ms=-1.00 rel_ms=-0.38 wr_ms=0.65
+=== [2026-12-05 06:58:53] back-end log for tx_after_journal:211 (recovery lines):
+deaths seen by phoenix-sup: 28
+     29 privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took N.N ms): ThreadCtl(IO) now refused
+     29 QPLMS watchdog: NOT connected (No such file or directory): no hang detection (normal when not run by plms)
+     28 core already enabled: recovering without reset (FIFO holds N frame(s))
+     28 TX seq N never left (buffer state N): sending it again
+     10 resuming a frame cut after N word(s) (last word already in staging)
+      1 core reset and enabled
+      1 CTU CAN FD: BARN phys NxfebN size NxN, irq N
+=== [2026-12-05 06:58:54] crash point tx_after_send:211
+phoenix-harness: mode phoenix, 6000 frames each way at 1500/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x156/0x256; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 6000 of 6000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+BACKEND point=tx_after_send:211 restarts during run 28, generation 29, rx_lost 0, rx_resumed 9, tx_recovered_tok 28, tx_resent 0, overruns 0, core_resets 1, last recovery 0.567 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT point=tx_after_send:211 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT point=tx_after_send:211 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=28 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+LATENCY rx normal n=6000 min_us=310.5 p50_us=506.9 p99_us=7501.2 p999_us=8972.2 max_us=9486.3 mean_us=811.0 sd_us=1259.5
+LATENCY tx normal n=6000 min_us=323.1 p50_us=664.1 p99_us=7776.1 p999_us=9332.9 max_us=9764.8 mean_us=1042.3 sd_us=1288.8
+E2E rx max_delta=2 checked=6000 ok=6000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=6028 ok=6000 ok_some_lost=0 wrong_sequence=0 repeated=28 integrity_fail=0 faults=28 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=6000 on_time=6000 late=0 lost=0 on_time_pct=100.000
+ONTIME tx deadline_ms=10 sent=6000 on_time=6000 late=0 lost=0 on_time_pct=100.000
+ACTUATOR rx period_ms=0.67 fresh=6000 max_fresh_gap_ms=9.70 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP rx gap_ms=9.70 from_seq=630 to_seq=631 at_ms=420.45 since_kill_ms=-1.00 rel_ms=0.21 wr_ms=-1.00
+ACTUATOR tx period_ms=0.67 fresh=6000 max_fresh_gap_ms=9.96 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP tx gap_ms=9.96 from_seq=630 to_seq=631 at_ms=420.47 since_kill_ms=-1.00 rel_ms=0.20 wr_ms=0.76
+=== [2026-12-05 06:59:01] back-end log for tx_after_send:211 (recovery lines):
+deaths seen by phoenix-sup: 28
+     29 privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took N.N ms): ThreadCtl(IO) now refused
+     29 QPLMS watchdog: NOT connected (No such file or directory): no hang detection (normal when not run by plms)
+     28 core already enabled: recovering without reset (FIFO holds N frame(s))
+     28 TX seq N was sent before the crash: marked done, not resent
+      9 resuming a frame cut after N word(s) (last word already in staging)
+      1 core reset and enabled
+      1 CTU CAN FD: BARN phys NxfebN size NxN, irq N
+=== [2026-12-05 06:59:02] summary
+BACKEND point=rx_after_pop:401 restarts during run 89, generation 90, rx_lost 0, rx_resumed 89, tx_recovered_tok 6, tx_resent 0, overruns 0, core_resets 1, last recovery 0.585 ms
+RESULT point=rx_after_pop:401 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT point=rx_after_pop:401 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=6 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+BACKEND point=rx_after_count:401 restarts during run 89, generation 90, rx_lost 0, rx_resumed 89, tx_recovered_tok 3, tx_resent 0, overruns 0, core_resets 1, last recovery 0.621 ms
+RESULT point=rx_after_count:401 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT point=rx_after_count:401 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=3 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+BACKEND point=rx_before_commit:211 restarts during run 28, generation 29, rx_lost 0, rx_resumed 28, tx_recovered_tok 2, tx_resent 0, overruns 0, core_resets 1, last recovery 0.511 ms
+RESULT point=rx_before_commit:211 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT point=rx_before_commit:211 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=2 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+BACKEND point=rx_after_commit:211 restarts during run 28, generation 29, rx_lost 0, rx_resumed 0, tx_recovered_tok 2, tx_resent 0, overruns 0, core_resets 1, last recovery 0.704 ms
+RESULT point=rx_after_commit:211 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT point=rx_after_commit:211 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=2 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+BACKEND point=tx_after_fill:211 restarts during run 28, generation 29, rx_lost 0, rx_resumed 11, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 0.701 ms
+RESULT point=tx_after_fill:211 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT point=tx_after_fill:211 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+BACKEND point=tx_after_journal:211 restarts during run 28, generation 29, rx_lost 0, rx_resumed 10, tx_recovered_tok 0, tx_resent 28, overruns 0, core_resets 1, last recovery 0.836 ms
+RESULT point=tx_after_journal:211 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT point=tx_after_journal:211 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+BACKEND point=tx_after_send:211 restarts during run 28, generation 29, rx_lost 0, rx_resumed 9, tx_recovered_tok 28, tx_resent 0, overruns 0, core_resets 1, last recovery 0.567 ms
+RESULT point=tx_after_send:211 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT point=tx_after_send:211 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=28 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+=== [2026-12-05 06:59:02] RESULT crashpoints: 28 result line(s), 10 with loss/dup/corrupt, 0 run(s) with guard drops, 0 of 7 run(s) with no crash, 7 guard line(s)

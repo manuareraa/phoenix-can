@@ -38,6 +38,11 @@ Also measured, each with a negative control that fails:
   over when the serving one dies, without a new process. Median kill → serving 12.0 → 4.4 ms and
   15.1 → 0.9 ms in two runs against a plain restart in the same run, 0 lost; a better worst case
   is not claimed.
+- **Do the tests catch real bugs?** An AI model read the recovery code and wrote 30 realistic bugs;
+  the suite caught 22. Two of the misses showed real gaps in our tests, now closed: **26 of 30**
+  caught ([ai/README.md](ai/README.md)). The AI tests the tests; it is not in the driver.
+- **Boot image:** `scripts/boot-image.sh` builds a fresh QNX 8.0 image with `mkqnximage` in which
+  QPLMS starts Phoenix at boot. Nothing is copied or started by hand.
 
 ![Phoenix CAN architecture: clients, phoenix-fe resource manager, shared memory, phoenix-be restarted by QPLMS, CTU CAN FD controller not reset](docs/architecture.svg)
 

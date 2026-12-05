@@ -1,0 +1,75 @@
+{
+  "generated": "20261205-recheck",
+  "model": null,
+  "source": "the survivors of ai/mutants-20261205-115618.json (AI-written), M13 and M26 re-expressed by hand for the new crash-point lines; no new bugs",
+  "files": [
+    "src/phoenix_be.c",
+    "src/phoenix_fe.c",
+    "src/phoenix_shm.c",
+    "include/phoenix_shm.h",
+    "include/phoenix_be.h",
+    "include/phoenix_devctl.h"
+  ],
+  "mutants": [
+    {
+      "id": "M13r",
+      "file": "src/phoenix_fe.c",
+      "old": "        atomic_store_explicit(&s->q_head, qh + 1, memory_order_release);   /* queued */\n        fcp(FCP_RX_AFTER_QUEUE);\n        atomic_store_explicit(&s->rx_tail, tail + 1, memory_order_release);",
+      "new": "        atomic_store_explicit(&s->rx_tail, tail + 1, memory_order_release);\n        fcp(FCP_RX_AFTER_QUEUE);\n        atomic_store_explicit(&s->q_head, qh + 1, memory_order_release);   /* queued */",
+      "area": "barrier",
+      "bug": "The ring slot is released before the frame is queued for clients.",
+      "expect": "A front-end kill between the two stores loses one RX frame on restart.",
+      "note": "M13 re-expressed for the source with front-end crash points: the same two statements swapped, the crash point stays between them"
+    },
+    {
+      "id": "M26r",
+      "file": "src/phoenix_fe.c",
+      "old": "    if (reply_msg(rcvid, &m) == -1) return -1;\n    fcp(FCP_RX_AFTER_REPLY);\n    atomic_store_explicit(&s->q_tail, t + 1, memory_order_release);",
+      "new": "    atomic_store_explicit(&s->q_tail, t + 1, memory_order_release);\n    fcp(FCP_RX_AFTER_REPLY);\n    if (reply_msg(rcvid, &m) == -1) return -1;",
+      "area": "frontend",
+      "bug": "Frame is committed as delivered before the reply is sent.",
+      "expect": "A reply that fails, or a front-end kill, loses the queued frame instead of keeping it.",
+      "note": "M26 re-expressed for the source with front-end crash points: the same two statements swapped, the crash point stays between them"
+    },
+    {
+      "id": "M27",
+      "file": "src/phoenix_fe.c",
+      "old": "uint64_t next = s->q[(qh - 1) % PH_FEQ].seq + 1;",
+      "new": "uint64_t next = s->q[(qh - 1) % PH_FEQ].seq;",
+      "area": "frontend",
+      "bug": "Restart skips only up to the last queued frame, not past it.",
+      "expect": "After a front-end restart the last queued frame is queued again: duplicate RX frame.",
+      "note": "unchanged from mutants-20261205-115618.json"
+    },
+    {
+      "id": "M28",
+      "file": "src/phoenix_fe.c",
+      "old": "if (r == 0) break;",
+      "new": "if (r <= 0) break;",
+      "area": "frontend",
+      "bug": "A failed reply (client gone) stops delivery to all later waiters.",
+      "expect": "A dead blocked client stalls readers behind it and its frame keeps being retried.",
+      "note": "unchanged from mutants-20261205-115618.json"
+    },
+    {
+      "id": "M12",
+      "file": "src/phoenix_fe.c",
+      "old": "    msg_to_frame(m, &slot->f);\n    atomic_store_explicit(&s->tx_head, head + 1, memory_order_release);",
+      "new": "    atomic_store_explicit(&s->tx_head, head + 1, memory_order_release);\n    msg_to_frame(m, &slot->f);",
+      "area": "barrier",
+      "bug": "TX slot is published to the back end before its content is written.",
+      "expect": "Under TX load the back end can send a stale or half-written frame: corrupted TX data.",
+      "note": "unchanged from mutants-20261205-115618.json"
+    },
+    {
+      "id": "M10",
+      "file": "src/phoenix_be.c",
+      "old": "if (inflight && st == CTU_TXS_TOK) {",
+      "new": "if (st == CTU_TXS_TOK) {",
+      "area": "tx-recovery",
+      "bug": "Escalation reset trusts the buffer state without checking that the journal says a frame is in flight.",
+      "expect": "After a wedge reset a stale TOK state marks an unsent frame as done: lost TX frame.",
+      "note": "unchanged from mutants-20261205-115618.json"
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+=== [2026-12-05 08:00:58] log: /tmp/phoenix-mutants-20261205-064333/M23/logs/fe-crash-20261205-080058.log  vm: 192.168.122.146  harness args: -n 10000 -r 1000 -k 20 -K 400
+=== [2026-12-05 08:00:58] build
+=== [2026-12-05 08:00:58] stop old copies, copy binaries
+=== [2026-12-05 08:00:59] clean start: remove /dev/shmem/phoenix-can0, front end under phoenix-sup, back end under phoenix-sup
+=== [2026-12-05 08:01:00] harness: kill the FRONT END
+phoenix-harness: mode phoenix, 10000 frames each way at 1000/s (classic 8 bytes), 20 kills every 400 ms after 1000 ms
+kills delivered: 20
+run ids 0x113/0x213; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 10000 of 10000 RX-test frames; peer RX overruns 0
+frontend: generation 21, queue overflows 0
+backend: restarts during run 0, generation 1, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 0.570 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT victim=fe rx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=20 gap_max_ms=8.95 gap_mean_ms=7.92 unknown=0
+RESULT victim=fe tx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=1 corrupt=0 client_errors=20 gap_max_ms=9.46 gap_mean_ms=6.74 unknown=0
+LATENCY rx normal n=9000 min_us=348.6 p50_us=501.0 p99_us=812.1 p999_us=2474.1 max_us=10861.5 mean_us=519.4 sd_us=192.0
+LATENCY rx after_kill n=1000 min_us=319.5 p50_us=519.5 p99_us=7517.7 p999_us=8303.7 max_us=8491.4 mean_us=1080.7 sd_us=1587.9
+LATENCY tx normal n=9000 min_us=283.8 p50_us=1273.9 p99_us=1547.3 p999_us=8925.8 max_us=12750.9 mean_us=1184.1 sd_us=513.3
+LATENCY tx after_kill n=1000 min_us=319.7 p50_us=1294.6 p99_us=7991.1 p999_us=8831.3 max_us=8842.3 mean_us=1809.1 sd_us=1645.7
+E2E rx max_delta=2 checked=10000 ok=10000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=10001 ok=10000 ok_some_lost=0 wrong_sequence=0 repeated=1 integrity_fail=0 faults=1 faults_per_kill=0.05
+ONTIME rx deadline_ms=10 sent=10000 on_time=9999 late=1 lost=0 on_time_pct=99.990
+ONTIME tx deadline_ms=10 sent=10000 on_time=9996 late=4 lost=0 on_time_pct=99.960
+OUTAGE rx kills=20 kill_to_next_frame_ms median=7.64 max=8.66 period_ms=1.00
+OUTAGE tx kills=20 kill_to_next_frame_ms median=7.64 max=9.01 period_ms=1.00
+ACTUATOR rx period_ms=1.00 fresh=10000 max_fresh_gap_ms=11.37 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=20
+ACTGAP rx gap_ms=11.37 from_seq=1726 to_seq=1727 at_ms=1726.50 since_kill_ms=325.59 rel_ms=0.51 wr_ms=-1.00
+ACTUATOR tx period_ms=1.00 fresh=10000 max_fresh_gap_ms=12.48 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=20
+ACTGAP tx gap_ms=12.48 from_seq=1725 to_seq=1726 at_ms=1726.27 since_kill_ms=325.36 rel_ms=-0.27 wr_ms=12.22
+=== [2026-12-05 08:01:13] front-end log (restarts, frames still queued at each restart):
+front-end deaths seen by phoenix-sup: 20
+phoenix-fe[363515933] gen 9: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[363520029] gen 10: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[363524125] gen 11: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[363528221] gen 12: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[363532317] gen 13: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[363536413] gen 14: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[363540509] gen 15: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[363544605] gen 16: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[363548701] gen 17: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[363552797] gen 18: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[363556893] gen 19: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[363560989] gen 20: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[363565085] gen 21: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+=== [2026-12-05 08:01:13] back-end log (must show no back-end restart):
+back-end deaths: 0
+=== [2026-12-05 08:01:14] summary
+frontend: generation 21, queue overflows 0
+RESULT victim=fe rx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=0 corrupt=0 client_errors=20 gap_max_ms=8.95 gap_mean_ms=7.92 unknown=0
+RESULT victim=fe tx mode=phoenix sent=10000 delivered=10000 lost=0 duplicated=1 corrupt=0 client_errors=20 gap_max_ms=9.46 gap_mean_ms=6.74 unknown=0
+LATENCY rx normal n=9000 min_us=348.6 p50_us=501.0 p99_us=812.1 p999_us=2474.1 max_us=10861.5 mean_us=519.4 sd_us=192.0
+LATENCY rx after_kill n=1000 min_us=319.5 p50_us=519.5 p99_us=7517.7 p999_us=8303.7 max_us=8491.4 mean_us=1080.7 sd_us=1587.9
+LATENCY tx normal n=9000 min_us=283.8 p50_us=1273.9 p99_us=1547.3 p999_us=8925.8 max_us=12750.9 mean_us=1184.1 sd_us=513.3
+LATENCY tx after_kill n=1000 min_us=319.7 p50_us=1294.6 p99_us=7991.1 p999_us=8831.3 max_us=8842.3 mean_us=1809.1 sd_us=1645.7
+front-end deaths seen by phoenix-sup: 20
+back-end deaths: 0
+=== [2026-12-05 08:01:14] RESULT fe-crash: 4 result line(s), 0 with loss/corrupt, back-end deaths 0

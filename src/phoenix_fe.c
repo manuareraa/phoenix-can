@@ -13,6 +13,7 @@
 #include <fcntl.h>
 #include <pthread.h>
 #include <unistd.h>
+#include <signal.h>
 
 struct ocb;
 #define IOFUNC_OCB_T struct ocb
@@ -97,6 +98,48 @@ static void ocb_free(struct ocb *o)
 static iofunc_funcs_t ocb_funcs = { .nfuncs = _IOFUNC_NFUNCS, .ocb_calloc = ocb_calloc, .ocb_free = ocb_free };
 static iofunc_mount_t mountpoint = { .funcs = &ocb_funcs };
 
+/* ---- Test-only crash points (front end) ----
+ * PHOENIX_FE_CRASH=<point>:<n> makes the front end SIGKILL itself the n-th time it passes <point>
+ * (each restarted front end inherits it and dies again n passes later), so its two RX crash windows
+ * are hit on purpose, as the back end's are (PHOENIX_CRASH, scripts/crashpoints.sh). Added after
+ * AI-written mutants that reorder these stores survived every random-kill test (ai/README.md).
+ *   fe_rx_after_queue  frame copied into the client queue, ring slot not yet released
+ *   fe_rx_after_reply  frame replied to a client, queue not yet advanced
+ * Compiled in only with PH_FAULT_HOOKS, like the back end's hooks. */
+enum { FCP_NONE, FCP_RX_AFTER_QUEUE, FCP_RX_AFTER_REPLY, FCP_COUNT };
+#ifdef PH_FAULT_HOOKS
+static const char *const fcp_names[FCP_COUNT] = { "", "fe_rx_after_queue", "fe_rx_after_reply" };
+static int fcp_point;
+static _Atomic unsigned long fcp_left;
+static void fcp_init(void)
+{
+    const char *e = getenv("PHOENIX_FE_CRASH"), *c;
+    if (!e || !(c = strchr(e, ':'))) return;
+    for (int i = 1; i < FCP_COUNT; i++)
+        if (strlen(fcp_names[i]) == (size_t)(c - e) && strncmp(e, fcp_names[i], (size_t)(c - e)) == 0) {
+            unsigned long n = strtoul(c + 1, NULL, 0);
+            if (n == 0) return;
+            fcp_left = n; fcp_point = i;
+            fprintf(stderr, "phoenix-fe[%d]: TEST crash point %s every %lu pass(es)\n", getpid(), fcp_names[i], n);
+            return;
+        }
+    fprintf(stderr, "phoenix-fe: unknown crash point '%s' (ignored)\n", e);
+}
+static inline void fcp(int point)
+{
+    if (__builtin_expect(fcp_point == point, 0) && atomic_fetch_sub(&fcp_left, 1) == 1) {
+        kill(getpid(), SIGKILL);     /* same as an outside kill -9, at an exact place */
+        for (;;) pause();
+    }
+}
+#else
+static void fcp_init(void)
+{
+    if (getenv("PHOENIX_FE_CRASH")) fprintf(stderr, "phoenix-fe: PHOENIX_FE_CRASH ignored: fault hooks are not in this build (FAULT=0)\n");
+}
+#define fcp(point) ((void)0)
+#endif
+
 /* ---- receive path ---- */
 
 /* One receive queue per mailbox, shared by its readers, as the dev-can-* drivers do
@@ -123,6 +166,7 @@ static int deliver(int rcvid)
     CAN_MSG m;
     frame_to_msg(&s->q[t % PH_FEQ].f, &m);
     if (reply_msg(rcvid, &m) == -1) return -1;
+    fcp(FCP_RX_AFTER_REPLY);
     atomic_store_explicit(&s->q_tail, t + 1, memory_order_release);
     return 1;
 }
@@ -142,6 +186,7 @@ static void pump_once(void)
         q->seq = tail;
         q->f = s->rx[tail % PH_RING].f;
         atomic_store_explicit(&s->q_head, qh + 1, memory_order_release);   /* queued */
+        fcp(FCP_RX_AFTER_QUEUE);
         atomic_store_explicit(&s->rx_tail, tail + 1, memory_order_release);
     }
 
@@ -316,6 +361,7 @@ int fe_run(struct ph_shm *s, unsigned unit, int quiet)
 {
     fe.s = s;
     fe.unit = unit;
+    fcp_init();
 
     /* A restarted front end: if it died after queueing a frame but before advancing rx_tail,
      * the frame is already in q; skip it in the ring so it is not queued twice. */

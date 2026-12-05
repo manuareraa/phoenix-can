@@ -1,0 +1,113 @@
+
+=== [2026-12-05 08:53:34] log ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/logs/mutate-20261205-085334.log  mutants ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/ai/mutants-20261205-recheck.json  ids: 5  suite: fe-crashpoints  per-test timeout 400s  work /tmp/phoenix-mutants-20261205-085334
+
+=== [2026-12-05 08:53:34] baseline: unmutated code through the whole suite
+    base fe-crashpoints exit 0  === [2026-12-05 08:54:05] RESULT fe-crashpoints: 0 failure(s)
+PASS
+
+=== [2026-12-05 08:54:05] mutant M13r
+M13r applied to src/phoenix_fe.c [barrier]: The ring slot is released before the frame is queued for clients.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c /tmp/phoenix-mutants-20261205-085334/M13r/src/phoenix_fe.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c	2026-12-05 08:46:44.298375568 +0000
++++ /tmp/phoenix-mutants-20261205-085334/M13r/src/phoenix_fe.c	2026-12-05 08:54:05.383819052 +0000
+@@ -185,9 +185,9 @@
+         struct ph_slot *q = &s->q[qh % PH_FEQ];
+         q->seq = tail;
+         q->f = s->rx[tail % PH_RING].f;
+-        atomic_store_explicit(&s->q_head, qh + 1, memory_order_release);   /* queued */
+-        fcp(FCP_RX_AFTER_QUEUE);
+         atomic_store_explicit(&s->rx_tail, tail + 1, memory_order_release);
++        fcp(FCP_RX_AFTER_QUEUE);
++        atomic_store_explicit(&s->q_head, qh + 1, memory_order_release);   /* queued */
+     }
+ 
+     for (int i = 0; i < fe.nw; i++) {
+    M13r fe-crashpoints exit 1  === [2026-12-05 08:54:35] RESULT fe-crashpoints: 1 failure(s)
+KILL fe-crashpoints 1
+VERDICT M13r killed fe-crashpoints
+
+=== [2026-12-05 08:54:35] mutant M26r
+M26r applied to src/phoenix_fe.c [frontend]: Frame is committed as delivered before the reply is sent.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c /tmp/phoenix-mutants-20261205-085334/M26r/src/phoenix_fe.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c	2026-12-05 08:46:44.298375568 +0000
++++ /tmp/phoenix-mutants-20261205-085334/M26r/src/phoenix_fe.c	2026-12-05 08:54:35.218645441 +0000
+@@ -165,9 +165,9 @@
+     if (t == atomic_load_explicit(&s->q_head, memory_order_relaxed)) return 0;
+     CAN_MSG m;
+     frame_to_msg(&s->q[t % PH_FEQ].f, &m);
+-    if (reply_msg(rcvid, &m) == -1) return -1;
+-    fcp(FCP_RX_AFTER_REPLY);
+     atomic_store_explicit(&s->q_tail, t + 1, memory_order_release);
++    fcp(FCP_RX_AFTER_REPLY);
++    if (reply_msg(rcvid, &m) == -1) return -1;
+     return 1;
+ }
+ 
+    M26r fe-crashpoints exit 1  === [2026-12-05 08:55:04] RESULT fe-crashpoints: 1 failure(s)
+KILL fe-crashpoints 1
+VERDICT M26r killed fe-crashpoints
+
+=== [2026-12-05 08:55:04] mutant M27
+M27 applied to src/phoenix_fe.c [frontend]: Restart skips only up to the last queued frame, not past it.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c /tmp/phoenix-mutants-20261205-085334/M27/src/phoenix_fe.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c	2026-12-05 08:46:44.298375568 +0000
++++ /tmp/phoenix-mutants-20261205-085334/M27/src/phoenix_fe.c	2026-12-05 08:55:04.956971076 +0000
+@@ -367,7 +367,7 @@
+      * the frame is already in q; skip it in the ring so it is not queued twice. */
+     uint64_t qh = atomic_load(&s->q_head);
+     if (qh) {
+-        uint64_t next = s->q[(qh - 1) % PH_FEQ].seq + 1;
++        uint64_t next = s->q[(qh - 1) % PH_FEQ].seq;
+         if (next > atomic_load(&s->rx_tail)) atomic_store(&s->rx_tail, next);
+     }
+     unsigned fgen = atomic_fetch_add(&s->fe_generation, 1) + 1;
+    M27 fe-crashpoints exit 1  === [2026-12-05 08:55:34] RESULT fe-crashpoints: 1 failure(s)
+KILL fe-crashpoints 1
+VERDICT M27 killed fe-crashpoints
+
+=== [2026-12-05 08:55:34] mutant M12
+M12 applied to src/phoenix_fe.c [barrier]: TX slot is published to the back end before its content is written.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c /tmp/phoenix-mutants-20261205-085334/M12/src/phoenix_fe.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c	2026-12-05 08:46:44.298375568 +0000
++++ /tmp/phoenix-mutants-20261205-085334/M12/src/phoenix_fe.c	2026-12-05 08:55:34.311358913 +0000
+@@ -221,8 +221,8 @@
+     if (head - atomic_load_explicit(&s->tx_done, memory_order_acquire) >= PH_RING) return EAGAIN;
+     struct ph_slot *slot = &s->tx[head % PH_RING];
+     slot->seq = head;
+-    msg_to_frame(m, &slot->f);
+     atomic_store_explicit(&s->tx_head, head + 1, memory_order_release);
++    msg_to_frame(m, &slot->f);
+     sem_post(&s->tx_sem);
+     return EOK;
+ }
+    M12 fe-crashpoints exit 0  === [2026-12-05 08:56:02] RESULT fe-crashpoints: 0 failure(s)
+PASS
+VERDICT M12 survived -
+
+=== [2026-12-05 08:56:02] mutant M28
+M28 applied to src/phoenix_fe.c [frontend]: A failed reply (client gone) stops delivery to all later waiters.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c /tmp/phoenix-mutants-20261205-085334/M28/src/phoenix_fe.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c	2026-12-05 08:46:44.298375568 +0000
++++ /tmp/phoenix-mutants-20261205-085334/M28/src/phoenix_fe.c	2026-12-05 08:56:02.947723557 +0000
+@@ -192,7 +192,7 @@
+ 
+     for (int i = 0; i < fe.nw; i++) {
+         int r = deliver(fe.w[i].rcvid);
+-        if (r == 0) break;
++        if (r <= 0) break;
+         fe.w[i--] = fe.w[--fe.nw];                  /* delivered, or that client is gone */
+     }
+ }
+    M28 fe-crashpoints exit 0  === [2026-12-05 08:56:31] RESULT fe-crashpoints: 0 failure(s)
+PASS
+VERDICT M28 survived -
+
+=== [2026-12-05 08:56:31] per mutant
+id    verdict   killed_by       seconds  area      bug
+M13r  killed    fe-crashpoints  30       barrier   The ring slot is released before the frame is queued for clients.
+M26r  killed    fe-crashpoints  29       frontend  Frame is committed as delivered before the reply is sent.
+M27   killed    fe-crashpoints  30       frontend  Restart skips only up to the last queued frame, not past it.
+M12   survived  -               28       barrier   TX slot is published to the back end before its content is written.
+M28   survived  -               29       frontend  A failed reply (client gone) stops delivery to all later waiters.
+
+=== [2026-12-05 08:56:31] RESULT mutate: 3 of 5 compiled mutants killed (0 by timeout), 2 survived, 0 stillborn  (tsv ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/logs/mutate-20261205-085334.tsv)

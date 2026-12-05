@@ -1,0 +1,60 @@
+
+=== [2026-12-05 08:01:14] log /tmp/phoenix-mutants-20261205-064333/M23/logs/poison-20261205-080114.log  target qnxuser@192.168.122.146
+
+=== [2026-12-05 08:01:14] build
+
+=== [2026-12-05 08:01:15] RX case, guard on (-p 3)
+PASS rx guard: unit 0 got everything but the poison frame: f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 
+phoenix-be[364007453]: TEST poison frame id 0x666 (crashes on it)
+phoenix-sup: pid 364007453 died (signal 11) at 15114195.316 ms; restarting
+phoenix-be[364179485]: TEST poison frame id 0x666 (crashes on it)
+phoenix-sup: pid 364179485 died (signal 11) at 15114203.300 ms; restarting
+phoenix-be[364191773]: TEST poison frame id 0x666 (crashes on it)
+phoenix-sup: pid 364191773 died (signal 11) at 15114211.590 ms; restarting
+phoenix-be[364195869]: TEST poison frame id 0x666 (crashes on it)
+phoenix-sup: pid 364195869 died (signal 11) at 15114219.289 ms; restarting
+phoenix-be[364199965]: TEST poison frame id 0x666 (crashes on it)
+phoenix-be[364199965] gen 5: crash loop: 3 restarts stuck on one RX frame; dropping it
+phoenix-be[364199965] gen 5: crash loop: dropped one RX frame (5 words)
+restarts: 4
+PASS rx guard: exactly one frame dropped: 1
+
+=== [2026-12-05 08:01:21] TX case, guard on, RX traffic flowing the other way at the same time
+PASS tx guard: unit 1 got everything but the poison frame: t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 
+PASS tx guard: unit 0 still got all its RX: r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 
+phoenix-sup: pid 365084707 died (signal 11) at 15119653.835 ms; restarting
+phoenix-sup: pid 365436963 died (signal 11) at 15119662.275 ms; restarting
+phoenix-sup: pid 365449251 died (signal 11) at 15119671.778 ms; restarting
+phoenix-be[365457447] gen 4: serving, software v1 (recovery took 0.349 ms; startphoenix-sup: pid 365457447 died (signal 11) at 15119679.534 ms; restarting
+phoenix-be[365465635] gen 5: crash loop: dropped TX seq 5 after 3 stuck restarts
+restarts: 4
+PASS tx guard: exactly one frame dropped: 1
+
+=== [2026-12-05 08:01:28] RX case, poison hits mid-read, guard on, back end also killed after every word it discards while dropping
+PASS drop killed: unit 0 got everything but the poison frame: f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 
+phoenix-sup: pid 366985251 died (signal 11) at 15126437.589 ms; restarting
+phoenix-be[367177756] gen 2: resuming a frame cut after 2 word(s)
+phoenix-sup: pid 367177756 died (signal 11) at 15126447.274 ms; restarting
+phoenix-be[367185948] gen 3: resuming a frame cut after 2 word(s)
+phoenix-sup: pid 367185948 died (signal 11) at 15126456.284 ms; restarting
+phoenix-be[367190044] gen 4: resuming a frame cut after 2 word(s)
+phoenix-sup: pid 367190044 died (signal 11) at 15126465.672 ms; restarting
+phoenix-be[367194140] gen 5: crash loop: 3 restarts stuck on one RX frame; dropping it
+phoenix-sup: pid 367194140 died (signal 9) at 15126474.954 ms; restarting
+phoenix-be[367198236] gen 6: resuming a frame cut after 3 word(s) (a drop in progress)
+phoenix-sup: pid 367198236 died (signal 9) at 15126483.420 ms; restarting
+phoenix-be[367202332] gen 7: resuming a frame cut after 4 word(s) (a drop in progress)
+phoenix-sup: pid 367202332 died (signal 9) at 15126491.917 ms; restarting
+phoenix-be[367206428] gen 8: resuming a frame cut after 5 word(s) (a drop in progress)
+restarts: 7
+PASS drop killed: exactly one frame dropped: 1
+PASS drop killed: the drop was killed and resumed 3 time(s)
+
+=== [2026-12-05 08:01:32] control: RX case with the guard off (-p 0), phoenix-sup gives up after 30 restarts
+unit 0 got: [f1 f2 f3 f4 f5 ]
+restarts: 31
+phoenix-be[368484386] gen 31: resuming a frame cut after 5 word(s)
+phoenix-sup: pid 368484386 died (signal 11) at 15132779.540 ms; restarting
+PASS control: crash loop without the guard; f6..f10 stuck behind the poison frame
+
+=== [2026-12-05 08:01:40] RESULT poison: 0 failure(s)

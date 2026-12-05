@@ -1,0 +1,20 @@
+phoenix-harness: mode phoenix, 20000 frames each way at 2500/s (FD 64 bytes), 0 kills every 800 ms after 500 ms
+kills delivered: 0
+run ids 0x114/0x214; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 20000 of 20000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+backend: restarts during run 2, generation 3, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 0.434 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT rx mode=phoenix sent=20000 delivered=20000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT tx mode=phoenix sent=20000 delivered=20000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+LATENCY rx normal n=20000 min_us=473.9 p50_us=722.3 p99_us=1087.2 p999_us=5121.3 max_us=6904.2 mean_us=758.7 sd_us=231.0
+LATENCY tx normal n=20000 min_us=707.9 p50_us=1354.8 p99_us=2072.2 p999_us=6636.0 max_us=7937.2 mean_us=1384.2 sd_us=361.1
+E2E rx max_delta=2 checked=20000 ok=20000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=20000 ok=20000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=20000 on_time=20000 late=0 lost=0 on_time_pct=100.000
+ONTIME tx deadline_ms=10 sent=20000 on_time=20000 late=0 lost=0 on_time_pct=100.000
+ACTUATOR rx period_ms=0.40 fresh=20000 max_fresh_gap_ms=7.69 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP rx gap_ms=7.69 from_seq=7525 to_seq=7526 at_ms=5732.00 since_kill_ms=-1.00 rel_ms=0.78 wr_ms=-1.00
+ACTUATOR tx period_ms=0.40 fresh=20000 max_fresh_gap_ms=6.59 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP tx gap_ms=6.59 from_seq=14330 to_seq=14331 at_ms=5733.44 since_kill_ms=-1.00 rel_ms=-1.04 wr_ms=-0.45

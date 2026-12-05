@@ -1,0 +1,39 @@
+
+=== [2026-12-05 06:46:58] log /tmp/phoenix-mutants-20261205-064333/M04/logs/poison-20261205-064658.log  target qnxuser@192.168.122.146
+
+=== [2026-12-05 06:46:58] build
+
+=== [2026-12-05 06:46:59] RX case, guard on (-p 3)
+PASS rx guard: unit 0 got everything but the poison frame: f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 
+phoenix-be[111779874]: TEST poison frame id 0x666 (crashes on it)
+phoenix-sup: pid 111779874 died (signal 11) at 10658879.280 ms; restarting
+phoenix-be[111964194]: TEST poison frame id 0x666 (crashes on it)
+restarts: 1
+FAIL rx guard: exactly one frame dropped: want [1] got [0]
+
+=== [2026-12-05 06:47:04] TX case, guard on, RX traffic flowing the other way at the same time
+PASS tx guard: unit 1 got everything but the poison frame: t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 
+PASS tx guard: unit 0 still got all its RX: r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 
+phoenix-sup: pid 112861218 died (signal 11) at 10663902.382 ms; restarting
+phoenix-be[113221666] gen 2: serving, software v1 (recovery took 0.288 ms; startphoenix-sup: pid 113221666 died (signal 11) at 10663908.319 ms; restarting
+phoenix-sup: pid 113233954 died (signal 11) at 10663913.209 ms; restarting
+phoenix-be[113238056] gen 4: serving, software v1 (recovery took 0.283 ms; startphoenix-sup: pid 113238056 died (signal 11) at 10663918.580 ms; restarting
+phoenix-be[113254439] gen 5: crash loop: dropped TX seq 5 after 3 stuck restarts
+restarts: 4
+PASS tx guard: exactly one frame dropped: 1
+
+=== [2026-12-05 06:47:10] RX case, poison hits mid-read, guard on, back end also killed after every word it discards while dropping
+PASS drop killed: unit 0 got everything but the poison frame: f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 
+phoenix-sup: pid 114761763 died (signal 11) at 10669727.520 ms; restarting
+restarts: 1
+FAIL drop killed: exactly one frame dropped: want [1] got [0]
+FAIL drop killed: no resumed drop seen (the test did not exercise it)
+
+=== [2026-12-05 06:47:16] control: RX case with the guard off (-p 0), phoenix-sup gives up after 30 restarts
+unit 0 got: [f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 ]
+restarts: 1
+phoenix-be[116056098] gen 2: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.179 ms): ThreadCtl(IO) now refused
+phoenix-be[116056098] gen 2: serving, software v1 (recovery took 0.401 ms; started t=10675372.998 ms, serving t=10675373.399 ms)
+FAIL control: expected only [f1 f2 f3 f4 f5]
+
+=== [2026-12-05 06:47:23] RESULT poison: 4 failure(s)

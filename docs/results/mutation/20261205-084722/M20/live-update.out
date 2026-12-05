@@ -1,0 +1,76 @@
+
+=== [2026-12-05 08:50:06] log /tmp/phoenix-mutants-20261205-084722/M20/logs/live-update-20261205-085006.log  target qnxuser@192.168.122.146  supervisor plms  load: 20000 frames at 2500/s each way, CAN FD 64 B
+
+=== [2026-12-05 08:50:06] build v1, v2 and an incompatible back end
+
+=== [2026-12-05 08:50:06] copy to the VM
+
+=== [2026-12-05 08:50:08] start Phoenix unit 0: front end, back end v1 under plms
+
+=== [2026-12-05 08:50:11] run the load (20000 frames each way) and update the back end three times while it runs
+
+=== [2026-12-05 08:50:14] 1) try an incompatible back end (layout v99): must be refused
+update: checking phoenix-be.bad
+phoenix-be: this build is software v1, layout v99 size 541208
+phoenix: /phoenix-can0 is incompatible: it has magic 0x50484e58 layout v7 size 541208 (file 541208 bytes); this build needs 0x50484e58 v99 size 541208
+update: REFUSED phoenix-be.bad (back end left running)
+rc=3
+PASS refused update left the same back end running (pid 500944928 -> 500944928)
+
+=== [2026-12-05 08:50:15] 1b) try a back end with the same layout version but a different size: must be refused
+update: checking phoenix-be.bad2
+phoenix-be: this build is software v1, layout v7 size 541272
+phoenix: /phoenix-can0 is incompatible: it has magic 0x50484e58 layout v7 size 541208 (file 541208 bytes); this build needs 0x50484e58 v7 size 541272
+update: REFUSED phoenix-be.bad2 (back end left running)
+rc=3
+PASS size-mismatch update refused (rc=3) and the same back end still running (pid 500944928 -> 500944928)
+
+=== [2026-12-05 08:50:17] 2) update v1 -> v2 under load
+update: checking phoenix-be.v2
+phoenix-be: this build is software v2, layout v7 size 541208
+phoenix: /phoenix-can0 is compatible: layout v7 size 541208; running back end is software v1
+update: installed phoenix-be.v2; stopping old back end pid 500944928
+rc=0
+
+=== [2026-12-05 08:50:20] 3) roll back v2 -> v1 under load
+update: checking phoenix-be.v1
+phoenix-be: this build is software v1, layout v7 size 541208
+phoenix: /phoenix-can0 is compatible: layout v7 size 541208; running back end is software v2
+update: installed phoenix-be.v1; stopping old back end pid 501444640
+rc=0
+phoenix-harness: mode phoenix, 20000 frames each way at 2500/s (FD 64 bytes), 0 kills every 800 ms after 500 ms
+kills delivered: 0
+run ids 0x11f/0x21f; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 20000 of 20000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+backend: restarts during run 2, generation 3, rx_lost 0, rx_resumed 1, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 0.780 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT rx mode=phoenix sent=20000 delivered=20000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT tx mode=phoenix sent=20000 delivered=20000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+LATENCY rx normal n=20000 min_us=467.1 p50_us=747.7 p99_us=1368.6 p999_us=5405.5 max_us=7051.0 mean_us=793.9 sd_us=256.6
+LATENCY tx normal n=20000 min_us=795.8 p50_us=1373.2 p99_us=2172.1 p999_us=7121.7 max_us=8533.1 mean_us=1404.1 sd_us=382.2
+E2E rx max_delta=2 checked=20000 ok=20000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=20000 ok=20000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=20000 on_time=20000 late=0 lost=0 on_time_pct=100.000
+ONTIME tx deadline_ms=10 sent=20000 on_time=20000 late=0 lost=0 on_time_pct=100.000
+ACTUATOR rx period_ms=0.40 fresh=20000 max_fresh_gap_ms=7.33 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP rx gap_ms=7.33 from_seq=9848 to_seq=9849 at_ms=7977.23 since_kill_ms=-1.00 rel_ms=0.28 wr_ms=-1.00
+ACTUATOR tx period_ms=0.40 fresh=20000 max_fresh_gap_ms=7.28 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP tx gap_ms=7.28 from_seq=19942 to_seq=19943 at_ms=7978.46 since_kill_ms=-1.00 rel_ms=-1.26 wr_ms=-1.21
+
+=== [2026-12-05 08:50:25] back-end log
+phoenix-be[500944928] gen 1: serving, software v1 (recovery took 0.408 ms; started t=18045360.074 ms, serving t=18045360.482 ms)
+phoenix-be[501444640] gen 2: core already enabled: recovering without reset (FIFO holds 12 frame(s))
+phoenix-be[501444640] gen 2: serving, software v2 (recovery took 0.417 ms; started t=18053741.034 ms, serving t=18053741.450 ms)
+phoenix-be[501571616] gen 3: core already enabled: recovering without reset (FIFO holds 14 frame(s))
+phoenix-be[501571616] gen 3: serving, software v1 (recovery took 0.780 ms; started t=18055846.900 ms, serving t=18055847.681 ms)
+PASS back end ran software v2 after the update (1 start(s))
+PASS back end ran software v1 again after the rollback (last: software v1)
+PASS rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT rx mode=phoenix sent=20000 delivered=20000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+PASS tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT tx mode=phoenix sent=20000 delivered=20000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+recovery took 0.408 ms
+recovery took 0.417 ms
+recovery took 0.780 ms
+
+=== [2026-12-05 08:50:27] RESULT live-update: 0 failure(s)

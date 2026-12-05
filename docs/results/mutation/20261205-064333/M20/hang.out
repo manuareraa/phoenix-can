@@ -1,0 +1,108 @@
+
+=== [2026-12-05 07:45:01] log /tmp/phoenix-mutants-20261205-064333/M20/logs/hang-20261205-074501.log  target qnxuser@192.168.122.146  supervisor plms  points: rx_after_pop:20011 tx_after_journal:1001  load: 3000 frames at 250/s each way, CAN FD 64 B
+
+=== [2026-12-05 07:45:01] build
+
+=== [2026-12-05 07:45:01] copy to the VM
+
+=== [2026-12-05 07:45:03] hang point rx_after_pop:20011 under plms
+phoenix-harness: mode phoenix, 3000 frames each way at 250/s (FD 64 bytes), 0 kills every 800 ms after 500 ms
+kills delivered: 0
+run ids 0x164/0x264; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 3000 of 3000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+backend: restarts during run 2, generation 3, rx_lost 0, rx_resumed 2, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 2.020 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+LATENCY rx normal n=3000 min_us=779.3 p50_us=980.4 p99_us=149636.5 p999_us=200097.2 max_us=210167.1 mean_us=4958.8 sd_us=22733.2
+LATENCY tx normal n=3000 min_us=1347.3 p50_us=1567.4 p99_us=2617.7 p999_us=5786.1 max_us=12021.2 mean_us=1642.5 sd_us=367.2
+E2E rx max_delta=2 checked=3000 ok=3000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=3000 ok=3000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=3000 on_time=2891 late=109 lost=0 on_time_pct=96.367
+ONTIME tx deadline_ms=10 sent=3000 on_time=2999 late=1 lost=0 on_time_pct=99.967
+ACTUATOR rx period_ms=4.00 fresh=3000 max_fresh_gap_ms=213.30 trips t15=2 t20=2 t25=2 t30=2 t40=2 t50=2 t100=2 kills=0
+ACTGAP rx gap_ms=213.30 from_seq=999 to_seq=1000 at_ms=3996.87 since_kill_ms=-1.00 rel_ms=3.14 wr_ms=-1.00
+ACTUATOR tx period_ms=4.00 fresh=3000 max_fresh_gap_ms=14.41 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP tx gap_ms=14.41 from_seq=1049 to_seq=1050 at_ms=4197.61 since_kill_ms=-1.00 rel_ms=2.39 wr_ms=3.26
+
+=== [2026-12-05 07:45:22] back-end log for rx_after_pop:20011
+phoenix-be[320114720] gen 0: QPLMS watchdog: connected, heartbeat on
+phoenix-be[320114720] gen 1: serving, software v1 (recovery took 0.883 ms; started t=14141502.733 ms, serving t=14141503.616 ms)
+phoenix-be[320114720]: TEST hanging at rx_after_pop (t=14147924.423 ms)
+phoenix-be[320163869] gen 1: QPLMS watchdog: connected, heartbeat on
+phoenix-be[320163869] gen 2: serving, software v1 (recovery took 0.842 ms; started t=14148133.503 ms, serving t=14148134.344 ms)
+phoenix-be[320163869]: TEST hanging at rx_after_pop (t=14151928.276 ms)
+phoenix-be[320167968] gen 2: QPLMS watchdog: connected, heartbeat on
+phoenix-be[320167968] gen 3: serving, software v1 (recovery took 2.020 ms; started t=14152121.753 ms, serving t=14152123.772 ms)
+HANG point=rx_after_pop:20011 recoveries=2 outage_ms min=195.496 median=195.496 max=209.921 (detect_ms of max: 209.080)
+PASS rx_after_pop:20011: the back end connected to the QPLMS watchdog
+PASS rx_after_pop:20011: hung at least once (2) and every finished hang was followed by a restart (2)
+PASS rx_after_pop:20011 rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+PASS rx_after_pop:20011 tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+
+=== [2026-12-05 07:45:23] hang point tx_after_journal:1001 under plms
+phoenix-harness: mode phoenix, 3000 frames each way at 250/s (FD 64 bytes), 0 kills every 800 ms after 500 ms
+kills delivered: 0
+run ids 0x165/0x265; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 3000 of 3000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+backend: restarts during run 2, generation 3, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 2, overruns 0, core_resets 1, last recovery 0.550 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+LATENCY rx normal n=3000 min_us=731.7 p50_us=988.4 p99_us=1984.3 p999_us=4664.5 max_us=11074.5 mean_us=1076.4 sd_us=359.8
+LATENCY tx normal n=3000 min_us=1374.1 p50_us=1636.5 p99_us=181311.8 p999_us=228202.3 max_us=239190.6 mean_us=6748.8 sd_us=27669.9
+E2E rx max_delta=2 checked=3000 ok=3000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=3000 ok=3000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=3000 on_time=2999 late=1 lost=0 on_time_pct=99.967
+ONTIME tx deadline_ms=10 sent=3000 on_time=2875 late=125 lost=0 on_time_pct=95.833
+ACTUATOR rx period_ms=4.00 fresh=3000 max_fresh_gap_ms=16.45 trips t15=1 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP rx gap_ms=16.45 from_seq=2058 to_seq=2059 at_ms=8233.24 since_kill_ms=-1.00 rel_ms=15.51 wr_ms=-1.00
+ACTUATOR tx period_ms=4.00 fresh=3000 max_fresh_gap_ms=241.64 trips t15=2 t20=2 t25=2 t30=2 t40=2 t50=2 t100=2 kills=0
+ACTGAP tx gap_ms=241.64 from_seq=999 to_seq=1000 at_ms=3997.55 since_kill_ms=-1.00 rel_ms=2.45 wr_ms=3.43
+
+=== [2026-12-05 07:45:40] back-end log for tx_after_journal:1001
+phoenix-be[320442400] gen 0: QPLMS watchdog: connected, heartbeat on
+phoenix-be[320442400] gen 1: serving, software v1 (recovery took 0.501 ms; started t=14159988.081 ms, serving t=14159988.581 ms)
+phoenix-be[320442400]: TEST hanging at tx_after_journal (t=14166401.950 ms)
+phoenix-be[320491549] gen 1: QPLMS watchdog: connected, heartbeat on
+phoenix-be[320491549] gen 2: serving, software v1 (recovery took 0.561 ms; started t=14166638.534 ms, serving t=14166639.096 ms)
+phoenix-be[320491549]: TEST hanging at tx_after_journal (t=14170401.947 ms)
+phoenix-be[320495648] gen 2: QPLMS watchdog: connected, heartbeat on
+phoenix-be[320495648] gen 3: serving, software v1 (recovery took 0.550 ms; started t=14170627.420 ms, serving t=14170627.970 ms)
+HANG point=tx_after_journal:1001 recoveries=2 outage_ms min=226.023 median=226.023 max=237.146 (detect_ms of max: 236.584)
+PASS tx_after_journal:1001: the back end connected to the QPLMS watchdog
+PASS tx_after_journal:1001: hung at least once (2) and every finished hang was followed by a restart (2)
+PASS tx_after_journal:1001 rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+PASS tx_after_journal:1001 tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+
+=== [2026-12-05 07:45:40] start-up hang (before the first heartbeat) under plms
+phoenix-be[320819222] gen 7: QPLMS watchdog: connected, heartbeat on
+phoenix-be[320819222]: TEST hanging at be_start (t=14182084.400 ms)
+phoenix-be[320823313] gen 8: QPLMS watchdog: connected, heartbeat on
+phoenix-be[320823313]: TEST hanging at be_start (t=14182592.450 ms)
+phoenix-be[320827414] gen 9: QPLMS watchdog: connected, heartbeat on
+phoenix-be[320827414]: TEST hanging at be_start (t=14183104.098 ms)
+PASS start-up hang: QPLMS killed and restarted a back end that hung before its first heartbeat (10 hung starts in 4 s)
+plmsctrl: 	 component             	 status               	 pid 
+plmsctrl: 	 fe                    	 IDLE                 	 -1 
+plmsctrl: 	 be                    	 STARTED              	 320827414 
+plmsctrl: 	 health                	 IDLE                 	 -1 
+
+=== [2026-12-05 07:45:49] summary
+HANG point=rx_after_pop:20011 recoveries=2 outage_ms min=195.496 median=195.496 max=209.921 (detect_ms of max: 209.080)
+HANG point=tx_after_journal:1001 recoveries=2 outage_ms min=226.023 median=226.023 max=237.146 (detect_ms of max: 236.584)
+PASS rx_after_pop:20011 rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+PASS rx_after_pop:20011 tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+PASS rx_after_pop:20011: hung at least once (2) and every finished hang was followed by a restart (2)
+PASS rx_after_pop:20011: the back end connected to the QPLMS watchdog
+PASS start-up hang: QPLMS killed and restarted a back end that hung before its first heartbeat (10 hung starts in 4 s)
+PASS tx_after_journal:1001 rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+PASS tx_after_journal:1001 tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+PASS tx_after_journal:1001: hung at least once (2) and every finished hang was followed by a restart (2)
+PASS tx_after_journal:1001: the back end connected to the QPLMS watchdog
+
+=== [2026-12-05 07:45:49] RESULT hang (plms): 0 failure(s)

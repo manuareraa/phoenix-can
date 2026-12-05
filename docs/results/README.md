@@ -1,6 +1,7 @@
 # Test logs
 
-Every log here is raw output from a run on the QEMU 8.2.2 VM, kept as it came out, failures included.
+Every log here is raw output from a run on the QEMU 8.2.2 VM, kept as it came out, failures included
+(only the user's home folder is shortened to `~`).
 Not every log is a pass: some are negative controls that must fail, some show a known limit on
 purpose, and some are earlier runs that a later fix superseded. This page says which is which.
 
@@ -19,6 +20,11 @@ purpose, and some are earlier runs that a later fix superseded. This page says w
 | `template-20261204-165528.log` | restartable-driver template, 10 of 10 checks | DESIGN, CODELAB |
 | `template-20261204-164156.log` | first template run (9 of 9); its outside kills all hit idle, which led to the widened windows | DESIGN › Template |
 | `all-tests-20261204-154037.log`, `all-tests-20261204-164708.log` | full battery, 0 failures | DESIGN, this page |
+
+| `fe-crashpoints-20261205-085303.log` | front-end crash points, 19 deaths at each of 2 windows | DESIGN › Front-end restart, ai/README |
+| `boot-image-20261205-064218.log` | image built with `mkqnximage`, QPLMS starts Phoenix at boot, back end killed and recovered | RUNNING › Boot image |
+| `live-update-20261205-084557.log` … `-084653.log` (+ `.harness`) | 4 runs of live-update on unmutated code, run to check 3 mutation "kills" | ai/README |
+| `mutation/` | AI mutation testing: one `mutate-<time>.log` + `.tsv` per run, and a folder per run with every test's output for every mutant (`base/` = the unmutated code). `mutate-20261205-064333` is the full run (30 mutants); `084722` the live-update re-check; `085334` and `085631` the re-check against the new tests. `mutate-gen-*.log`: checking the model's answer (`115025` is the headless CLI call that failed: its login had expired; times in these three are IST, the rest UTC) | ai/README, DESIGN › Mutation testing |
 
 ## Logs that fail on purpose or show a known limit
 

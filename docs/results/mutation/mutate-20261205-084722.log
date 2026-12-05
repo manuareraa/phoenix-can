@@ -1,0 +1,71 @@
+
+=== [2026-12-05 08:47:22] log ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/logs/mutate-20261205-084722.log  mutants ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/ai/mutants-20261205-115618.json  ids: 3  suite: live-update live-update live-update  per-test timeout 400s  work /tmp/phoenix-mutants-20261205-084722
+
+=== [2026-12-05 08:47:22] mutant M13
+M13 applied to src/phoenix_fe.c [barrier]: The ring slot is released before the frame is queued for clients.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c /tmp/phoenix-mutants-20261205-084722/M13/src/phoenix_fe.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c	2026-12-05 03:14:41.548250024 +0000
++++ /tmp/phoenix-mutants-20261205-084722/M13/src/phoenix_fe.c	2026-12-05 08:47:22.445837946 +0000
+@@ -141,8 +141,8 @@
+         struct ph_slot *q = &s->q[qh % PH_FEQ];
+         q->seq = tail;
+         q->f = s->rx[tail % PH_RING].f;
+-        atomic_store_explicit(&s->q_head, qh + 1, memory_order_release);   /* queued */
+         atomic_store_explicit(&s->rx_tail, tail + 1, memory_order_release);
++        atomic_store_explicit(&s->q_head, qh + 1, memory_order_release);   /* queued */
+     }
+ 
+     for (int i = 0; i < fe.nw; i++) {
+    M13 live-update exit 0  === [2026-12-05 08:47:44] RESULT live-update: 0 failure(s)
+    M13 live-update exit 0  === [2026-12-05 08:48:03] RESULT live-update: 0 failure(s)
+    M13 live-update exit 0  === [2026-12-05 08:48:23] RESULT live-update: 0 failure(s)
+PASS
+VERDICT M13 survived -
+
+=== [2026-12-05 08:48:23] mutant M18
+M18 applied to src/phoenix_be.c [guard]: Hardware-stall verdict is ignored, so a frame stuck behind a wedged controller counts as poison.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-084722/M18/src/phoenix_be.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-084722/M18/src/phoenix_be.c	2026-12-05 08:48:23.864334583 +0000
+@@ -550,7 +550,7 @@
+     int rx_work = atomic_load(&s->rx_touch_gen) == prev && (atomic_load(&s->st_active) || ctu_rx_pending(b->core) > 0);
+     /* A back end that died stalled on the controller (hw_stalled) was not killed by its TX frame:
+      * that is the escalation ladder's case, and the frame must not be dropped as poison. */
+-    int tx_work = !hw_stalled && atomic_load(&s->tx_touch_gen) == prev && atomic_load(&s->tx_done) != atomic_load(&s->tx_head);
++    int tx_work = (hw_stalled || 1) && atomic_load(&s->tx_touch_gen) == prev && atomic_load(&s->tx_done) != atomic_load(&s->tx_head);
+     int rx_same = s->snap_valid && s->snap_rx_head == atomic_load(&s->rx_head) && s->snap_rpp == rpp_now(b) &&
+                   s->snap_st_active == atomic_load(&s->st_active) && s->snap_st_nwords == atomic_load(&s->st_nwords);
+     int tx_same = s->snap_valid && s->snap_tx_done == atomic_load(&s->tx_done);
+    M18 live-update exit 0  === [2026-12-05 08:48:46] RESULT live-update: 0 failure(s)
+    M18 live-update exit 0  === [2026-12-05 08:49:04] RESULT live-update: 0 failure(s)
+    M18 live-update exit 0  === [2026-12-05 08:49:25] RESULT live-update: 0 failure(s)
+PASS
+VERDICT M18 survived -
+
+=== [2026-12-05 08:49:25] mutant M20
+M20 applied to src/phoenix_be.c [ladder]: Reset threshold is off by one.
+diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-084722/M20/src/phoenix_be.c
+--- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
++++ /tmp/phoenix-mutants-20261205-084722/M20/src/phoenix_be.c	2026-12-05 08:49:25.400125251 +0000
+@@ -675,7 +675,7 @@
+     s->stall_starts = hw_stalled ? s->stall_starts + 1 : 0;
+     if (!hw_stalled) return;
+     logf_(b, "escalation: start %u in a row after a TX hardware stall", s->stall_starts);
+-    if (o->esc_n <= 0 || s->stall_starts < (uint32_t)o->esc_n) return;   /* rung 1: this restart may do */
++    if (o->esc_n <= 0 || s->stall_starts <= (uint32_t)o->esc_n) return;   /* rung 1: this restart may do */
+     uint64_t now = ph_now_ns();
+     if (s->esc_win_start_ns == 0 || now - s->esc_win_start_ns > (uint64_t)o->esc_win_s * 1000000000ull) {
+         s->esc_win_start_ns = now;
+    M20 live-update exit 0  === [2026-12-05 08:49:48] RESULT live-update: 0 failure(s)
+    M20 live-update exit 0  RESULT tx mode=phoenix sent=20000 delivered=20000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+    M20 live-update exit 0  === [2026-12-05 08:50:27] RESULT live-update: 0 failure(s)
+PASS
+VERDICT M20 survived -
+
+=== [2026-12-05 08:50:27] per mutant
+id   verdict   killed_by  seconds  area     bug
+M13  survived  -          61       barrier  The ring slot is released before the frame is queued for clients.
+M18  survived  -          62       guard    Hardware-stall verdict is ignored, so a frame stuck behind a wedged controller counts as poison.
+M20  survived  -          62       ladder   Reset threshold is off by one.
+
+=== [2026-12-05 08:50:27] RESULT mutate: 0 of 3 compiled mutants killed (0 by timeout), 3 survived, 0 stillborn  (tsv ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/logs/mutate-20261205-084722.tsv)

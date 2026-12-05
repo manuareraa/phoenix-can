@@ -72,6 +72,7 @@ the failed checks. `scripts/all-tests.sh` runs them all into one log. Results an
 | `compare.sh` | kill -9 under load: one-process driver (reset / no reset) vs Phoenix, same kill schedule |
 | `crashpoints.sh`, `campaign.sh` | kills at 7 exact crash windows and at random points; `MUTANT=1` negative control |
 | `fe-crash.sh`, `canctl-test.sh` | front-end restart; stock `canctl` as the client; `/dev/canN` mode 0660 (non-root refused) |
+| `fe-crashpoints.sh` | the front end kills itself at its 2 exact RX windows (`PHOENIX_FE_CRASH`), 19 times each under traffic: 0 lost, and repeats only where the design allows them |
 | `codelab.sh <step>` | the codelab checker ([CODELAB.md](CODELAB.md)): builds `template/exercise/rs_be.c`, no QPLMS or policy change up to step 7 |
 | `fe-stall.sh` | front end frozen with `SIGSTOP` under traffic: the back end waits and keeps beating, QPLMS does not restart it |
 | `fuzz.sh` | about 90000 random devctls against the front end |
@@ -82,30 +83,50 @@ the failed checks. `scripts/all-tests.sh` runs them all into one log. Results an
 | `live-update.sh` | swap in a new back-end binary under load; refuse an incompatible one |
 | `trace.sh` | kernel event trace of kill -> serving, idle and with CPU hogs; `FIFO=1` adds a run with `phoenix-be -P 20` (SCHED_FIFO, `mlockall`) |
 | `phoenix-demo.sh` | the one-command demo |
+| `boot-image.sh` | a fresh QNX 8.0 image made with the SDP's `mkqnximage`: QPLMS starts Phoenix from the image's own boot, nothing copied or started by hand; then `kill -9` of the back end and stock `canctl` again (see below) |
+| `mutate.sh <mutants.json>` | mutation testing: AI-written realistic bugs in the recovery code, each built and run through the suite; which ones the tests catch ([ai/README.md](../ai/README.md)) |
 | `template.sh` | the reusable restartable-driver template ([CODELAB.md](CODELAB.md)): crash windows, kills, hangs, negative control, privilege drop |
 
-## QNX evidence (files and functions)
-Function names rather than line numbers, so the table stays right as the code changes.
+## Boot image: Phoenix started by the image itself
+```
+scripts/boot-image.sh            # build, boot, check; or one of: build | run | check | stop
+```
+The test VM is QNX's prebuilt quickstart image, and the tests copy the binaries in over ssh. This
+script shows the production way instead. It makes a new, minimal QNX 8.0 x86_64 QEMU image with the
+SDP's own `mkqnximage` in `~/qnx800/images/qemu/phoenix-boot` (wiped and rebuilt each time; its own
+MAC address, so it runs next to the test VM). Three snippets in `local/snippets/` do the work:
+`system_files.~90.phoenix` puts `phoenix-fe`, `phoenix-be`, `phoenix-stat`, `canctl`, `plms` and
+the QPLMS configuration in the system partition; `post_start.~90.phoenix` starts QPLMS at boot with
+the same `config/phoenix.plms` the tests use (paths changed to `/system/bin`);
+`qemu_options.custom` adds the two CTU CAN FD cores on one virtual CAN bus. The check logs in with
+your ssh key, shows what the boot started, uses `/dev/can0` with stock `canctl`, `kill -9`s the back
+end and passes only if QPLMS started a new one that recovered without a controller reset and is
+serving. Log in `logs/boot-image-<time>.log`.
 
-| QNX feature | where |
-|---|---|
-| Resource manager at `/dev/canN/rx0`, `tx0` (`resmgr_attach`, `iofunc`), stock `<sys/can_dcmd.h>` devctls | `src/phoenix_fe.c`: `io_devctl`, `fe_run` |
-| Message passing: blocked readers kept and answered later with `MsgReply` | `src/phoenix_fe.c`: `reply_msg`, `deliver` |
-| Private devctls next to the standard ones; `CLEAR_ALARM` checks the caller with `iofunc_client_info_ext` (root only) | `include/phoenix_devctl.h`, `src/phoenix_fe.c`: `io_devctl` |
-| QPLMS: restart on death, heartbeat watchdog, a watcher component with `repair = "FAULT"`, `NOTIFY_ALL` and an `on_fault` report task | `config/phoenix.plms`, `scripts/sup-lib.sh`, `scripts/wedge.sh` |
-| QPLMS module grouping two identical back-end components (hot standby) | `config/phoenix-standby.plms`, `scripts/standby.sh` |
-| Robust process-shared mutex in shared memory (`PTHREAD_MUTEX_ROBUST`, `EOWNERDEAD`, `pthread_mutex_consistent`): the serving lock a hot standby waits on | `include/phoenix_shm.h`: `ph_shm_init`; `src/phoenix_be.c`: `be_acquire` |
-| QPLMS heartbeat API: `fsp_plms_Connect`, `fsp_plms_WatchdogHeartbeat` | `src/phoenix_be.c`: `hb_init`, `hb_beat` |
-| QPLMS control API: `fsp_plms_Action(START)`, checked by QPLMS against custom ability `plms/control` | `tools/phoenix-stat.c`: `rearm` |
-| HAM (optional): `ham_attach`, `CONDDEATH` condition, `ham_action_restart` | `tools/phoenix-ham.c` |
-| Security policy: types, abilities limited to IRQ 10 and the BAR, `derive_type`, custom abilities `plms/comp_heartbeat` and `plms/control`, operator type `phx_ops_t` | `config/phoenix-secpol.txt`, `scripts/secpol.sh`, `scripts/wedge.sh` |
-| Dropping privilege after set-up: `secpol_transition_type`, `procmgr_ability` (fallback), `ThreadCtl(_NTO_TCTL_IO)` refused afterwards | `src/phoenix_be.c`: `be_drop_priv` |
-| Real-time scheduling (optional): `pthread_setschedparam(SCHED_FIFO)`, `mlockall` | `tools/phoenix-be.c` (`-P`) |
-| Interrupts: `InterruptAttachEvent`, `InterruptWait`, `InterruptUnmask` | `src/phoenix_be.c`: `be_run` |
-| Kernel event trace: `trace_logf` user events, `tracelogger`, `traceprinter` | `include/phoenix_shm.h` (`PH_TRACE_*`), `src/phoenix_be.c`, `tools/phoenix-harness.c`, `scripts/trace.sh` |
-| PCI server and MMIO: `pci_device_find/attach/read_ba/read_irq`, `mmap_device_memory` | `src/ctucan_hw.c`: `ctu_open_flags` |
-| POSIX shared memory (`shm_open`) holding all driver state | `src/phoenix_shm.c`, `include/phoenix_shm.h` |
-| Stock SDP `canctl` as the client | `scripts/canctl-test.sh`, `scripts/phoenix-demo.sh` |
+## QNX evidence (feature, code, the test that shows it)
+Function names rather than line numbers, so the table stays right as the code changes. "Shown by"
+is the script whose run on QNX 8.0 uses that feature; its log shows it working (the suite scripts
+also run in `scripts/all-tests.sh`). Video timestamps are added when the video is cut.
+
+| QNX feature | code | shown by |
+|---|---|---|
+| Resource manager at `/dev/canN/rx0`, `tx0` (`resmgr_attach`, `iofunc`), stock `<sys/can_dcmd.h>` devctls | `src/phoenix_fe.c`: `io_devctl`, `fe_run` | `scripts/canctl-test.sh` (stock `canctl`, unmodified) |
+| Message passing: blocked readers kept and answered later with `MsgReply`; `io_unblock` for a client that gives up | `src/phoenix_fe.c`: `reply_msg`, `deliver`, `io_unblock` | `scripts/crashpoints.sh`, `scripts/compare.sh` (the harness reader blocks in `CAN_DEVCTL_READ_CANMSG_EXT` across kills) |
+| Private devctls next to the standard ones; `CLEAR_ALARM` checks the caller with `iofunc_client_info_ext` (root only) | `include/phoenix_devctl.h`, `src/phoenix_fe.c`: `io_devctl` | `scripts/wedge.sh` |
+| QPLMS: restart on death, heartbeat watchdog, a watcher component with `repair = "FAULT"`, `NOTIFY_ALL` and an `on_fault` report task | `config/phoenix.plms`, `scripts/sup-lib.sh` | `scripts/crashpoints.sh` (restart), `scripts/hang.sh` (watchdog), `scripts/wedge.sh` (FAULT) |
+| QPLMS started from the image's own boot (mkqnximage `post_start` snippet), binaries in `/system/bin` | `scripts/boot-image.sh` | `scripts/boot-image.sh check` |
+| QPLMS module grouping two identical back-end components (hot standby) | `config/phoenix-standby.plms` | `scripts/standby.sh` |
+| Robust process-shared mutex in shared memory (`PTHREAD_MUTEX_ROBUST`, `EOWNERDEAD`, `pthread_mutex_consistent`): the serving lock a hot standby waits on | `include/phoenix_shm.h`: `ph_shm_init`; `src/phoenix_be.c`: `be_acquire` | `scripts/standby.sh` |
+| QPLMS heartbeat API: `fsp_plms_Connect`, `fsp_plms_WatchdogHeartbeat` | `src/phoenix_be.c`: `hb_init`, `hb_beat` | `scripts/hang.sh` (negative control: `SUP=sup` never recovers a hang) |
+| QPLMS control API: `fsp_plms_Action(START)`, checked by QPLMS against custom ability `plms/control` | `tools/phoenix-stat.c`: `rearm` | `scripts/wedge.sh` |
+| HAM (optional, deprecated in 8.0): `ham_attach`, `CONDDEATH` condition, `ham_action_restart` | `tools/phoenix-ham.c` | `SUP=ham` with the scripts that use `scripts/sup-lib.sh` (earlier comparison runs) |
+| Security policy: types, abilities limited to IRQ 10 and the BAR, `derive_type`, custom abilities `plms/comp_heartbeat` and `plms/control`, operator type `phx_ops_t` | `config/phoenix-secpol.txt` | `scripts/secpol.sh`, `scripts/wedge.sh` |
+| Dropping privilege after set-up: `secpol_transition_type`, `procmgr_ability` (fallback), `ThreadCtl(_NTO_TCTL_IO)` refused afterwards | `src/phoenix_be.c`: `be_drop_priv` | `scripts/secpol.sh` |
+| Real-time scheduling (optional): `pthread_setschedparam(SCHED_FIFO)`, `mlockall` | `tools/phoenix-be.c` (`-P`) | `scripts/trace.sh` (loaded run) |
+| Interrupts: `InterruptAttachEvent`, `InterruptWait`, `InterruptUnmask` | `src/phoenix_be.c`: `be_run` | `scripts/canctl-test.sh` (`canctl -s` interrupt count); `ctucan-loopback -i` |
+| Kernel event trace: `trace_logf` user events, `tracelogger`, `traceprinter` | `include/phoenix_shm.h` (`PH_TRACE_*`), `src/phoenix_be.c`, `tools/phoenix-harness.c` | `scripts/trace.sh` |
+| PCI server and MMIO: `pci_device_find/attach/read_ba/read_irq`, `mmap_device_memory` | `src/ctucan_hw.c`: `ctu_open_flags` | `scripts/run-on-vm.sh ctucan-probe` |
+| POSIX shared memory (`shm_open`) holding all driver state | `src/phoenix_shm.c`, `include/phoenix_shm.h` | `scripts/crashpoints.sh`, `scripts/fe-crash.sh` |
 
 ## Code layout
-`include/phoenix_shm.h` (shared memory), `src/phoenix_be.c`, `src/phoenix_fe.c`, `config/phoenix.plms` (QPLMS), `config/phoenix-secpol.txt` (security policy), `tools/phoenix-*.c` (`phoenix-ham.c` attaches HAM), `tools/phx-hog.c` (CPU hog for the loaded trace run), `tools/ctucan-mono.c`, `tools/phoenix-fuzz.c`, `scripts/compare.sh`, `scripts/crashpoints.sh`, `scripts/campaign.sh` (random crash points), `scripts/fe-crash.sh`, `scripts/fe-stall.sh` (front end frozen), `scripts/canctl-test.sh`, `scripts/fuzz.sh`, `scripts/poison.sh` (crash-loop guard), `scripts/phoenix-demo.sh` (one-command demo), `scripts/hang.sh` (heartbeat watchdog), `scripts/standby.sh` and `config/phoenix-standby.plms` (hot standby), `scripts/closed-loop.sh` (model actuator, report only), `scripts/wedge.sh` (escalation ladder), `tools/phoenix-stat.c` (health, alarm clear), `tools/ctucan-wedge.c` (wedge injection), `include/phoenix_devctl.h` (private health devctls), `scripts/secpol.sh` (least privilege), `scripts/live-update.sh`, `scripts/trace.sh` (kernel trace), `template/` (reusable restartable-driver template, [CODELAB.md](CODELAB.md)), `scripts/template.sh`, `scripts/all-tests.sh` (all of them, one log).
+`include/phoenix_shm.h` (shared memory), `src/phoenix_be.c`, `src/phoenix_fe.c`, `config/phoenix.plms` (QPLMS), `config/phoenix-secpol.txt` (security policy), `tools/phoenix-*.c` (`phoenix-ham.c` attaches HAM), `tools/phx-hog.c` (CPU hog for the loaded trace run), `tools/ctucan-mono.c`, `tools/phoenix-fuzz.c`, `scripts/compare.sh`, `scripts/crashpoints.sh`, `scripts/campaign.sh` (random crash points), `scripts/fe-crash.sh`, `scripts/fe-stall.sh` (front end frozen), `scripts/canctl-test.sh`, `scripts/fuzz.sh`, `scripts/poison.sh` (crash-loop guard), `scripts/phoenix-demo.sh` (one-command demo), `scripts/hang.sh` (heartbeat watchdog), `scripts/standby.sh` and `config/phoenix-standby.plms` (hot standby), `scripts/closed-loop.sh` (model actuator, report only), `scripts/wedge.sh` (escalation ladder), `tools/phoenix-stat.c` (health, alarm clear), `tools/ctucan-wedge.c` (wedge injection), `include/phoenix_devctl.h` (private health devctls), `scripts/secpol.sh` (least privilege), `scripts/live-update.sh`, `scripts/trace.sh` (kernel trace), `template/` (reusable restartable-driver template, [CODELAB.md](CODELAB.md)), `scripts/template.sh`, `scripts/all-tests.sh` (all of them, one log), `scripts/boot-image.sh` (boot image made with `mkqnximage`), `scripts/mutate.sh` and `ai/` (AI-written mutants, [ai/README.md](../ai/README.md)).

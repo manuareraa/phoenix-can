@@ -85,6 +85,11 @@ check "A tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors, 0 unknown ($(grep
 check "A rx: lost <= 1 (the 1 reset), 0 dup / corrupt / unknown, losses flagged by E2E ($(grep -E "^RESULT rx " "$LOG.A.harness"))" "rx_reset_ok '$LOG.A.harness' rx 1"
 check "A: the wedge stalled TX (hw_stalls=$(field "$HA" hw_stalls))" '[ "$(field "$HA" hw_stalls)" -ge 1 ]'
 check "A: exactly 1 escalation reset ($NRES in the log, esc_resets=$(field "$HA" esc_resets))" '[ "$NRES" = 1 ] && [ "$(field "$HA" esc_resets)" = 1 ]'
+# The reset must come at the esc_n-th start in a row (2), not one later: an off-by-one in the ladder
+# still gives exactly 1 reset, just one restart (and one stalled cycle) late. Added after an AI-written
+# mutant (ai/README.md, M20) survived with the reset at start 3.
+RSTART=$(awk '/escalation: start [0-9]+ in a row/{s=$0} /escalation: controller reset/{print s; exit}' "$LOG.A.belog" | grep -oE 'start [0-9]+' | cut -d' ' -f2)
+check "A: the reset came at start ${RSTART:-?} in a row (esc_n = 2)" '[ "$RSTART" = 2 ]'
 check "A: no frame dropped by the crash-loop guard, no alarm" '[ "$(field "$HA" poison_tx)" = 0 ] && [ "$(field "$HA" poison_rx)" = 0 ] && [ "$(field "$HA" alarm)" = 0 ]'
 check "A: QPLMS component health still STARTED" 'vm "$PLMSCTRL status health" | grep -q STARTED'
 

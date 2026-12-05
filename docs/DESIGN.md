@@ -266,6 +266,22 @@ duplicated, 20 + 20 client errors, 0 back-end restarts. `scripts/canctl-test.sh`
 `canctl`: 3 frames queued with no reader, front end killed, a 4th frame sent while it was
 down, front end restarted: all 4 read back in order, then an empty read; GET_MID kept.
 
+**Front-end crash points** (`scripts/fe-crashpoints.sh`, added 2026-12-05). Random kills almost never
+land between two adjacent stores, and AI-written mutants that swapped such stores survived every
+random-kill test ([ai/README.md](../ai/README.md)). So the front end, like the back end, has exact
+crash points, compiled in only with the fault hooks: `PHOENIX_FE_CRASH=<point>:<n>` makes it SIGKILL
+itself on every n-th pass through that window while traffic flows both ways and `phoenix-sup`
+restarts it; the back end is never touched. CAN FD 64 B, 1000/s, 6000 each way, crash every 301 passes
+(`docs/results/fe-crashpoints-20261205-085303.log`):
+
+| point | window | deaths | RX | TX |
+|---|---|---|---|---|
+| `fe_rx_after_queue` | frame copied to the client queue, ring slot not yet released | 19 | 6000/6000, 0 lost, 0 repeated | 0 lost, 0 repeated |
+| `fe_rx_after_reply` | frame replied to a client, queue not yet advanced | 19 | 6000/6000, 0 lost, 19 repeated (1 per death) | 0 lost, 0 repeated |
+
+The 19 repeats are the designed trade: reply first, commit second, so a crash can repeat a frame
+but never lose one; the receiver's E2E check flags each (`repeated=19`).
+
 ## Message IDs
 
 `CAN_MSG.mid` carries the plain ID (11-bit, or 29-bit with `ext.is_extended_mid`). The QNX
@@ -854,6 +870,23 @@ with the SDP's unmodified `canctl`. What Phoenix does not use is `libcan`'s buil
 manager, because there the hardware callbacks run in the same process as the client sessions and
 queues, so a hardware-side crash takes them down. Phoenix keeps the libcan-style client side in
 `phoenix-fe` and moves the hardware half into `phoenix-be`, with all state in shared memory.
+
+## Mutation testing: do the tests catch real bugs?
+
+A claim like "0 lost over 1173 crash-window kills" only means something if the same tests fail when the
+code is wrong. An AI model (Claude) read the recovery code and wrote 30 small, realistic bugs, each
+one edit, in the RX ring, RX and TX recovery, barriers, heartbeat, crash-loop guard, ladder, standby
+and the shared-memory layout. `scripts/mutate.sh` applies each to a fresh copy, builds it and runs the
+suite on the VM. Full details, every mutant and every log: [ai/README.md](../ai/README.md).
+
+- First run (2026-12-05): **22 of 30 caught.** Three more "kills" did not reproduce alone and are
+  not counted.
+- Two survivors pointed at real gaps in the tests: the front end's two-store RX windows (random kills
+  never land there) and the reset timing of the ladder (an off-by-one still gave "exactly 1 reset").
+  Fixed with front-end crash points (see [Front-end restart](#front-end-restart)) and a timing check in
+  `wedge.sh`; the 4 mutants are then caught, and the unmutated code still passes.
+- **Now 26 of 30.** Left: two narrow cases with no test yet, one timing window no test hits reliably,
+  and one change that made no difference in any tested case.
 
 ## Not claimed
 

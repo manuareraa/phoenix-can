@@ -1,0 +1,52 @@
+
+=== [2026-12-05 08:26:05] log /tmp/phoenix-mutants-20261205-064333/M27/logs/standby-20261205-082605.log  target qnxuser@192.168.122.146  3900 setpoints each way every 10 ms, 40 kills every 900 ms, under QPLMS
+
+=== [2026-12-05 08:26:05] build
+
+=== [2026-12-05 08:26:05] copy
+
+=== [2026-12-05 08:26:06] run 1: plain restart (config/phoenix.plms, component be)
+[plain] standby: takeovers during run 0 (restarts served by an already-running hot standby)
+[plain] RESULT rx mode=phoenix sent=3900 delivered=3900 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=33.70 gap_mean_ms=17.73 unknown=0
+[plain] RESULT tx mode=phoenix sent=3900 delivered=3900 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=42.93 gap_mean_ms=22.59 unknown=0
+[plain] OUTAGE rx kills=40 kill_to_next_frame_ms median=18.57 max=33.08 period_ms=10.00
+[plain] OUTAGE tx kills=40 kill_to_next_frame_ms median=17.15 max=33.08 period_ms=10.00
+[plain] RESTART kills=40 kill_to_start_ms median=18.05 max=32.46 kill_to_serving_ms median=18.39 max=32.90
+
+=== [2026-12-05 08:26:51] run 2: hot standby (config/phoenix-standby.plms, module standby: be + be2)
+PASS at start exactly one back end serves (1) and one waits (1)
+[standby] standby: takeovers during run 40 (restarts served by an already-running hot standby)
+[standby] RESULT rx mode=phoenix sent=3900 delivered=3900 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=18.21 gap_mean_ms=10.47 unknown=0
+[standby] RESULT tx mode=phoenix sent=3900 delivered=3900 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=18.90 gap_mean_ms=13.83 unknown=0
+[standby] OUTAGE rx kills=40 kill_to_next_frame_ms median=9.39 max=17.69 period_ms=10.00
+[standby] OUTAGE tx kills=40 kill_to_next_frame_ms median=8.30 max=17.09 period_ms=10.00
+[standby] RESTART kills=40 kill_to_start_ms median=0.90 max=3.93 kill_to_serving_ms median=6.51 max=9.01
+PASS standby rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors, 0 unknown (RESULT rx mode=phoenix sent=3900 delivered=3900 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=18.21 gap_mean_ms=10.47 unknown=0)
+PASS standby tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors, 0 unknown (RESULT tx mode=phoenix sent=3900 delivered=3900 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=18.90 gap_mean_ms=13.83 unknown=0)
+PASS the standby served nearly every kill (takeovers 40 of 40)
+PASS median kill-to-serving: standby 6.51 ms is under half of plain restart 18.39 ms
+phoenix-be[436805654] gen 36: took over: lock to device 0.000 ms, recovery 3.695 ms, irq 0.542 ms, privilege+thread 1.212 ms
+phoenix-be[436813846] gen 38: took over: lock to device 0.000 ms, recovery 0.083 ms, irq 0.052 ms, privilege+thread 0.078 ms
+phoenix-be[436822038] gen 40: took over: lock to device 0.000 ms, recovery 0.078 ms, irq 0.069 ms, privilege+thread 0.077 ms
+
+=== [2026-12-05 08:27:35] run 3: kill the waiting back end 10 times; the serving one must not notice
+serving (gen pid) before: 41 436826129  after: 41 436826129   new 'waiting' lines: 10
+PASS killing the standby 10 times left the same back end serving (41 436826129 -> 41 436826129)
+PASS QPLMS brought the standby back each time (new waiting lines 10 of 10)
+
+=== [2026-12-05 08:27:46] summary
+[plain] OUTAGE rx kills=40 kill_to_next_frame_ms median=18.57 max=33.08 period_ms=10.00
+[plain] OUTAGE tx kills=40 kill_to_next_frame_ms median=17.15 max=33.08 period_ms=10.00
+[plain] RESTART kills=40 kill_to_start_ms median=18.05 max=32.46 kill_to_serving_ms median=18.39 max=32.90
+[standby] OUTAGE rx kills=40 kill_to_next_frame_ms median=9.39 max=17.69 period_ms=10.00
+[standby] OUTAGE tx kills=40 kill_to_next_frame_ms median=8.30 max=17.09 period_ms=10.00
+[standby] RESTART kills=40 kill_to_start_ms median=0.90 max=3.93 kill_to_serving_ms median=6.51 max=9.01
+PASS at start exactly one back end serves (1) and one waits (1)
+PASS standby rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors, 0 unknown (RESULT rx mode=phoenix sent=3900 delivered=3900 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=18.21 gap_mean_ms=10.47 unknown=0)
+PASS standby tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors, 0 unknown (RESULT tx mode=phoenix sent=3900 delivered=3900 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=18.90 gap_mean_ms=13.83 unknown=0)
+PASS the standby served nearly every kill (takeovers 40 of 40)
+PASS median kill-to-serving: standby 6.51 ms is under half of plain restart 18.39 ms
+PASS killing the standby 10 times left the same back end serving (41 436826129 -> 41 436826129)
+PASS QPLMS brought the standby back each time (new waiting lines 10 of 10)
+
+=== [2026-12-05 08:27:46] RESULT standby: 0 failure(s)

@@ -1,0 +1,34 @@
+[2026-12-05 11:56:08] prompt 78560 chars, 6 files, model opus, asking for 30 mutants
+[2026-12-05 11:56:08] reading the model's answer from <scratch>/ai-raw.json (source: Claude Sonnet via a Claude Code subagent given ai/mutate-prompt.md and the same six files (headless claude CLI login had expired))
+[2026-12-05 11:56:08] usage: {}
+[2026-12-05 11:56:08] KEEP M01 [rx-ring] src/phoenix_be.c: Ring-full test is off by one, so the producer overwrites the oldest unconsumed slot.
+[2026-12-05 11:56:08] KEEP M02 [rx-ring] src/phoenix_be.c: Drain loop leaves the last pending frame in the FIFO.
+[2026-12-05 11:56:08] KEEP M03 [rx-recovery] src/phoenix_be.c: Published-then-died check requires two published frames, so a frame already in the ring is resumed as unfinished.
+[2026-12-05 11:56:08] KEEP M04 [rx-recovery] src/phoenix_be.c: '||' instead of '&&': any non-drop cut read is abandoned as if nothing was read.
+[2026-12-05 11:56:08] KEEP M05 [rx-recovery] src/phoenix_be.c: Resumed read computes the frame word count one short.
+[2026-12-05 11:56:08] KEEP M06 [tx-journal] src/phoenix_be.c: Journal omits the +1, so buffer 0 encodes as 'none'.
+[2026-12-05 11:56:08] KEEP M07 [tx-journal] src/phoenix_fe.c: TX ring full check is off by one: the slot of the unsent frame is overwritten.
+[2026-12-05 11:56:08] KEEP M08 [tx-recovery] src/phoenix_be.c: Stale-journal check uses '>' so an old journal entry (seq < done) counts as in flight.
+[2026-12-05 11:56:08] KEEP M09 [tx-recovery] src/phoenix_be.c: Recovery counts the frame as sent but does not advance tx_done.
+[2026-12-05 11:56:08] KEEP M10 [tx-recovery] src/phoenix_be.c: Escalation reset trusts the buffer state without checking that the journal says a frame is in flight.
+[2026-12-05 11:56:08] KEEP M11 [barrier] src/phoenix_be.c: Staging is marked finished before the frame is committed to the ring.
+[2026-12-05 11:56:08] KEEP M12 [barrier] src/phoenix_fe.c: TX slot is published to the back end before its content is written.
+[2026-12-05 11:56:08] KEEP M13 [barrier] src/phoenix_fe.c: The ring slot is released before the frame is queued for clients.
+[2026-12-05 11:56:08] KEEP M14 [heartbeat] src/phoenix_be.c: The back end stops beating while it waits on a full RX ring.
+[2026-12-05 11:56:08] KEEP M15 [heartbeat] src/phoenix_be.c: TX-progress check never fires, so beats continue while the TX thread is stuck.
+[2026-12-05 11:56:08] KEEP M16 [heartbeat] src/phoenix_be.c: Beat interval slips from 20 ms to 2 s.
+[2026-12-05 11:56:08] KEEP M17 [guard] src/phoenix_be.c: TX threshold is off by one compared with RX.
+[2026-12-05 11:56:08] KEEP M18 [guard] src/phoenix_be.c: Hardware-stall verdict is ignored, so a frame stuck behind a wedged controller counts as poison.
+[2026-12-05 11:56:08] KEEP M19 [guard] src/phoenix_be.c: The TX drop is counted but tx_done is not advanced.
+[2026-12-05 11:56:08] KEEP M20 [ladder] src/phoenix_be.c: Reset threshold is off by one.
+[2026-12-05 11:56:08] KEEP M21 [ladder] src/phoenix_be.c: Alarm threshold is off by one: one more reset than configured before the alarm.
+[2026-12-05 11:56:08] KEEP M22 [ladder] src/phoenix_be.c: Stall stamp is compared with the current generation instead of the predecessor's.
+[2026-12-05 11:56:08] KEEP M23 [standby] src/phoenix_be.c: Standby takes over a dead holder's lock without marking the mutex consistent.
+[2026-12-05 11:56:08] KEEP M24 [standby] src/phoenix_be.c: Takeover returns 0, so a standby that took over is not reported as a takeover.
+[2026-12-05 11:56:08] KEEP M25 [standby] include/phoenix_shm.h: The serving lock is not robust.
+[2026-12-05 11:56:08] KEEP M26 [frontend] src/phoenix_fe.c: Frame is committed as delivered before the reply is sent.
+[2026-12-05 11:56:08] KEEP M27 [frontend] src/phoenix_fe.c: Restart skips only up to the last queued frame, not past it.
+[2026-12-05 11:56:08] KEEP M28 [frontend] src/phoenix_fe.c: A failed reply (client gone) stops delivery to all later waiters.
+[2026-12-05 11:56:08] KEEP M29 [shm-layout] src/phoenix_shm.c: Layout version is no longer checked.
+[2026-12-05 11:56:08] KEEP M30 [shm-layout] include/phoenix_shm.h: Staging area too small for the largest frame (4 header + 16 data words).
+[2026-12-05 11:56:08] wrote <scratch>/panel/ai/mutants-20261205-115608.json (30 of 30 kept)
