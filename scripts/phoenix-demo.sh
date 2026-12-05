@@ -35,15 +35,15 @@ sup_start_be       # scripts/sup-lib.sh: plms -s be /tmp/phoenix.plms, phoenix-h
 sleep 1
 BE0='sudo pidin ar | grep -E "^ *[0-9]+ +/tmp/phoenix-be -u0" | awk "{print \$1}" | head -1'
 step "unit 0 back end pid before:"; vm "$BE0"
-step "stock canctl: info for unit 0"; vm "/tmp/canctl -u0 -i"
+step "stock canctl: info for unit 0"; vm "sudo /tmp/canctl -u0 -i"
 
 step "unit 1 sends frames 1..30 (id 0x123); kill -9 unit 0's back end after frames 6, 12, 18, 24"
-vm "for i in \$(seq 1 30); do /tmp/canctl -u1 -w 0x123,0,f\$i >/dev/null; if [ \$((i % 6)) -eq 0 ] && [ \$i -lt 30 ]; then p=\$($BE0); echo \"frame \$i sent; kill -9 back end pid \$p\"; sudo kill -9 \$p; fi; sleep 0.02; done"
+vm "for i in \$(seq 1 30); do sudo /tmp/canctl -u1 -w 0x123,0,f\$i >/dev/null; if [ \$((i % 6)) -eq 0 ] && [ \$i -lt 30 ]; then p=\$($BE0); echo \"frame \$i sent; kill -9 back end pid \$p\"; sudo kill -9 \$p; fi; sleep 0.02; done"
 sleep 0.5
 step "unit 0 back end pid after (a new process):"; vm "$BE0"
 
 step "unit 0 reads with stock canctl (40 nonblocking reads; an empty queue prints nothing)"
-OUT="$(vm 'for i in $(seq 1 40); do /tmp/canctl -u0 -n -r; done')"
+OUT="$(vm 'for i in $(seq 1 40); do sudo /tmp/canctl -u0 -n -r; done')"
 echo "$OUT"
 GOT="$(echo "$OUT" | grep -E '^ +f[0-9]+\.$' | grep -oE 'f[0-9]+' | tr '\n' ' ')"
 WANT="$(seq 1 30 | sed 's/^/f/' | tr '\n' ' ')"
@@ -51,7 +51,7 @@ step "check"
 echo "want: $WANT"; echo "got:  $GOT"
 if [ "$GOT" = "$WANT" ]; then echo "RESULT PASS: 30 frames, in order, no loss, no duplicate, across 4 back-end kills"; RC=0
 else echo "RESULT FAIL: frames differ"; RC=1; fi
-step "unit 0 stats"; vm "/tmp/canctl -u0 -s"
+step "unit 0 stats"; vm "sudo /tmp/canctl -u0 -s"
 step "clean up"; cleanup
 step "done (log $LOG)"
 exit $RC

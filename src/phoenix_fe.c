@@ -308,6 +308,10 @@ static int io_unblock(resmgr_context_t *ctp, io_pulse_t *msg, struct ocb *o)
     return _RESMGR_NOREPLY;
 }
 
+/* Permissions of /dev/canN/rx0 and tx0. 0660 (root and its group) by default, not 0666: any local
+ * process could otherwise send CAN frames. phoenix-fe -m changes it. */
+unsigned ph_fe_dev_mode = 0660;
+
 int fe_run(struct ph_shm *s, unsigned unit, int quiet)
 {
     fe.s = s;
@@ -336,8 +340,8 @@ int fe_run(struct ph_shm *s, unsigned unit, int quiet)
     ra.nparts_max = 2;
     ra.msg_max_size = 2048;
 
-    iofunc_attr_init(&fe.rx_attr, S_IFCHR | 0666, NULL, NULL);
-    iofunc_attr_init(&fe.tx_attr, S_IFCHR | 0666, NULL, NULL);
+    iofunc_attr_init(&fe.rx_attr, S_IFCHR | (ph_fe_dev_mode & 0777), NULL, NULL);
+    iofunc_attr_init(&fe.tx_attr, S_IFCHR | (ph_fe_dev_mode & 0777), NULL, NULL);
     fe.rx_attr.mount = &mountpoint;
     fe.tx_attr.mount = &mountpoint;
 

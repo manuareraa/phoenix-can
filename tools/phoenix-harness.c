@@ -15,7 +15,7 @@
  *     shared memory; mono: the ctucan-mono process).
  * Every frame carries its sequence number, so loss, duplication and corruption are exact.
  * Frames are released on a fixed schedule, so per-frame latency (arrival - release) is exact too.
- * Two receiver views on top of the exact counts (lines E2E and ONTIME):
+ * Three receiver views on top of the exact counts (lines E2E, ONTIME and ACTUATOR):
  *   E2E: what an AUTOSAR-E2E-style receiver would flag, frame by frame in arrival order, using the
  *        sequence number as its counter (modelled on the E2E counter check, not an AUTOSAR
  *        implementation): a repeat, a jump bigger than max_delta (default 2: one lost frame is
@@ -23,6 +23,13 @@
  *   ONTIME: of all frames sent, how many arrived within D ms of release (-D, default 10). A lost
  *        frame counts as never on time, so this is the fair latency view: the plain latency lines
  *        only cover frames that arrived at all.
+ *   ACTUATOR: a stand-in for a node that acts on the latest setpoint and goes to its safe state when
+ *        no NEWER setpoint arrives within a timeout (a deadline monitor, as CANopen heartbeat
+ *        consumers and AUTOSAR E2E timeouts do). Each frame is a setpoint; a frame counts only if
+ *        its sequence number is above every one seen before (a late duplicate or an old frame does
+ *        not refresh it). For each timeout in a fixed sweep, trips = how many gaps between fresh
+ *        setpoints were longer than it. Run with -r 100 for a 10 ms setpoint period. It is a model
+ *        of the receiving application, computed from the same arrival timestamps, not a real ECU.
  * SPDX-License-Identifier: Apache-2.0
  */
 #include <stdio.h>
@@ -60,6 +67,7 @@ static struct {
     volatile unsigned rx_sent;          /* frames the peer actually put on the bus */
     unsigned   peer_overruns;
     uint64_t   kill_ns[MAX_KILLS]; int kill_pid[MAX_KILLS]; unsigned nkills;
+    uint64_t   start_lat[MAX_KILLS], ready_lat[MAX_KILLS]; unsigned nlat;   /* -T be: kill to new back end started / serving */
     uint64_t   rx_last_ns, tx_last_ns;     /* last arrival on each path */
     struct ph_shm *shm;
     uint32_t   id_rx, id_tx, nonce;       /* per run, see ID_RXBASE */
@@ -254,7 +262,22 @@ static void *killer_thread(void *arg)
         H.kill_ns[H.nkills] = ph_now_ns();
         H.kill_pid[H.nkills] = pid;
         trace_logf(PH_TRACE_KILL, "phx kill pid %d n %u", pid, H.nkills + 1);
-        if (kill(pid, SIGKILL) == 0) H.nkills++;
+        if (kill(pid, SIGKILL) == 0) {
+            H.nkills++;
+            if (!H.mono && !H.kill_fe) {   /* time the restart: wait (up to 1 s) for a new back end to serve */
+                uint64_t kt = H.kill_ns[H.nkills - 1];
+                for (int w = 0; w < 5000 && !H.stop; w++) {
+                    if (atomic_load(&H.shm->be_pid) != pid && atomic_load(&H.shm->be_state) == PH_BE_SERVING
+                        && atomic_load(&H.shm->be_ready_ns) > kt) {
+                        H.start_lat[H.nlat] = atomic_load(&H.shm->be_start_ns) - kt;
+                        H.ready_lat[H.nlat] = atomic_load(&H.shm->be_ready_ns) - kt;
+                        H.nlat++;
+                        break;
+                    }
+                    usleep(200);
+                }
+            }
+        }
     }
     return NULL;
 }
@@ -368,6 +391,58 @@ static void ontime(const char *dir, const uint32_t *count, const uint64_t *first
            dir, H.ontime_ms, sent, on, late, lost, sent ? 100.0 * on / sent : 0.0);
 }
 
+/* OUTAGE: per kill, time from the kill to the first frame delivered after it (rx: read by the client;
+ * tx: seen on the bus). At low rates this includes up to one frame period of waiting for the next frame.
+ * RESTART (-m phoenix, back-end kills): kill to new back end started (supervisor notices the death and
+ * spawns) and kill to serving (plus start-up and recovery), read from the shared memory. */
+static void q3(uint64_t *v, unsigned n, double *med, double *mx)
+{
+    qsort(v, n, sizeof(*v), cmp_u64);
+    *med = n ? v[(n - 1) / 2] / 1e6 : 0; *mx = n ? v[n - 1] / 1e6 : 0;
+}
+static void outage(const char *dir, const uint32_t *count, const uint64_t *first, unsigned sent)
+{
+    uint64_t v[MAX_KILLS]; unsigned n = 0;
+    for (unsigned k = 0; k < H.nkills; k++) {
+        uint64_t best = UINT64_MAX;
+        for (unsigned i = 0; i < sent; i++) if (count[i] && first[i] > H.kill_ns[k] && first[i] < best) best = first[i];
+        if (best != UINT64_MAX) v[n++] = best - H.kill_ns[k];
+    }
+    double med, mx; q3(v, n, &med, &mx);
+    printf("OUTAGE %s kills=%u kill_to_next_frame_ms median=%.2f max=%.2f period_ms=%.2f\n", dir, n, med, mx, period_ns() / 1e6);
+}
+
+/* ACTUATOR view (see the top of this file). */
+struct arr { uint64_t t; unsigned seq; };
+static int arr_cmp(const void *a, const void *b)
+{
+    const struct arr *x = a, *y = b;
+    return x->t < y->t ? -1 : x->t > y->t ? 1 : (x->seq < y->seq ? -1 : x->seq > y->seq);
+}
+static void actuator(const char *dir, const uint32_t *count, const uint64_t *first, unsigned sent)
+{
+    static const unsigned tmo[] = { 15, 20, 25, 30, 40, 50, 100 };
+    unsigned trips[sizeof(tmo) / sizeof(tmo[0])] = { 0 }, n = 0, fresh = 0;
+    struct arr *a = malloc((sent ? sent : 1) * sizeof(*a));
+    if (!a) return;
+    for (unsigned i = 0; i < sent; i++) if (count[i]) { a[n].t = first[i]; a[n].seq = i; n++; }
+    qsort(a, n, sizeof(*a), arr_cmp);
+    uint64_t last_t = 0, gmax = 0; int64_t top = -1;
+    for (unsigned i = 0; i < n; i++) {
+        if ((int64_t)a[i].seq <= top) continue;        /* not newer: does not refresh the deadline */
+        if (top >= 0) {
+            uint64_t g = a[i].t - last_t;
+            if (g > gmax) gmax = g;
+            for (unsigned k = 0; k < sizeof(tmo) / sizeof(tmo[0]); k++) if (g > (uint64_t)tmo[k] * 1000000ull) trips[k]++;
+        }
+        top = a[i].seq; last_t = a[i].t; fresh++;
+    }
+    printf("ACTUATOR %s period_ms=%.2f fresh=%u max_fresh_gap_ms=%.2f trips", dir, period_ns() / 1e6, fresh, gmax / 1e6);
+    for (unsigned k = 0; k < sizeof(tmo) / sizeof(tmo[0]); k++) printf(" t%u=%u", tmo[k], trips[k]);
+    printf(" kills=%u\n", H.nkills);
+    free(a);
+}
+
 int main(int argc, char **argv)
 {
     H.unit = 0; H.n = 20000; H.rate = 2000; H.kills = 10; H.kill_every_ms = 800; H.warmup_ms = 1000;
@@ -396,6 +471,7 @@ int main(int argc, char **argv)
     H.mono = strcmp(mode, "mono") == 0;
     if (!H.mono && !(H.shm = ph_shm_open(H.unit))) { printf("FAIL: phoenix-fe not running (no /phoenix-can%u)\n", H.unit); return 1; }
     uint32_t gen0 = H.shm ? atomic_load(&H.shm->generation) : 0;
+    uint64_t tk0 = H.shm ? atomic_load(&H.shm->c_takeovers) : 0;   /* hot-standby takeovers before the run */
     {   /* this run's number: one more than the last run's, so leftovers never match */
         unsigned r = 0;
         FILE *rf = fopen("/tmp/phoenix-harness.run", "r");
@@ -458,6 +534,8 @@ int main(int argc, char **argv)
     if (H.shm)
         printf("guard: crash-loop drops rx %llu tx %llu, fifo flushes %llu\n", (unsigned long long)atomic_load(&H.shm->c_poison_rx),
                (unsigned long long)atomic_load(&H.shm->c_poison_tx), (unsigned long long)atomic_load(&H.shm->c_poison_flush));
+    if (H.shm) printf("standby: takeovers during run %llu (restarts served by an already-running hot standby)\n",
+                      (unsigned long long)(atomic_load(&H.shm->c_takeovers) - tk0));
     tally("rx", H.rx_count, H.rx_first_ns, H.rx_sent, H.rx_corrupt, H.rx_errors, H.rx_unknown);
     tally("tx", H.tx_count, H.tx_first_ns, H.n, H.tx_corrupt, H.tx_errors, H.tx_unknown);
     latency("rx", H.rx_count, H.rx_first_ns, H.rx_sent_ns, H.rx_sent);
@@ -466,6 +544,16 @@ int main(int argc, char **argv)
     e2e("tx", H.tx_order, H.tx_norder, H.tx_corrupt, H.tx_unknown);
     ontime("rx", H.rx_count, H.rx_first_ns, H.rx_sent_ns, H.rx_sent);
     ontime("tx", H.tx_count, H.tx_first_ns, NULL, H.n);
+    if (H.nkills) {
+        outage("rx", H.rx_count, H.rx_first_ns, H.rx_sent);
+        outage("tx", H.tx_count, H.tx_first_ns, H.n);
+    }
+    if (H.nlat) {
+        double sm, sx, rm, rx; q3(H.start_lat, H.nlat, &sm, &sx); q3(H.ready_lat, H.nlat, &rm, &rx);
+        printf("RESTART kills=%u kill_to_start_ms median=%.2f max=%.2f kill_to_serving_ms median=%.2f max=%.2f\n", H.nlat, sm, sx, rm, rx);
+    }
+    actuator("rx", H.rx_count, H.rx_first_ns, H.rx_sent);
+    actuator("tx", H.tx_count, H.tx_first_ns, H.n);
     fflush(stdout);
     _exit(0);                                           /* the RX client may be blocked in devctl */
 }

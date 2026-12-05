@@ -1,0 +1,67 @@
+// Phoenix CAN back end with a hot standby, under QPLMS. Same as component "be" in phoenix.plms,
+// plus a second, identical back end ("be2"). Both start; one takes the serving lock (be_lock, a
+// robust process-shared mutex in /phoenix-can0) and serves, the other waits on that lock, already
+// set up (device attached, TX thread made), and beats the watchdog while it waits. When the serving
+// back end dies, the kernel hands the lock to the waiting one (EOWNERDEAD); it recovers from shared
+// memory and the controller exactly as a restarted back end would, and QPLMS restarts the dead one,
+// which becomes the new standby. Only the lock holder ever touches shared state or the controller's
+// registers beyond reading its ID, so two back ends can never serve at once.
+//
+// Start (as root, front end already running):  plms -v -m 10 -s standby /tmp/phoenix-standby.plms
+// Live update with a standby: replace the binary, then kill the STANDBY first (it restarts on the
+// new binary), then the serving one; otherwise the old standby takes over. scripts/standby.sh tests this file.
+
+component "be" {
+    task "main" {
+        command = "/tmp/phoenix-be"
+        args = "-u0 -c0"
+        stype = "phx_be_t"
+        options = ["PATHNAME"]
+        stderr = "/tmp/be0.log:a"
+        exec()
+    }
+    task "recovery" {
+        repair = "RESTART"
+        max_tries = 2147483647
+        wait_time = 0
+    }
+    task "monitor" {
+        interval = 100              // a waiting standby beats every 20 ms too, so it is watched like the serving one
+        max_miss = 2
+        start_delay = 300
+    }
+    task "stop" {
+        signal = 9
+        term_timeout = 0
+    }
+}
+
+component "be2" {
+    task "main" {
+        command = "/tmp/phoenix-be"
+        args = "-u0 -c0"
+        stype = "phx_be_t"
+        options = ["PATHNAME"]
+        stderr = "/tmp/be1.log:a"
+        exec()
+    }
+    task "recovery" {
+        repair = "RESTART"
+        max_tries = 2147483647
+        wait_time = 0
+    }
+    task "monitor" {
+        interval = 100
+        max_miss = 2
+        start_delay = 300
+    }
+    task "stop" {
+        signal = 9
+        term_timeout = 0
+    }
+}
+
+module "standby" {
+    "be"
+    "be2"
+}

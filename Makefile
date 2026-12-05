@@ -1,7 +1,9 @@
 # Build on the workhorse after: source ~/qnx800/qnxsdp-env.sh
 CC      = qcc
 ARCH   ?= x86_64
-CFLAGS  = -Vgcc_nto$(ARCH) -Wall -Wextra -O2 -g -Iinclude $(EXTRA)
+# FAULT=1 (default): compile in the test-only fault hooks (PHOENIX_CRASH/HANG/POISON_ID). FAULT=0: a build without them.
+FAULT  ?= 1
+CFLAGS  = -Vgcc_nto$(ARCH) -Wall -Wextra -O2 -g -Iinclude $(if $(filter 1,$(FAULT)),-DPH_FAULT_HOOKS) $(EXTRA)
 OUT    ?= build/$(ARCH)
 HW      = src/ctucan_hw.c include/ctucan_hw.h include/ctucan_regs.h
 
@@ -18,7 +20,7 @@ $(OUT)/ctucan-loopback: tools/ctucan-loopback.c $(HW)
 clean:
 	rm -rf build
 
-.PHONY: all clean
+.PHONY: all clean codelab
 
 $(OUT)/ctucan-diag: tools/ctucan-diag.c $(HW)
 	@mkdir -p $(OUT)
@@ -80,6 +82,14 @@ RS      = template/rs_state.c template/rs_state.h template/rs_fakedev.h
 $(OUT)/rs-be: template/rs_be.c $(RS)
 	@mkdir -p $(OUT)
 	$(CC) $(CFLAGS) -Itemplate -o $@ template/rs_be.c template/rs_state.c -lsecpol -Bstatic -lplms -Bdynamic
+
+# Codelab exercise (docs/CODELAB.md): the back end with the journal and recover() left as TODOs.
+# Not part of "all": it is meant to be edited. "make codelab" builds it and the client.
+$(OUT)/rs-be-ex: template/exercise/rs_be.c $(RS)
+	@mkdir -p $(OUT)
+	$(CC) $(CFLAGS) -Itemplate -o $@ template/exercise/rs_be.c template/rs_state.c -lsecpol -Bstatic -lplms -Bdynamic
+
+codelab: $(OUT)/rs-be-ex $(OUT)/rs-client
 
 $(OUT)/rs-client: template/rs_client.c $(RS)
 	@mkdir -p $(OUT)

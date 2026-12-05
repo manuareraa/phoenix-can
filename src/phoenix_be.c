@@ -35,6 +35,7 @@ struct be {
     int                iid;
     const struct be_opts *o;
     _Atomic uint64_t   tx_alive;     /* +1 when the TX thread makes progress (see tx_alive_hw) */
+    sem_t              tx_go;        /* posted once this back end is serving (the TX thread is made early) */
 };
 
 static void logf_(const struct be *b, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
@@ -67,8 +68,24 @@ static int cp_point;                 /* CP_NONE unless PHOENIX_CRASH or PHOENIX_
 static int cp_hang;                  /* 1: spin at the point instead of dying */
 static _Atomic unsigned long cp_left;
 
+/* The fault hooks (crash, hang, poison) are compiled in only when PH_FAULT_HOOKS is defined. The
+ * Makefile defines it by default because every test needs them; `make FAULT=0` builds a back end
+ * with no hooks at all, and that build says so if someone sets one of the variables. */
+static int fault_hooks_off(void)
+{
+#ifdef PH_FAULT_HOOKS
+    return 0;
+#else
+    static const char *const v[] = { "PHOENIX_CRASH", "PHOENIX_HANG", "PHOENIX_POISON_ID" };
+    for (unsigned i = 0; i < sizeof v / sizeof v[0]; i++)
+        if (getenv(v[i])) fprintf(stderr, "phoenix-be: %s ignored: fault hooks are not in this build (FAULT=0)\n", v[i]);
+    return 1;
+#endif
+}
+
 static void cp_init(void)
 {
+    if (fault_hooks_off()) return;
     const char *e = getenv("PHOENIX_CRASH"), *c;
     if (!e || !*e) { e = getenv("PHOENIX_HANG"); cp_hang = 1; }
     if (!e || !(c = strchr(e, ':'))) return;
@@ -112,6 +129,9 @@ static int *volatile poison_null;    /* NULL, but the compiler cannot prove it: 
                                         is undefined behaviour and GCC deleted the whole hook */
 static void poison_init(void)
 {
+#ifndef PH_FAULT_HOOKS
+    return;              /* fault_hooks_off() (called from cp_init) already reported it */
+#endif
     const char *e = getenv("PHOENIX_POISON_ID");
     if (!e || !*e) return;
     poison_id = (uint32_t)strtoul(e, NULL, 0); poison_set = 1;
@@ -143,6 +163,8 @@ static void decode(const uint32_t *w, unsigned nwords, struct ctu_frame *f)
             if ((i - 4) * 4 + b < sizeof(f->data)) f->data[(i - 4) * 4 + b] = (uint8_t)(w[i] >> (8 * b));
 }
 
+static void hb_beat(struct be *b);
+
 /* Put a finished frame in the RX ring. Waits if the front end is behind. */
 static void publish(struct be *b, const struct ctu_frame *f)
 {
@@ -151,6 +173,11 @@ static void publish(struct be *b, const struct ctu_frame *f)
     uint64_t head = atomic_load_explicit(&s->rx_head, memory_order_relaxed);
     while (head - atomic_load_explicit(&s->rx_tail, memory_order_acquire) >= PH_RING) {
         sem_post(&s->rx_sem);
+        /* A full ring means the front end (the consumer) is slow or stopped. That is back-pressure,
+         * not a hung back end, so keep beating: without this, a front end stalled for over 200 ms
+         * made QPLMS kill a healthy back end (found by review; scripts/fe-stall.sh tests it). The
+         * beat still needs the TX thread to be moving, so a stuck TX path is still caught. */
+        hb_beat(b);
         usleep(200);
     }
     struct ph_slot *slot = &s->rx[head % PH_RING];
@@ -234,7 +261,6 @@ static void read_words(struct be *b, unsigned from)
     publish(b, &f);
 }
 
-static void hb_beat(struct be *b);
 
 static void rx_drain(struct be *b)
 {
@@ -409,6 +435,7 @@ static void *tx_thread(void *arg)
 {
     struct be *b = arg;
     struct ph_shm *s = b->s;
+    while (sem_wait(&b->tx_go) == -1) ;         /* made before the serving lock; runs only once serving */
     if (atomic_load(&s->alarm)) tx_parked(b);   /* does not return */
 #ifndef PH_MUTANT_NO_RECOVERY
     tx_recover(b);      /* here, not before serving: a frame that can't finish (no ACK on a real
@@ -683,25 +710,61 @@ static int be_drop_priv(char *how, size_t n)
     return 0;
 }
 
+/* Hot standby (see be_lock in phoenix_shm.h). Take the serving lock before touching any state. If
+ * another back end is serving, wait here, beating every 20 ms so the QPLMS watchdog sees a healthy
+ * standby (waiting is all a standby has to do). Returns 1 if this back end had to wait (it was
+ * the standby and is now taking over), 0 if the lock was free or its holder already dead (a plain
+ * start or restart), -1 on error. */
+static int be_acquire(struct be *b)
+{
+    struct ph_shm *s = b->s;
+    int waited = 0;
+    for (;;) {
+        struct timespec to;
+        clock_gettime(CLOCK_REALTIME, &to);
+        to.tv_nsec += 20000000; if (to.tv_nsec >= 1000000000) { to.tv_sec++; to.tv_nsec -= 1000000000; }
+        int e = pthread_mutex_timedlock(&s->be_lock, &to);
+        if (e == 0) return waited;
+        if (e == EOWNERDEAD) { pthread_mutex_consistent(&s->be_lock); return waited; }   /* the holder died */
+        if (e != ETIMEDOUT) { logf_(b, "serving lock: %s", strerror(e)); return -1; }
+        if (!waited) { waited = 1; logf_(b, "hot standby: another back end is serving; waiting to take over"); }
+        if (hb_hdl && fsp_plms_WatchdogHeartbeat(hb_hdl) != FSP_PLMS_STATUS_EOK) atomic_fetch_add(&s->c_hb_fail, 1);
+    }
+}
+
 int be_run(struct ph_shm *s, const struct be_opts *o)
 {
     struct be b = { .s = s, .iid = -1, .o = o };
     cp_init();
     poison_init();
+    hb_init(&b);        /* first: a hang anywhere in start-up must already be visible to the watchdog */
+    /* Work that does not touch shared state is done before taking the serving lock, so a hot standby
+     * has it done already when it takes over: right after a back end dies, procnto and pci-server are
+     * busy tearing it down, and a device attach or a thread creation then can take 1 to 19 ms
+     * (measured). The TX thread is made here, before this process gains any I/O privity (libpci
+     * asks for it in ctu_open), so it never holds privity; it waits on tx_go until serving. */
+    sem_init(&b.tx_go, 0, 0);
+    pthread_t tt;
+    if (pthread_create(&tt, NULL, tx_thread, &b) != 0) { fprintf(stderr, "phoenix-be: tx thread failed\n"); return 1; }
+    if (ctu_open_flags(&b.dev, pci_attachFlags_e_OWNER | pci_attachFlags_e_MULTI) != 0 || o->core >= b.dev.ncores) {
+        fprintf(stderr, "phoenix-be: no CTU core %d\n", o->core);
+        return 1;
+    }
+    int took = be_acquire(&b);
+    if (took < 0) { sleep(1); return 1; }
+    if (took) atomic_fetch_add(&s->c_takeovers, 1);
     atomic_fetch_add(&s->generation, 1);
     atomic_store(&s->be_state, PH_BE_RECOVERING);
     atomic_store(&s->be_pid, getpid());
     atomic_store(&s->be_sw_version, PH_BE_SW_VERSION);
     atomic_store(&s->be_start_ns, ph_now_ns());
     trace_logf(PH_TRACE_BE_START, "phx be start pid %d gen %u", getpid(), (unsigned)atomic_load(&s->generation));
-    hb_init(&b);        /* first: a hang anywhere in start-up must already be visible to the watchdog */
+    hb_last_ns = ph_now_ns();
+    uint64_t ph_t[5]; ph_t[0] = ph_now_ns();   /* start-up phases, logged after a takeover */
     cp(CP_BE_START);    /* test-only: PHOENIX_HANG=be_start:1 hangs every new back end before its first beat */
 
-    if (ctu_open_flags(&b.dev, pci_attachFlags_e_OWNER | pci_attachFlags_e_MULTI) != 0 || o->core >= b.dev.ncores) {
-        fprintf(stderr, "phoenix-be: no CTU core %d\n", o->core);
-        return 1;
-    }
     b.core = b.dev.core[o->core];
+    ph_t[1] = ph_now_ns();
     if (atomic_load(&s->generation) == 1)
         logf_(&b, "CTU CAN FD: BAR1 phys 0x%llx size 0x%llx, irq %d", (unsigned long long)b.dev.bar1_phys,
               (unsigned long long)b.dev.bar1_size, b.dev.irq);
@@ -745,6 +808,7 @@ int be_run(struct ph_shm *s, const struct be_opts *o)
         esc_ladder(&b, hw_stalled);
     }
 
+    ph_t[2] = ph_now_ns();
     ctu_wr(b.core, CTU_INT_ENA_CLR, CTU_INT_ALL);
     ctu_wr(b.core, CTU_INT_STAT, CTU_INT_RXI | CTU_INT_DOI | CTU_INT_RXFI);
     ctu_wr(b.core, CTU_INT_ENA_SET, CTU_INT_RXI | CTU_INT_DOI);
@@ -756,7 +820,8 @@ int be_run(struct ph_shm *s, const struct be_opts *o)
     }
     /* Least privilege: from here on the back end only touches registers it has already mapped and
      * waits on the interrupt it has already attached. Drop privilege now, before the TX thread
-     * exists (scripts/secpol.sh checks this line). */
+     * runs (it was made before any privity was gained; scripts/secpol.sh checks this line). */
+    ph_t[3] = ph_now_ns();
     char how[96];
     uint64_t td = ph_now_ns();
     int drc = be_drop_priv(how, sizeof(how));
@@ -764,9 +829,11 @@ int be_run(struct ph_shm *s, const struct be_opts *o)
     if (drc == 0) logf_(&b, "privilege dropped after set-up (%s; took %.3f ms): ThreadCtl(IO) now refused", how, (double)td / 1e6);
     else logf_(&b, "WARNING: could not drop privilege (step %d: %s)", -drc, strerror(errno));
 
-    pthread_t tt;
-    if (pthread_create(&tt, NULL, tx_thread, &b) != 0) { fprintf(stderr, "phoenix-be: tx thread failed\n"); return 1; }
+    sem_post(&b.tx_go);
 
+    ph_t[4] = ph_now_ns();
+    if (took) logf_(&b, "took over: lock to device %.3f ms, recovery %.3f ms, irq %.3f ms, privilege+thread %.3f ms",
+                    (ph_t[1] - ph_t[0]) / 1e6, (ph_t[2] - ph_t[1]) / 1e6, (ph_t[3] - ph_t[2]) / 1e6, (ph_t[4] - ph_t[3]) / 1e6);
     /* Serving from here: the backlog drain below is ordinary service, not recovery. */
     atomic_store(&s->be_ready_ns, ph_now_ns());
     atomic_store(&s->be_state, PH_BE_SERVING);

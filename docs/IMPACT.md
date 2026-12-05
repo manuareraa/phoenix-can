@@ -45,10 +45,13 @@ because we found none. What is claimed and what is not is listed at the end.
   "You can usually stop and restart a driver without rebooting the system."
   <https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.user_guide/topic/os_intro_Unique.html>
 - [V] Those pages say nothing about client sessions or data in flight. Our measurement of a
-  plain restart (one-process driver, CAN FD at 2500 frames/s each way, 40 kill -9 scheduled 300 ms
-  apart, 33–34 landed): by HAM **644 RX and 32 TX frames lost, 34 client errors**; by QPLMS
-  **576 RX and 42 TX lost, 33 client errors**. Phoenix under both: 0 / 0 / 0
-  ([DESIGN.md](DESIGN.md#results-qemu-822-vm-scriptscomparesh-2026-12-04)).
+  plain restart (one-process driver that resets the controller at start, CAN FD 64 B at 2500 frames/s
+  each way, 20000 each way, 40 kill -9 scheduled 300 ms apart): under QPLMS, 36 kills landed and
+  **651 RX and 36 TX frames were lost, with 36 RX / 24 TX client errors**; Phoenix in the same run,
+  37 kills: 0 / 0 / 0 (`docs/results/compare-20261204-160010.log`, the run the README uses). An
+  earlier set-up that ends the traffic sooner (33–34 kills landed) gives the same picture under HAM
+  (644 RX / 32 TX lost) and QPLMS (576 / 42); those are different runs, not the same run counted
+  twice ([DESIGN.md](DESIGN.md#results-qemu-822-vm-scriptscomparesh-2026-12-04)).
 - [V] QNX 8.0 also ships QPLMS (Process Launch and Monitor Service), which starts processes,
   restarts them on death and kills and restarts them when their heartbeat stops
   (<https://www.qnx.com/developers/docs/8.0/com.qnx.doc.plms/topic/config_plms.html>). Phoenix
@@ -102,3 +105,4 @@ exactly-once frames with no duplicates, on a QNX 8.0 CAN FD driver, measured fra
 No CAN-driver failure rate; no recall caused by a CAN driver; no typical FTTI value; no
 ISO 26262 or IEC 61508 compliance; no novelty for driver restart as an idea; no protection
 from bus faults, a bad controller state, or a whole-SoC failure; no timing on real silicon.
+The technical limits are listed once, in [DESIGN.md › Not claimed](DESIGN.md#not-claimed).

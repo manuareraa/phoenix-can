@@ -71,6 +71,25 @@ and one consumer.
 
 Wake-ups use two process-shared semaphores in the same object (`rx_sem`, `tx_sem`).
 
+**Why shared memory between the halves, not QNX message passing.** Message passing is what clients
+use to reach `phoenix-fe`, and it is the right tool there. Between the two halves it would be the
+wrong one, for three reasons. (1) The state has to outlive the back end: a message in flight to a
+process that dies is gone, while a shared object keeps the RX ring, the TX journal and the FIFO
+staging words for the next back end to read. (2) A back end blocked in `MsgSend` to a stalled
+front end would stop draining the controller; with a ring it only waits when the ring is full, and
+it keeps its heartbeat going while it waits (see `publish`, tested by `scripts/fe-stall.sh`).
+(3) The exactly-once arguments are about single stores to known addresses (a commit index, a
+journal word); with messages, "was it received before the crash?" comes back as the same question
+one level up. The cost is that each side must treat the object as untrusted input
+([SAFETY.md](SAFETY.md#1-freedom-from-interference-between-the-front-end-and-the-back-end)).
+
+**Back-pressure is not a hang.** When the front end stops reading (a stalled or stopped
+`phoenix-fe`), the RX ring fills and the back end waits in `publish`. Before 2026-12-05 it did not
+beat while waiting, so a front-end stall longer than ring-fill time plus 200 ms would have made
+QPLMS kill a healthy back end. Now it beats in that loop (still only while the TX thread moves).
+`scripts/fe-stall.sh` stops the front end with `SIGSTOP` under traffic and checks that the back end
+is not restarted.
+
 ## Recovery without resetting the controller
 
 A restarted back end **does not reset the core** if it is already enabled. The hardware
@@ -348,7 +367,7 @@ The harness now also reports two receiver-side views next to the exact frame cou
 
 | run (QPLMS) | set-up | RX lost | TX lost | client errors | RX E2E faults (per kill) | RX on time ≤10 ms | RX after-kill p50 | RX normal p99 |
 |---|---|---|---|---|---|---|---|---|
-| FD 64 B, 2500/s, 20000 each way, 36 kills | restart | 651 | 36 | 36 RX / 24 TX | 36 (1.00) | 96.7% | 0.84 ms | 1.25 ms |
+| FD 64 B, 2500/s, 20000 each way, 36 kills (37 on Phoenix) | restart | 651 | 36 | 36 RX / 24 TX | 36 (1.00) | 96.7% | 0.84 ms | 1.25 ms |
 | | noreset | 281 | 37 | 36 RX / 24 TX | **513 (14.25)**: 499 garbage frames + 14 jumps | 98.6% | 5.20 ms | 3.87 ms |
 | | **phoenix** | **0** | **0** | **0** | **0** | **100%** | 5.95 ms | 4.83 ms |
 | classic 8 B, 2000/s, 10000 each way, 8 kills | restart | 90 | 3 | 8 / 8 | 8 (1.00) | 99.1% | | |
@@ -533,6 +552,79 @@ gives a shorter outage at the cost of more beats.
 Negative control (`SUP=sup`, restart on death only; `docs/results/hang-20261204-143311.log`):
 the hang happened and was never recovered (hangs 1, starts 1), so the traffic stopped.
 
+## Hot standby: taking over without a new process
+
+A restart on this QNX 8.0 QEMU target takes about 10 to 15 ms from the kill until the new back end
+starts. That time is the kernel tearing down the dead process plus spawning and loading a new one,
+not QPLMS: we measured the same 9 to 15 ms median with QPLMS's `stype` removed, its monitor
+removed, both removed, and with a plain shell loop as the supervisor (2026-12-05, LOGBOOK). Phoenix
+can skip that step, because its state lives outside the process: a second back end can wait,
+already set up, and take over.
+
+How it works (`be_acquire` in `src/phoenix_be.c`, `be_lock` in `include/phoenix_shm.h`):
+
+- `/phoenix-can0` holds `be_lock`, a **robust, process-shared** pthread mutex. The serving back end
+  holds it for its whole life. Every back end takes it before it touches shared state or the
+  controller (it may only read the core's ID register before that), so two back ends can never
+  serve at once, whoever starts them.
+- A second back end ("standby") does everything that needs no shared state first: it attaches the
+  PCI device, maps the registers and creates its TX thread (blocked until it serves). Then it
+  blocks in `pthread_mutex_timedlock` with a 20 ms timeout, and beats the QPLMS watchdog after each
+  timeout, so a waiting standby is watched like a serving one.
+- When the serving back end dies, the kernel hands the lock to the waiting one with `EOWNERDEAD`.
+  It calls `pthread_mutex_consistent`, and then runs the normal start-up from the generation bump
+  on: recovery from shared memory and the controller (the same code as after a restart), IRQ
+  attach, privilege drop, serve. QPLMS restarts the dead one, which becomes the new standby.
+- `config/phoenix-standby.plms` runs two identical components, `be` and `be2`, as a QPLMS module
+  `standby`. Without it nothing changes: a single back end finds the lock free (or its last holder
+  dead) and starts as before.
+
+The standby log line `took over: ...` times each phase. Recovery takes about 0.07 ms and the IRQ
+attach about 0.05 ms; occasionally one of them takes 2 to 7 ms while the kernel is still tearing
+down the dead process. Doing the device attach and the thread creation before waiting mattered:
+done after the takeover, they took 0.4 to 19 ms because they compete with that teardown.
+
+Result (`scripts/standby.sh`, same traffic and kill times as the closed-loop test: setpoints every
+10 ms both ways, 40 SIGKILLs of the serving back end, 900 ms apart; two runs on 2026-12-05,
+`docs/results/standby-20261205-051847.log` and, inside the full battery,
+`docs/results/standby-20261205-052712.log`):
+
+| run (date-time) | kill → serving, median / max | kill → next frame (outage) rx, median / max | tx, median / max | frames |
+|---|---|---|---|---|
+| plain restart (`phoenix.plms`), 05:18 | 12.02 / 19.33 ms | 12.15 / 19.53 ms | 12.14 / 19.52 ms | 3900 of 3900 each way, 0 lost / dup / corrupt |
+| hot standby (`phoenix-standby.plms`), 05:18 | **4.42** / 23.26 ms | 9.62 / 23.52 ms | **5.55** / 23.08 ms | 3900 of 3900 each way, 0 lost / dup / corrupt; 39 of 40 kills taken over |
+| plain restart, 05:27 (battery) | 15.09 / 23.67 ms | 15.23 / 23.93 ms | 15.33 / 23.87 ms | 3900 of 3900 each way, 0 lost / dup / corrupt |
+| hot standby, 05:27 (battery) | **0.92** / 11.14 ms | 9.96 / 13.71 ms | **1.19** / 10.83 ms | 3900 of 3900 each way, 0 lost / dup / corrupt; 40 of 40 kills taken over |
+
+These are the harness's own timestamps (kill call to `be_ready_ns`) at 100 setpoints a second,
+with the virtual CPUs mostly idle. The [kernel trace](#kernel-trace-measurement-of-recovery-time)
+at 500 frames a second measures a plain restart at 3 to 6 ms median; on this target an idle
+system is slower to wake (the trace's loaded run is faster than its idle one too) [I]. Compare
+plain against standby within one run, not across runs.
+
+Killing the waiting standby 10 times left the same back end serving (same generation, same pid),
+and QPLMS brought the standby back each time. Earlier experiment runs gave standby medians of
+2.15 and 5.16 ms against plain medians of 13 and 14 ms.
+
+What is not claimed: **a better worst case.** In the battery run the standby's worst was 11 ms
+against 24 ms plain, but in the first run it was 23 ms against 19 ms, and earlier experiment runs
+reached 29 ms. On this target the slowest takeovers are the ones where the kernel's teardown of the dead
+process delays the standby, and a standby cannot avoid that. The RX outage median improves less
+than TX, because a received frame also has to wait for the next 10 ms send slot of the peer.
+
+Operational notes:
+
+- **Live update with a standby:** install the new binary, kill the **standby** first (QPLMS
+  restarts it on the new binary), then the serving back end. Killing the serving one first lets
+  the old standby take over, still running the old version.
+- **Least privilege:** a waiting standby has not dropped its set-up abilities yet (it drops them
+  right after taking over, like any start), so for as long as it waits it holds I/O privity under
+  `phx_be_t`. It runs no client-facing code while waiting: it reads no frames and no requests,
+  only blocks on the lock. The serving back end has dropped them as before.
+- `phoenix-fe -c` (a clean start that removes and recreates `/phoenix-can0`) while a standby is
+  waiting strands it on the old object; restart the back ends after a clean start, as you would
+  without a standby.
+
 ## Escalation ladder: when a restart is not enough
 
 Keeping the controller's state is what makes a restart lossless, but it also means a fault that
@@ -668,6 +760,8 @@ builds refused with the same pid still serving; v2 then v1 started and served (r
 and 2.32 ms); 20000 of 20000 frames delivered each way, 0 lost, 0 duplicated, 0 corrupt,
 0 client errors.
 Limit: a same-size field reorder without a `PH_VERSION` bump is not detected (see Not claimed).
+With a [hot standby](#hot-standby-taking-over-without-a-new-process), kill the standby first, so
+that the one taking over runs the new binary.
 
 ## Kernel-trace measurement of recovery time
 
@@ -684,9 +778,12 @@ kill → PROCDESTROY of the victim → PROCCREATE of the next `phoenix-be` → "
 | loaded, run 1: 4 busy-loop processes at priority 9, one per CPU | 2.34 / 2.78 / 3.00 / 3.21 ms | 0 / 0 / 0 |
 | idle, run 2 (full battery) | 4.78 / 5.58 / 6.58 / 7.69 ms | 0 / 0 / 0 |
 | loaded, run 2 (full battery) | 2.68 / 3.29 / 3.69 / 6.43 ms | 0 / 0 / 0 |
+| idle, run 3 (full battery, 2026-12-05) | 4.21 / 5.29 / 6.39 / 11.65 ms | 0 / 0 / 0 |
+| loaded, run 3 (full battery, 2026-12-05) | 2.37 / 2.91 / 3.30 / 3.44 ms | 0 / 0 / 0 |
 
-(Run 1: `docs/results/trace-20261204-150625.log`; run 2: `docs/results/trace-20261204-152739.log`.
-Every one of the 80 kills is under 8 ms. The two runs differ by up to about 2 ms at the same
+(Run 1: `docs/results/trace-20261204-150625.log`; run 2: `docs/results/trace-20261204-152739.log`;
+run 3: `docs/results/trace-20261205-052206.log`. 119 of the 120 kills are under 8 ms; one idle kill
+in run 3 took 11.65 ms, and its p95 is 6.39 ms. The two runs differ by up to about 2 ms at the same
 settings, which is how much the emulated timing moves between runs.) Under QNX's priority scheduling the back end
 (priority 10) preempts the hogs, so load does not stretch recovery. That the loaded run is
 faster is [I] most likely the virtual CPUs never going idle (no wake-up latency); not
@@ -749,6 +846,13 @@ queues, so a hardware-side crash takes them down. Phoenix keeps the libcan-style
   (BTR/BTR_FD) and waiting for bus integration, which QEMU ignores. Phoenix keeps one TX frame
   in flight, so its send order holds; the raw test tools that queue several buffers at once rely
   on the core's buffer priority.
+- A shorter worst-case outage from the [hot standby](#hot-standby-taking-over-without-a-new-process):
+  it cuts the median kill-to-serving time (12 → 4.4 ms and 15 → 0.9 ms in the two runs above), but
+  its worst case beat plain restart in one run and lost in the other; on QEMU the slowest takeovers
+  wait on the kernel's teardown of the dead process.
+- That a restart outage is shorter with Phoenix than with a restarted one-process driver: both
+  are 10 to 25 ms on this target (`scripts/closed-loop.sh`, report only). Phoenix's difference is
+  that nothing is lost or duplicated across it, and with a standby the median outage is shorter.
 - A front-end crash invisible to clients (see [Front-end restart](#front-end-restart)).
 - Bus-level faults (bus-off, error passive) beyond counting them.
 - That keeping the controller's state is always right. A controller fault that stalls TX is
@@ -768,6 +872,11 @@ queues, so a hardware-side crash takes them down. Phoenix keeps the libcan-style
   finish a frame) would restart the back end about once a second; not tested (QEMU always delivers).
 - Hardware latency from the kernel trace: the timestamps are the kernel's, but the CPU is
   emulated and shares the host with other work.
+- Production hardening is partial. The test-only fault hooks (`PHOENIX_CRASH`, `PHOENIX_HANG`,
+  `PHOENIX_POISON_ID`) are compiled in by default because every test uses them; `make FAULT=0`
+  builds without them. `/dev/canN/*` is mode 0660 by default (`phoenix-fe -m`). `phoenix-be -P prio`
+  runs it SCHED_FIFO with memory locked, but the shipped policy does not grant the abilities for
+  that, so the typed runs use the default priority 10 round-robin.
 - Whole-SoC or power faults, or any safety certification (ISO 26262 or other). Nothing here
   is first or new as an idea: restartable drivers go back to MINIX 3, Nooks/shadow drivers
   and others; what Phoenix adds is doing it for a QNX CAN FD driver while keeping the

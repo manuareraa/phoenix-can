@@ -49,7 +49,7 @@ run_mode(){   # $1 label  $2 harness mode  $3 start command(s) on the VM
     stop_all
     vm "cd /tmp && $3"; sleep 1.5
     vm "ls /dev/can0 >/dev/null 2>&1" || { echo "FAIL: /dev/can0 missing for $1"; return; }
-    vm "cd /tmp && sudo ./phoenix-harness -m $2 $ARGS" | sed -E "s/^(RESULT|LATENCY|E2E|ONTIME) /\1 setup=$1 sup=$SUP /"
+    vm "cd /tmp && sudo ./phoenix-harness -m $2 $ARGS" | sed -E "s/^(RESULT|LATENCY|E2E|ONTIME|ACTUATOR|OUTAGE|RESTART) /\1 setup=$1 sup=$SUP /"
     step "driver log for $1:"; vm "cat $DRVLOG 2>/dev/null | grep -Ev 'Death Pulse|Process Pid' | tail -300"
 }
 
@@ -58,7 +58,7 @@ run_mode restart mono    "$RESTART_MONO"
 run_mode noreset mono    "$RESTART_MONO_NR"
 run_mode phoenix phoenix "sudo sh -c './phoenix-fe -c -u0 >/tmp/fe.log 2>&1 &'; sleep 0.5; $RESTART_BE"
 stop_all
-step "summary"; grep -E '^(RESULT|LATENCY|E2E|ONTIME) setup=' "$LOG"
+step "summary"; grep -E '^(RESULT|LATENCY|E2E|ONTIME|ACTUATOR|OUTAGE|RESTART) setup=' "$LOG"
 step "back-end recovery times (start to serving)"; grep -oE 'recovery took [0-9.]+ ms' "$LOG" | sort -t' ' -k3 -n | awk '{v[NR]=$3} END {if (NR) printf "recoveries=%d min_ms=%s median_ms=%s max_ms=%s\n", NR, v[1], v[int((NR+1)/2)], v[NR]}'
 # Verdict: Phoenix must be exact both ways (0 lost, 0 duplicated, 0 corrupt, 0 client errors), and the
 # restarted one-process driver must show the problem (some loss or client error), or the test proves nothing.

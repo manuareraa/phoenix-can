@@ -30,8 +30,8 @@ start(){
     stop_all
     vm "cd /tmp; sudo sh -c './phoenix-fe -c -u0 >/tmp/fe0.log 2>&1 & ./phoenix-fe -c -u1 >/tmp/fe1.log 2>&1 &'; sleep 0.5; sudo sh -c '${3:-} PHOENIX_POISON_ID=0x666 ./phoenix-sup -n $2 -- /tmp/phoenix-be -u0 -c0 -p $1 >/tmp/be0.log 2>&1 & ./phoenix-sup -- /tmp/phoenix-be -u1 -c1 >/tmp/be1.log 2>&1 &'; sleep 1"
 }
-send(){ vm "for m in $2; do if [ \$m = POISON ]; then /tmp/canctl -u$1 -w 0x666,0,bad; else /tmp/canctl -u$1 -w 0x123,0,\$m; fi >/dev/null; sleep 0.05; done"; }
-readall(){ vm "for i in \$(seq 1 30); do /tmp/canctl -u$1 -n -r; done" | grep -E '^ +[a-z]+[0-9]*\.$' | sed 's/[ .]//g' | tr '\n' ' '; }
+send(){ vm "for m in $2; do if [ \$m = POISON ]; then sudo /tmp/canctl -u$1 -w 0x666,0,bad; else sudo /tmp/canctl -u$1 -w 0x123,0,\$m; fi >/dev/null; sleep 0.05; done"; }
+readall(){ vm "for i in \$(seq 1 30); do sudo /tmp/canctl -u$1 -n -r; done" | grep -E '^ +[a-z]+[0-9]*\.$' | sed 's/[ .]//g' | tr '\n' ' '; }
 drops(){ vm "grep -cE 'crash loop: (dropped|RX frame end unknown)' /tmp/be0.log" | tr -d ' \r'; }
 check(){ if [ "$2" = "$3" ]; then echo "PASS $1: $2"; else echo "FAIL $1: want [$3] got [$2]"; FAILS=$((FAILS+1)); fi; }
 FAILS=0
@@ -46,7 +46,7 @@ check "rx guard: exactly one frame dropped" "$(drops)" "1"
 
 step "TX case, guard on, RX traffic flowing the other way at the same time"
 start 3 1000
-vm "for i in \$(seq 1 10); do /tmp/canctl -u1 -w 0x321,0,r\$i >/dev/null; sleep 0.04; done" & BG=$!
+vm "for i in \$(seq 1 10); do sudo /tmp/canctl -u1 -w 0x321,0,r\$i >/dev/null; sleep 0.04; done" & BG=$!
 send 0 "t1 t2 t3 t4 t5 POISON t6 t7 t8 t9 t10"; wait $BG; sleep 0.5   # not a bare wait: that also waits for the tee above
 check "tx guard: unit 1 got everything but the poison frame" "$(readall 1)" "t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 "
 check "tx guard: unit 0 still got all its RX" "$(readall 0)" "r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 "

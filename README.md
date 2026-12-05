@@ -9,7 +9,7 @@ restart invisible: clients keep their file descriptors, and every frame in the c
 flight is delivered exactly once. When a restart can't fix a fault (a wedged controller), it moves up
 to a controller reset and then raises an alarm through QPLMS.
 
-| kill -9 under load, QNX QPLMS restarts the driver (CAN FD 64 B, 20000 frames each way at 2500/s, 36 kills) | RX lost | TX lost | client errors | RX E2E faults | RX on time ≤ 10 ms |
+| kill -9 under load, QNX QPLMS restarts the driver (CAN FD 64 B, 20000 frames each way at 2500/s, 40 kills scheduled: 36 landed on each baseline, 37 on Phoenix) | RX lost | TX lost | client errors | RX E2E faults | RX on time ≤ 10 ms |
 |---|---|---|---|---|---|
 | one-process driver, resets the controller at start (what drivers do) | 651 | 36 | 36 RX / 24 TX | 36 | 96.7% |
 | one-process driver, **keeps** the controller as it is | 281 | 37 | 36 RX / 24 TX | 513 (499 of them garbage frames that fail the integrity check) | 98.6% |
@@ -30,7 +30,12 @@ Also measured, each with a negative control that fails:
   health component FAULT, RX keeps flowing, and an operator clear brings TX back.
 - **Least privilege** (QNX security policy): the front end has no hardware access at all, and the back
   end drops its own after set-up. **Live update** of the back end under load, 0 lost.
-  **Kernel trace:** kill → serving in 2.3–7.7 ms.
+  **Kernel trace:** kill → serving in 2.3–11.6 ms (120 kills, three runs).
+- **Hot standby** (optional, `config/phoenix-standby.plms`): because the state lives outside the
+  process, a second back end waits, already set up, on a robust mutex in the shared memory and takes
+  over when the serving one dies, without a new process. Median kill → serving 12.0 → 4.4 ms and
+  15.1 → 0.9 ms in two runs against a plain restart in the same run, 0 lost; a better worst case
+  is not claimed.
 
 ![Phoenix CAN architecture: clients, phoenix-fe resource manager, shared memory, phoenix-be restarted by QPLMS, CTU CAN FD controller not reset](docs/architecture.svg)
 

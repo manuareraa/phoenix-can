@@ -11,13 +11,14 @@
 #include <stdint.h>
 #include <stdatomic.h>
 #include <semaphore.h>
+#include <pthread.h>
 #include <string.h>
 #include <time.h>
 #include "ctucan_hw.h"
 
 #define PH_MAGIC     0x50484E58u     /* "PHNX" */
 #ifndef PH_VERSION
-#define PH_VERSION   6u              /* layout version: bump on any change to struct ph_shm */
+#define PH_VERSION   7u              /* layout version: bump on any change to struct ph_shm */
 #endif
 #define PH_RING      1024u           /* entries per ring, power of two */
 #define PH_FEQ       4096u           /* front-end client receive queue (frames), power of two */
@@ -102,6 +103,11 @@ struct ph_shm {
     _Atomic uint64_t alarm_ns;
     _Atomic uint32_t esc_request;            /* 1: the next back-end start resets the controller (alarm cleared) */
     _Atomic uint64_t c_hw_stalls, c_esc_resets, c_esc_rx_lost, c_alarms;
+    /* Hot standby. The serving back end holds be_lock (robust, process-shared) for its whole life. A
+     * second back end blocks on it; when the holder dies the kernel hands the lock over (EOWNERDEAD)
+     * and the standby recovers and serves without waiting for a new process to be spawned and loaded. */
+    pthread_mutex_t  be_lock;
+    _Atomic uint64_t c_takeovers;            /* starts that came from a waiting standby */
 #ifdef PH_TEST_PAD
     uint8_t          test_pad[PH_TEST_PAD];  /* test builds only: same layout version, different size (live-update.sh) */
 #endif
@@ -122,6 +128,12 @@ static inline void ph_shm_init(struct ph_shm *s)
     s->layout_size = (uint32_t)sizeof(*s);
     sem_init(&s->rx_sem, 1, 0);
     sem_init(&s->tx_sem, 1, 0);
+    pthread_mutexattr_t ma;
+    pthread_mutexattr_init(&ma);
+    pthread_mutexattr_setpshared(&ma, PTHREAD_PROCESS_SHARED);
+    pthread_mutexattr_setrobust(&ma, PTHREAD_MUTEX_ROBUST);
+    pthread_mutex_init(&s->be_lock, &ma);
+    pthread_mutexattr_destroy(&ma);
 }
 
 /* ph_shm_create: new, empty /phoenix-canN (clean start). ph_shm_attach: reuse a compatible one
