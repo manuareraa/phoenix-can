@@ -73,7 +73,7 @@ listed, not proven bounds and not a worst-case execution time analysis:
 
 | fault | detection | reaction | total | source |
 |---|---|---|---|---|
-| crash | QPLMS death notice (inside the total) | restart + recovery | **2.34–7.69 ms** kill → serving, 80 kills, kernel timestamps | `docs/results/trace-20261204-150625.log`, `trace-20261204-152739.log` |
+| crash | QPLMS death notice (inside the total) | restart + recovery | **2.34–11.65 ms** kill → serving, 120 kills at 500 frames/s; **up to 42.71 ms** (median 11.52) at 100 frames/s with idle CPUs, where the kernel's teardown of the dead process is slower; kernel timestamps | `docs/results/trace-20261204-150625.log`, `trace-20261204-152739.log`, `trace-20261205-052206.log`, `trace-20261205-060141.log` |
 | crash, with a [hot standby](DESIGN.md#hot-standby-taking-over-without-a-new-process) | QPLMS not involved: the kernel hands over the serving lock | takeover + recovery | **4.42 / 0.92 ms median, 23.26 / 11.14 ms max** kill → serving in two runs of 40 kills (harness timestamps); plain restart in the same runs: 12.02 / 15.09 ms median, 19.33 / 23.67 ms max | `docs/results/standby-20261205-051847.log`, `standby-20261205-052712.log` |
 | hang | 214–225 ms | 1.6–1.9 ms | **214.6–226.4 ms** | `docs/results/hang-20261204-153128.log` |
 | one wedge | 2 × (1 s budget + about 0.2 s) | restarts + 1 controller reset | **TX out up to 2.46 s**, RX unaffected | `docs/results/wedge-20261204-162931.log` |
@@ -91,8 +91,8 @@ from the driver.
 
 > **Illustration only, numbers made up:** suppose a function that reads a CAN signal has an FTTI
 > of 500 ms, and the application's own E2E timeout needs 100 ms to notice missing messages.
-> - Crash: 2.3–11.7 ms (p95 under 7 ms) with kernel timestamps over 120 kills, under 30 ms with the harness's own (which
->   include its polling). Fits easily, and frames are delivered late rather than lost. A hot
+> - Crash: worst seen 42.7 ms (kernel timestamps; idle CPUs at 100 frames/s), 11.7 ms at 500
+>   frames/s. Fits easily, and frames are delivered late rather than lost. A hot
 >   standby shortens the typical case; a shorter worst case is not claimed.
 > - Hang: about 226 ms worst seen. Fits, with about 170 ms left for the rest of the chain.
 > - Wedge: up to 2.46 s of TX outage. **Does not fit.** It would need a shorter hardware-wait budget

@@ -30,7 +30,9 @@ Also measured, each with a negative control that fails:
   health component FAULT, RX keeps flowing, and an operator clear brings TX back.
 - **Least privilege** (QNX security policy): the front end has no hardware access at all, and the back
   end drops its own after set-up. **Live update** of the back end under load, 0 lost.
-  **Kernel trace:** kill → serving in 2.3–11.6 ms (120 kills, three runs).
+  **Kernel trace:** kill → serving in 2.3–11.6 ms (120 kills at 500 frames/s). With idle CPUs at
+  100 frames/s it is slower (median 11.5 ms, worst 42.7 ms), and the trace shows why: the kernel
+  takes longer to tear down the dead process.
 - **Hot standby** (optional, `config/phoenix-standby.plms`): because the state lives outside the
   process, a second back end waits, already set up, on a robust mutex in the shared memory and takes
   over when the serving one dies, without a new process. Median kill → serving 12.0 → 4.4 ms and

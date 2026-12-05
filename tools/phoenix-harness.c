@@ -62,7 +62,7 @@ static struct {
     /* RX direction: peer -> client */
     uint32_t  *rx_count; uint64_t *rx_first_ns, *rx_sent_ns; unsigned rx_corrupt; unsigned rx_errors;
     /* TX direction: client -> peer */
-    uint32_t  *tx_count; uint64_t *tx_first_ns; unsigned tx_corrupt; unsigned tx_errors;
+    uint32_t  *tx_count; uint64_t *tx_first_ns, *tx_wr_ns; unsigned tx_corrupt; unsigned tx_errors;
     unsigned   tx_written;
     volatile unsigned rx_sent;          /* frames the peer actually put on the bus */
     unsigned   peer_overruns;
@@ -204,7 +204,7 @@ static void *client_tx_thread(void *arg)
         m.len = frame_len();
         fill_payload(m.dat, m.len, i);
         int r = devctl(fd, CAN_DEVCTL_WRITE_CANMSG_EXT, &m, sizeof(m), NULL);
-        if (r == EOK) { i++; H.tx_written = i; continue; }
+        if (r == EOK) { H.tx_wr_ns[i] = ph_now_ns(); i++; H.tx_written = i; continue; }
         if (r == EAGAIN) { usleep(200); continue; }        /* queue full: same frame again */
         H.tx_errors++;                                      /* driver gone: reopen, retry this frame */
         close(fd);
@@ -419,7 +419,14 @@ static int arr_cmp(const void *a, const void *b)
     const struct arr *x = a, *y = b;
     return x->t < y->t ? -1 : x->t > y->t ? 1 : (x->seq < y->seq ? -1 : x->seq > y->seq);
 }
-static void actuator(const char *dir, const uint32_t *count, const uint64_t *first, unsigned sent)
+/* ACTGAP: where the longest gap between fresh setpoints was, so a large one can be traced to its cause:
+ * at_ms = gap start since the first release; since_kill_ms = gap start minus the last kill before the gap
+ * ended (-1: no kill); for the setpoint that ended it: rel_ms = its release (rx: when the peer sent it;
+ * tx: its slot in the schedule) and wr_ms = when the client's write returned (tx only), both relative to
+ * the gap start. tx with a late wr_ms: the write call returned late (client thread or front end slow to
+ * answer, not told apart); on-time wr_ms: the frame was held after the write (back end or bus). */
+static void actuator(const char *dir, const uint32_t *count, const uint64_t *first, unsigned sent,
+                     const uint64_t *released, const uint64_t *written)
 {
     static const unsigned tmo[] = { 15, 20, 25, 30, 40, 50, 100 };
     unsigned trips[sizeof(tmo) / sizeof(tmo[0])] = { 0 }, n = 0, fresh = 0;
@@ -427,12 +434,12 @@ static void actuator(const char *dir, const uint32_t *count, const uint64_t *fir
     if (!a) return;
     for (unsigned i = 0; i < sent; i++) if (count[i]) { a[n].t = first[i]; a[n].seq = i; n++; }
     qsort(a, n, sizeof(*a), arr_cmp);
-    uint64_t last_t = 0, gmax = 0; int64_t top = -1;
+    uint64_t last_t = 0, gmax = 0, g_t0 = 0; int64_t top = -1; unsigned g_from = 0, g_to = 0;
     for (unsigned i = 0; i < n; i++) {
         if ((int64_t)a[i].seq <= top) continue;        /* not newer: does not refresh the deadline */
         if (top >= 0) {
             uint64_t g = a[i].t - last_t;
-            if (g > gmax) gmax = g;
+            if (g > gmax) { gmax = g; g_from = (unsigned)top; g_to = a[i].seq; g_t0 = last_t; }
             for (unsigned k = 0; k < sizeof(tmo) / sizeof(tmo[0]); k++) if (g > (uint64_t)tmo[k] * 1000000ull) trips[k]++;
         }
         top = a[i].seq; last_t = a[i].t; fresh++;
@@ -440,6 +447,14 @@ static void actuator(const char *dir, const uint32_t *count, const uint64_t *fir
     printf("ACTUATOR %s period_ms=%.2f fresh=%u max_fresh_gap_ms=%.2f trips", dir, period_ns() / 1e6, fresh, gmax / 1e6);
     for (unsigned k = 0; k < sizeof(tmo) / sizeof(tmo[0]); k++) printf(" t%u=%u", tmo[k], trips[k]);
     printf(" kills=%u\n", H.nkills);
+    if (gmax) {
+        double sk = -1;
+        for (unsigned k = 0; k < H.nkills; k++) if (H.kill_ns[k] <= g_t0 + gmax) sk = ((double)g_t0 - (double)H.kill_ns[k]) / 1e6;
+        uint64_t rel = released ? released[g_to] : H.t0 + (uint64_t)g_to * period_ns();
+        printf("ACTGAP %s gap_ms=%.2f from_seq=%u to_seq=%u at_ms=%.2f since_kill_ms=%.2f rel_ms=%.2f wr_ms=%.2f\n", dir,
+               gmax / 1e6, g_from, g_to, ((double)g_t0 - (double)H.t0) / 1e6, sk, ((double)rel - (double)g_t0) / 1e6,
+               written && written[g_to] ? ((double)written[g_to] - (double)g_t0) / 1e6 : -1.0);
+    }
     free(a);
 }
 
@@ -483,10 +498,10 @@ int main(int argc, char **argv)
     }
 
     H.rx_count = calloc(H.n, sizeof(uint32_t)); H.rx_first_ns = calloc(H.n, sizeof(uint64_t)); H.rx_sent_ns = calloc(H.n, sizeof(uint64_t));
-    H.tx_count = calloc(H.n, sizeof(uint32_t)); H.tx_first_ns = calloc(H.n, sizeof(uint64_t));
+    H.tx_count = calloc(H.n, sizeof(uint32_t)); H.tx_first_ns = calloc(H.n, sizeof(uint64_t)); H.tx_wr_ns = calloc(H.n, sizeof(uint64_t));
     H.order_cap = 2 * H.n + 1024;
     H.rx_order = calloc(H.order_cap, sizeof(uint32_t)); H.tx_order = calloc(H.order_cap, sizeof(uint32_t));
-    if (!H.rx_count || !H.rx_first_ns || !H.rx_sent_ns || !H.tx_count || !H.tx_first_ns || !H.rx_order || !H.tx_order) { printf("FAIL: out of memory\n"); return 1; }
+    if (!H.rx_count || !H.rx_first_ns || !H.rx_sent_ns || !H.tx_count || !H.tx_first_ns || !H.tx_wr_ns || !H.rx_order || !H.tx_order) { printf("FAIL: out of memory\n"); return 1; }
 
     struct ctu_dev d;
     if (ctu_open_flags(&d, pci_attachFlags_e_OWNER | pci_attachFlags_e_MULTI) != 0 || d.ncores < 2) { printf("FAIL: need core 1\n"); return 1; }
@@ -552,8 +567,8 @@ int main(int argc, char **argv)
         double sm, sx, rm, rx; q3(H.start_lat, H.nlat, &sm, &sx); q3(H.ready_lat, H.nlat, &rm, &rx);
         printf("RESTART kills=%u kill_to_start_ms median=%.2f max=%.2f kill_to_serving_ms median=%.2f max=%.2f\n", H.nlat, sm, sx, rm, rx);
     }
-    actuator("rx", H.rx_count, H.rx_first_ns, H.rx_sent);
-    actuator("tx", H.tx_count, H.tx_first_ns, H.n);
+    actuator("rx", H.rx_count, H.rx_first_ns, H.rx_sent, H.rx_sent_ns, NULL);
+    actuator("tx", H.tx_count, H.tx_first_ns, H.n, NULL, H.tx_wr_ns);
     fflush(stdout);
     _exit(0);                                           /* the RX client may be blocked in devctl */
 }

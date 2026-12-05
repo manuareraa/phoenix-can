@@ -597,10 +597,11 @@ Result (`scripts/standby.sh`, same traffic and kill times as the closed-loop tes
 | hot standby, 05:27 (battery) | **0.92** / 11.14 ms | 9.96 / 13.71 ms | **1.19** / 10.83 ms | 3900 of 3900 each way, 0 lost / dup / corrupt; 40 of 40 kills taken over |
 
 These are the harness's own timestamps (kill call to `be_ready_ns`) at 100 setpoints a second,
-with the virtual CPUs mostly idle. The [kernel trace](#kernel-trace-measurement-of-recovery-time)
-at 500 frames a second measures a plain restart at 3 to 6 ms median; on this target an idle
-system is slower to wake (the trace's loaded run is faster than its idle one too) [I]. Compare
-plain against standby within one run, not across runs.
+with the virtual CPUs mostly idle. The kernel trace at the same rate gives the same plain-restart
+median (11.5 ms) and shows that idle CPUs slow the kernel's teardown of the dead process
+([why](#kernel-trace-measurement-of-recovery-time)). At 500 frames a second a plain restart takes
+3 to 6 ms median. The standby skips the new-process steps, but it still waits for the kernel to
+release the dead holder's lock. Compare plain against standby within one run, not across runs.
 
 Killing the waiting standby 10 times left the same back end serving (same generation, same pid),
 and QPLMS brought the standby back each time. Earlier experiment runs gave standby medians of
@@ -780,14 +781,29 @@ kill → PROCDESTROY of the victim → PROCCREATE of the next `phoenix-be` → "
 | loaded, run 2 (full battery) | 2.68 / 3.29 / 3.69 / 6.43 ms | 0 / 0 / 0 |
 | idle, run 3 (full battery, 2026-12-05) | 4.21 / 5.29 / 6.39 / 11.65 ms | 0 / 0 / 0 |
 | loaded, run 3 (full battery, 2026-12-05) | 2.37 / 2.91 / 3.30 / 3.44 ms | 0 / 0 / 0 |
+| idle, run 4: 1600 frames at **100/s** (2026-12-05) | 4.82 / 11.52 / 14.54 / 42.71 ms | 0 / 0 / 0 |
+| loaded, run 4: 1600 frames at **100/s** | 2.44 / 2.63 / 3.00 / 3.03 ms | 0 / 0 / 0 |
 
 (Run 1: `docs/results/trace-20261204-150625.log`; run 2: `docs/results/trace-20261204-152739.log`;
-run 3: `docs/results/trace-20261205-052206.log`. 119 of the 120 kills are under 8 ms; one idle kill
-in run 3 took 11.65 ms, and its p95 is 6.39 ms. The two runs differ by up to about 2 ms at the same
-settings, which is how much the emulated timing moves between runs.) Under QNX's priority scheduling the back end
-(priority 10) preempts the hogs, so load does not stretch recovery. That the loaded run is
-faster is [I] most likely the virtual CPUs never going idle (no wake-up latency); not
-investigated. **Caveat:** these are real kernel timestamps on an emulated CPU that shares the
+run 3: `docs/results/trace-20261205-052206.log`; run 4: `docs/results/trace-20261205-060141.log`.
+At 500 frames a second, 119 of 120 kills are under 8 ms; one idle kill in run 3 took 11.65 ms. Runs
+at the same settings differ by up to about 2 ms, which is how much the emulated timing moves between
+runs.) Under QNX's priority scheduling the back end (priority 10) preempts the hogs, so load does not
+stretch recovery.
+
+**Why an idle target recovers more slowly.** The script times each step of a recovery, and run 4
+shows where the extra time goes. At 100 frames a second with idle CPUs, kill → PROCDESTROY (the
+kernel finishing the teardown of the dead process) takes 1.0 to 38 ms, typically 7.5 ms. With the
+CPU hogs it takes 0.5 to 0.7 ms, and at 500 frames a second it takes 0.7 to 1.2 ms. The steps after
+PROCDESTROY (create, load, start-up, recovery) take 1.6 to 11 ms, with a median of 2.8 to 4.3 ms in
+every run, at 100 or 500 frames a second. So [V] the
+difference is the teardown step, and it grows as the virtual CPUs sit idle more. [I] The likely
+cause is the emulator waking halted virtual CPUs for the teardown work; we did not test this on
+hardware. The 42.71 ms kill is the worst recovery seen in any run: its teardown alone took 38 ms.
+The harness's own RESTART line, which reads the back end's timestamps from shared memory, matches
+the kernel trace in each run (run 3 idle: 5.32 vs 5.29 ms median; run 4 idle: 11.54 vs 11.52 ms).
+So the 12 to 15 ms medians in the 100-setpoints-a-second tests (hot standby, closed loop) are this
+same idle-teardown effect, not a measurement artefact. **Caveat:** these are real kernel timestamps on an emulated CPU that shares the
 host with other work; they are QEMU numbers, not a hardware latency claim.
 
 ## The restartable-driver template
@@ -853,6 +869,13 @@ queues, so a hardware-side crash takes them down. Phoenix keeps the libcan-style
 - That a restart outage is shorter with Phoenix than with a restarted one-process driver: both
   are 10 to 25 ms on this target (`scripts/closed-loop.sh`, report only). Phoenix's difference is
   that nothing is lost or duplicated across it, and with a standby the median outage is shorter.
+  The test stays report only because on this VM the actuator also sees gaps with **no kill at
+  all**: its `ACTGAP` line names the largest gap and when each side acted, and in a kill-free run
+  the largest TX gap was 66 ms, and the client's write for that frame returned 57 ms after its
+  send slot (`wr_ms`). The test cannot yet tell whether the client thread or the front end
+  answering it was the one held up, but no restart was involved. One earlier run showed a 136 ms
+  gap. Two reruns did not show it again. [I] It is most likely the same kind of scheduling
+  stall, but that is not proven.
 - A front-end crash invisible to clients (see [Front-end restart](#front-end-restart)).
 - Bus-level faults (bus-off, error passive) beyond counting them.
 - That keeping the controller's state is always right. A controller fault that stalls TX is

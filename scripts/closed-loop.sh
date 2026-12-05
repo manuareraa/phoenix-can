@@ -38,7 +38,7 @@ START_MONO='sudo sh -c "./plms -v -m 10 -s mono /tmp/mono.plms >/tmp/plms.log 2>
 run(){   # $1 label  $2 harness mode  $3 kills  $4 start command
     step "run: $1"; stop_all
     vm "cd /tmp && $4"; sleep 1.5
-    vm "cd /tmp && sudo ./phoenix-harness -m $2 $ARGS -k $3" | sed -E "s/^(RESULT|ACTUATOR|ONTIME|OUTAGE|RESTART) /\1 setup=$1 /" | tee -a "$LOG.runs"
+    vm "cd /tmp && sudo ./phoenix-harness -m $2 $ARGS -k $3" | sed -E "s/^(RESULT|ACTUATOR|ACTGAP|ONTIME|OUTAGE|RESTART) /\1 setup=$1 /" | tee -a "$LOG.runs"
 }
 : > "$LOG.runs"
 run nokill  phoenix 0        "$START_PHX"
@@ -55,6 +55,6 @@ printf '%-8s %-3s %5s %9s %5s %5s %5s %5s %5s %5s %5s\n' setup dir kills maxgap_
 awk '{printf "%-8s %-3s %5s %9s %5s %5s %5s %5s %5s %5s %5s\n",$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11}' "$LOG.table"
 ROWS=$(wc -l < "$LOG.table")
 echo; step "frames and outage per run"
-grep -E '^(RESULT|OUTAGE|RESTART) ' "$LOG.runs" | awk '{print}'
+grep -E '^(RESULT|OUTAGE|RESTART|ACTGAP) ' "$LOG.runs"
 [ "$ROWS" = 8 ] || { echo "=== RESULT closed-loop: FAIL expected 8 ACTUATOR lines, got $ROWS"; exit 1; }
 step "RESULT closed-loop: report only (see the tables above); 4 runs complete"
