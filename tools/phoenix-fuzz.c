@@ -44,7 +44,7 @@ int main(int argc, char **argv)
         else { fprintf(stderr, "usage: %s [-u unit] [-n iterations] [-s seed]\n", argv[0]); return 2; }
     }
     rnd_state = seed;
-    struct ph_shm *s = ph_shm_open(unit);
+    struct ph_shm *s = ph_shm_view(unit);
     if (!s) { printf("FAIL: no /phoenix-can%u\n", unit); return 1; }
     int fe_pid = atomic_load(&s->fe_pid);
     unsigned fe_gen = atomic_load(&s->fe_generation), be_gen = atomic_load(&s->generation);

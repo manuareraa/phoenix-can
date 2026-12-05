@@ -85,11 +85,11 @@ echo "$OUT"; monwait 'can1'
 M=$(mon | grep -i 'can1' | head -3); echo "secpolmonitor: $M"
 check "2b: phoenix-fe -u1 under phx_fe_t cannot attach /dev/can1" "echo '$OUT' | grep -q 'Permission denied' && echo '$OUT' | grep -q 'No such file'"
 check "2b: secpolmonitor blames phx_fe_t for the /dev/can1 attach" "echo '$M' | grep -q 'phx_fe_t'"
-vm "sudo rm -f /dev/shmem/phoenix-can1 2>/dev/null; true"
+vm "sudo rm -f /dev/shmem/phoenix-can1* 2>/dev/null; true"
 
 step "3) QPLMS starts both processes under their types"
 MOFF=$(( $(wc -l < "$LOG.secmon") + 1 ))   # step 4 looks only at what happened from here on
-sup_stop; vm "sudo rm -f /tmp/fe0.log /tmp/be0.log /dev/shmem/phoenix-can0"   # clean start; QPLMS restarts then reuse it
+sup_stop; vm "sudo rm -f /tmp/fe0.log /tmp/be0.log /dev/shmem/phoenix-can0*"   # clean start; QPLMS restarts then reuse it
 vm "cd /tmp; sudo sh -c './plms -v -m 10 -s all /tmp/phoenix.plms >/tmp/plms.log 2>&1 &'; sleep 1.5; tail -3 /tmp/plms.log; sudo pidin -f a_n | grep -E 'phoenix-(fe|be)'"
 T=$(vm "sudo pidin -f a_n | grep -E 'phoenix-(fe|be)'")
 check "3: phoenix-fe runs as phx_fe_t and the serving phoenix-be as phx_be_run_t (started as phx_be_t)" "echo '$T' | grep -q 'phx_fe_t.*phoenix-fe' && echo '$T' | grep -q 'phx_be_run_t.*phoenix-be'"
@@ -116,7 +116,7 @@ T=$(vm "sudo pidin -f a_n | grep -E 'phoenix-(fe|be)'")
 check "3: the restarted processes kept their types" "echo '$T' | grep -q 'phx_fe_t.*phoenix-fe' && echo '$T' | grep -q 'phx_be_run_t.*phoenix-be'"
 
 step "3) a back-end hang under the policy: the QPLMS heartbeat still works for a typed process"
-sup_stop; vm "sudo rm -f /tmp/be0.log /dev/shmem/phoenix-can0"
+sup_stop; vm "sudo rm -f /tmp/be0.log /dev/shmem/phoenix-can0*"
 vm "cd /tmp; sudo sh -c 'PHOENIX_HANG=tx_after_journal:1001 ./plms -v -m 10 -s all /tmp/phoenix.plms >/tmp/plms.log 2>&1 &'; sleep 1.5"
 vm "cd /tmp && sudo ./phoenix-harness -m phoenix -n $N -r 250 -k 0 -f -W 500" > "$LOG.hang.harness" 2>&1
 cat "$LOG.hang.harness"

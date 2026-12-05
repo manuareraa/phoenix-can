@@ -91,7 +91,7 @@ run(){
     local name=$1 cfg=$2 load=$3 kev=/tmp/phx-$1.kev
     step "run $name: config $cfg, CPU hogs: $load"
     sup_stop
-    vm "sudo slay -f -9 phx-hog tracelogger >/dev/null 2>&1; sudo rm -f /dev/shmem/phoenix-can0 /tmp/be0.log /tmp/fe0.log $kev; true"
+    vm "sudo slay -f -9 phx-hog tracelogger >/dev/null 2>&1; sudo rm -f /dev/shmem/phoenix-can0* /tmp/be0.log /tmp/fe0.log $kev; true"
     vm "cd /tmp; sudo sh -c './plms -v -m 10 -s all $cfg >/tmp/plms.log 2>&1 </dev/null &'; sleep 1.5; sudo pidin -p phoenix-be | head -3; sudo pidin -f a_n | grep -E 'phoenix-(fe|be)'" | tee "$LOG.$name.types"
     if [ "$load" = 1 ]; then
         local i; for i in $(seq 0 $((NCPU - 1))); do

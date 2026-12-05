@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <stdint.h>
 #include <sys/neutrino.h>
 #include <hw/inout.h>
 #include "sja1000.h"
@@ -26,7 +27,7 @@ int sja_open(struct sja_dev *d)
     /* The registers are in I/O space: every access is an in/out instruction, which needs I/O
      * privity for as long as the driver runs (unlike the CTU CAN FD back end, whose MMIO needs
      * none after set-up). */
-    if (ThreadCtl(_NTO_TCTL_IO, 0) == -1) { perror("sja: ThreadCtl(IO)"); goto fail; }
+    if (ThreadCtl(_NTO_TCTL_IO_LEVEL, (void *)(uintptr_t)_NTO_IO_LEVEL_1) == -1) { perror("sja: ThreadCtl(IO)"); goto fail; }
     pci_ba_t ba[6];
     int_t nba = 6;
     err = pci_device_read_ba(d->hdl, &nba, ba, pci_reqType_e_UNSPECIFIED);

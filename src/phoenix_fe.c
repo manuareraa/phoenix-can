@@ -14,6 +14,7 @@
 #include <pthread.h>
 #include <unistd.h>
 #include <signal.h>
+#include <stdint.h>
 
 struct ocb;
 #define IOFUNC_OCB_T struct ocb
@@ -171,12 +172,31 @@ static int deliver(int rcvid)
     return 1;
 }
 
+/* rx_head and the ring slots are written by the back end, the process this design expects to fail.
+ * Read them as untrusted: a corrupted rx_head must not make the front end loop 2^64 times or copy
+ * from a slot that was never published. An impossible value is counted, logged once per back-end
+ * generation, and refused (nothing is consumed) until the indices make sense again; the front end
+ * keeps serving TX and its queued frames meanwhile. */
+static uint32_t ring_err_gen = UINT32_MAX;
+static void ring_error(struct ph_shm *s, const char *what, uint64_t a, uint64_t b)
+{
+    atomic_fetch_add(&s->c_fe_ring_errors, 1);
+    uint32_t g = atomic_load(&s->generation);
+    if (g == ring_err_gen) return;
+    ring_err_gen = g;
+    fprintf(stderr, "phoenix-fe: back end gen %u: %s (%llu, %llu): refused, RX paused until it makes sense\n",
+            g, what, (unsigned long long)a, (unsigned long long)b);
+}
+
 static void pump_once(void)
 {
     struct ph_shm *s = fe.s;
     uint64_t tail = atomic_load_explicit(&s->rx_tail, memory_order_relaxed);
     uint64_t head = atomic_load_explicit(&s->rx_head, memory_order_acquire);
+    if (head - tail > PH_RING) { ring_error(s, "rx_head is not within one ring of rx_tail", head, tail); head = tail; }
     for (; tail != head; tail++) {
+        const struct ph_slot *r = &s->rx[tail % PH_RING];
+        if (r->seq != tail) { ring_error(s, "RX slot holds the wrong sequence number", r->seq, tail); break; }
         uint64_t qh = atomic_load_explicit(&s->q_head, memory_order_relaxed);
         if (qh - atomic_load_explicit(&s->q_tail, memory_order_relaxed) >= PH_FEQ) {   /* nobody reads: drop oldest */
             atomic_fetch_add(&s->q_tail, 1);
@@ -184,7 +204,7 @@ static void pump_once(void)
         }
         struct ph_slot *q = &s->q[qh % PH_FEQ];
         q->seq = tail;
-        q->f = s->rx[tail % PH_RING].f;
+        q->f = r->f;
         atomic_store_explicit(&s->q_head, qh + 1, memory_order_release);   /* queued */
         fcp(FCP_RX_AFTER_QUEUE);
         atomic_store_explicit(&s->rx_tail, tail + 1, memory_order_release);
@@ -201,10 +221,8 @@ static void *pump_thread(void *arg)
 {
     (void)arg;
     for (;;) {
-        struct timespec to;
-        clock_gettime(CLOCK_REALTIME, &to);
-        to.tv_nsec += 20000000; if (to.tv_nsec >= 1000000000) { to.tv_sec++; to.tv_nsec -= 1000000000; }
-        if (sem_timedwait(&fe.s->rx_sem, &to) == 0) fe.rx_irq_wakes++;
+        struct timespec to = ph_deadline(20000000);
+        if (sem_timedwait_monotonic(&fe.s->rx_sem, &to) == 0) fe.rx_irq_wakes++;
         pthread_mutex_lock(&fe.lock);
         pump_once();
         pthread_mutex_unlock(&fe.lock);
@@ -319,6 +337,7 @@ static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, struct ocb *o)
         h->poison_rx = atomic_load(&s->c_poison_rx);      h->poison_tx = atomic_load(&s->c_poison_tx);
         h->poison_flush = atomic_load(&s->c_poison_flush);
         h->overruns = atomic_load(&s->c_overrun);         h->hb_fail = atomic_load(&s->c_hb_fail);
+        h->fe_ring_errors = atomic_load(&s->c_fe_ring_errors);
         nbytes = sizeof(*h);
         break;
     }
@@ -330,8 +349,9 @@ static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, struct ocb *o)
         iofunc_client_info_ext_free(&ci);
         if (!root) return EPERM;
         if (!atomic_load(&s->alarm)) return EALREADY;
-        atomic_store(&s->esc_request, 1);   /* first: the back end restarts when it sees alarm == 0 */
-        atomic_store(&s->alarm, 0);
+        /* The alarm is back-end state, read-only here: ask, and the back end clears it, restarts and
+         * resets the controller (tx_parked, esc_ladder). */
+        atomic_fetch_add(&s->alarm_clear_req, 1);
         fprintf(stderr, "phoenix-fe: alarm cleared by an operator; the back end restarts and resets the controller\n");
         break;
     }

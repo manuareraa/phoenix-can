@@ -45,7 +45,7 @@ int main(void)
         return 1;
     }
 
-    if (ThreadCtl(_NTO_TCTL_IO, 0) == -1) {
+    if (ThreadCtl(_NTO_TCTL_IO_LEVEL, (void *)(uintptr_t)_NTO_IO_LEVEL_1) == -1) {
         perror("FAIL: ThreadCtl(_NTO_TCTL_IO) (run as root)");
         return 1;
     }

@@ -24,7 +24,7 @@ scp -q -o BatchMode=yes "$ROOT"/build/x86_64/{phoenix-fe,phoenix-be,phoenix-sup,
 vm "cd /tmp/stage && for f in *; do mv -f \$f /tmp/\$f; done" || { echo "FAIL: install"; exit 1; }
 
 step "clean start: remove /dev/shmem/phoenix-can0, front end under phoenix-sup, back end under phoenix-sup"
-vm "cd /tmp && sudo rm -f /dev/shmem/phoenix-can0; sudo sh -c './phoenix-sup -- /tmp/phoenix-fe -u0 >/tmp/fe.log 2>&1 &'; sleep 0.7; sudo sh -c './phoenix-sup -- /tmp/phoenix-be -u0 -c0 >/tmp/drv.log 2>&1 &'"; sleep 1.5
+vm "cd /tmp && sudo rm -f /dev/shmem/phoenix-can0*; sudo sh -c './phoenix-sup -- /tmp/phoenix-fe -u0 >/tmp/fe.log 2>&1 &'; sleep 0.7; sudo sh -c './phoenix-sup -- /tmp/phoenix-be -u0 -c0 >/tmp/drv.log 2>&1 &'"; sleep 1.5
 step "harness: kill the FRONT END"
 vm "cd /tmp && sudo ./phoenix-harness -m phoenix -T fe $ARGS" | sed "s/^RESULT /RESULT victim=fe /"
 step "front-end log (restarts, frames still queued at each restart):"

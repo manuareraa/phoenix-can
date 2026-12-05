@@ -52,7 +52,7 @@ vm "sudo slay -f -9 ctucan-wedge >/dev/null 2>&1; cd /tmp/stage && for f in *; d
 start(){
     sup_stop
     vm "sudo slay -f -9 phoenix-stat ctucan-wedge >/dev/null 2>&1; cd /tmp; sudo ./ctucan-wedge -c 0 -r
-        sudo rm -f /dev/shmem/phoenix-can0 /tmp/be0.log /tmp/fe0.log /tmp/health.log
+        sudo rm -f /dev/shmem/phoenix-can0* /tmp/be0.log /tmp/fe0.log /tmp/health.log
         sudo sh -c './plms -v -m 10 -s all /tmp/$1 >/tmp/plms.log 2>&1 &'; sleep 2
         $PLMSCTRL status fe; $PLMSCTRL status be; $PLMSCTRL status health; sudo ./phoenix-stat"
 }

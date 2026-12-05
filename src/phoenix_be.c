@@ -36,6 +36,7 @@ struct be {
     const struct be_opts *o;
     _Atomic uint64_t   tx_alive;     /* +1 when the TX thread makes progress (see tx_alive_hw) */
     sem_t              tx_go;        /* posted once this back end is serving (the TX thread is made early) */
+    uint32_t           rx_mem_words; /* RX buffer size in words (CTU_RX_MEM_INFO), read at start */
 };
 
 static void logf_(const struct be *b, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
@@ -145,6 +146,16 @@ static inline void poison_check(const struct ctu_frame *f)
 }
 
 static uint32_t rpp_now(struct be *b) { return RPP(ctu_rd(b->core, CTU_RX_POINTERS)); }
+/* How far the read pointer moved from start to now. The pointer wraps at the end of the RX buffer
+ * [I: our reading of the docs; QEMU wraps its byte position at the buffer size]. If the buffer
+ * (in pointer units) fits in the 12-bit field, wrap there; if not, the field itself truncates, so
+ * wrap at 4096 (QEMU: 2048 words of 4 bytes, so this case). */
+static uint32_t rpp_diff(const struct be *b, uint32_t now, uint32_t start, unsigned unit)
+{
+    uint32_t mod = b->rx_mem_words * unit;
+    if (mod == 0 || mod > RPP_MASK + 1u || now >= mod || start >= mod) return (now - start) & RPP_MASK;
+    return (now + mod - start) % mod;
+}
 
 /* Decode a complete frame from its words: format, id, ts_l, ts_h, data... */
 static void decode(const uint32_t *w, unsigned nwords, struct ctu_frame *f)
@@ -247,11 +258,13 @@ static void read_words(struct be *b, unsigned from)
     if (atomic_load_explicit(&s->st_drop, memory_order_acquire)) {
         /* The crash-loop guard is dropping this frame: its words left the FIFO through staging
          * like any frame (so a kill mid-drop resumes the drop), but it is never decoded or
-         * published. Cleared before counting: a kill in between undercounts, never re-drops. */
-        atomic_store_explicit(&s->st_active, 0, memory_order_release);
-        atomic_store(&s->st_drop, 0);
+         * published. Counted before clearing: a kill in between makes the next start finish the
+         * drop again with no words left to read, so it counts one frame twice. The counters err
+         * high, never low: a lost frame is never hidden. */
         atomic_fetch_add(&s->c_rx_lost, 1);
         atomic_fetch_add(&s->c_poison_rx, 1);
+        atomic_store_explicit(&s->st_active, 0, memory_order_release);
+        atomic_store(&s->st_drop, 0);
         logf_(b, "crash loop: dropped one RX frame (%u words)", total);
         return;
     }
@@ -352,8 +365,8 @@ static void rx_recover(struct be *b)
         return;
     }
     unsigned n = atomic_load(&s->st_nwords), unit = atomic_load(&s->ptr_unit);
-    uint32_t moved = (rpp_now(b) - atomic_load(&s->st_start_ptr)) & RPP_MASK;
     if (unit == 0) unit = 4;   /* first frame never got as far as learning it: QEMU value */
+    uint32_t moved = rpp_diff(b, rpp_now(b), atomic_load(&s->st_start_ptr), unit);
     unsigned consumed = moved / unit;
 
     if (consumed == n) {                                   /* staging is the whole truth */
@@ -468,21 +481,34 @@ static void tx_recover(struct be *b)
     }
 }
 
+/* An operator's clear (PHOENIX_DEVCTL_CLEAR_ALARM) reaches the back end as alarm_clear_req moving
+ * past alarm_clear_done: the front end cannot write back-end state. Acting on it: ask the next
+ * start for a controller reset, clear the alarm, then mark it done, in that order, so a kill at any
+ * point leaves either the request still pending or esc_request set; acting twice is harmless. */
+static int clear_pending(struct ph_shm *s) { return atomic_load(&s->alarm_clear_req) != atomic_load(&s->alarm_clear_done); }
+static void clear_act(struct ph_shm *s)
+{
+    uint32_t req = atomic_load(&s->alarm_clear_req);
+    if (atomic_load(&s->alarm)) atomic_store(&s->esc_request, 1);   /* a clear with no alarm only acks */
+    atomic_store(&s->alarm, 0);
+    atomic_store(&s->alarm_clear_done, req);
+}
+
 /* Alarm rung: the controller cannot send and resets did not help. Park TX (frames stay queued in the
  * ring, none is dropped or sent twice), keep beating so the watchdog does not restart us in a loop,
- * and keep serving RX. When an operator clears the alarm (PHOENIX_DEVCTL_CLEAR_ALARM sets
- * esc_request), end this back end: QPLMS restarts it, and that start resets the controller and
- * resends the frame that was in flight. A restart is lossless, so it is the simplest safe way to
- * get the reset done with no thread racing the RX side. */
+ * and keep serving RX. When an operator clears the alarm, end this back end: QPLMS restarts it,
+ * and that start resets the controller and resends the frame that was in flight. A restart is
+ * lossless, so it is the simplest safe way to get the reset done with no thread racing the RX side. */
 static void tx_parked(struct be *b)
 {
     struct ph_shm *s = b->s;
     logf_(b, "TX parked by the alarm: %llu frame(s) queued; RX still served",
           (unsigned long long)(atomic_load(&s->tx_head) - atomic_load(&s->tx_done)));
-    while (atomic_load(&s->alarm)) {
+    while (atomic_load(&s->alarm) && !clear_pending(s)) {
         atomic_fetch_add_explicit(&b->tx_alive, 1, memory_order_relaxed);
         usleep(10000);
     }
+    if (clear_pending(s)) clear_act(s);
     logf_(b, "alarm cleared by an operator: restarting so the next start resets the controller");
     kill(getpid(), SIGKILL);
     for (;;) pause();
@@ -502,10 +528,8 @@ static void *tx_thread(void *arg)
         atomic_fetch_add_explicit(&b->tx_alive, 1, memory_order_relaxed);
         uint64_t done = atomic_load_explicit(&s->tx_done, memory_order_relaxed);
         if (done == atomic_load_explicit(&s->tx_head, memory_order_acquire)) {
-            struct timespec to;
-            clock_gettime(CLOCK_REALTIME, &to);
-            to.tv_nsec += 10000000; if (to.tv_nsec >= 1000000000) { to.tv_sec++; to.tv_nsec -= 1000000000; }
-            sem_timedwait(&s->tx_sem, &to);
+            struct timespec to = ph_deadline(10000000);   /* monotonic: a clock step cannot stretch it */
+            sem_timedwait_monotonic(&s->tx_sem, &to);
             continue;
         }
         struct ctu_frame f = s->tx[done % PH_RING].f;
@@ -563,7 +587,7 @@ static void drop_rx(struct be *b)
     unsigned unit = atomic_load(&s->ptr_unit);
     if (unit == 0) unit = 4;
     unsigned n = atomic_load(&s->st_nwords);
-    unsigned consumed = ((rpp_now(b) - atomic_load(&s->st_start_ptr)) & RPP_MASK) / unit;
+    unsigned consumed = rpp_diff(b, rpp_now(b), atomic_load(&s->st_start_ptr), unit) / unit;
     if (consumed == n + 1 && PH_READ_STORE_ATOMIC) { atomic_store(&s->st_nwords, consumed); n = consumed; }
     if (consumed == n) {                                     /* staging is the whole truth */
         atomic_store_explicit(&s->st_drop, 1, memory_order_release);
@@ -713,6 +737,7 @@ static void esc_alarm(struct be *b)
 {
     struct ph_shm *s = b->s;
     atomic_store(&s->alarm_ns, ph_now_ns());
+    atomic_store(&s->alarm_clear_done, atomic_load(&s->alarm_clear_req));   /* an older clear is not for this alarm */
     atomic_store(&s->alarm, 1);
     atomic_fetch_add(&s->c_alarms, 1);
     s->stall_starts = 0;
@@ -725,6 +750,7 @@ static void esc_ladder(struct be *b, int hw_stalled)
 {
     struct ph_shm *s = b->s;
     const struct be_opts *o = b->o;
+    if (clear_pending(s)) clear_act(s);                /* a clear the last back end did not get to */
     if (atomic_exchange(&s->esc_request, 0)) {         /* an operator cleared the alarm */
         s->esc_win_count = 0;
         s->esc_win_start_ns = ph_now_ns();
@@ -753,7 +779,7 @@ static void esc_ladder(struct be *b, int hw_stalled)
  *    locked, so procmgr_ability() cannot remove them; secpol_transition_type() is QNX's documented
  *    way to drop privilege after initialization.
  *    With no policy (ENOTSUP), or no "run" type: deny and lock the io ability with procmgr_ability().
- * 3. Prove it: ThreadCtl(_NTO_TCTL_IO) must now fail. */
+ * 3. Prove it: asking for I/O level 1 again must now fail. */
 static int be_drop_priv(char *how, size_t n)
 {
     if (ThreadCtl(_NTO_TCTL_IO_LEVEL, (void *)(uintptr_t)_NTO_IO_LEVEL_NONE) == -1) return -1;
@@ -766,7 +792,7 @@ static int be_drop_priv(char *how, size_t n)
         if (rc != EOK) { errno = rc; return -2; }
         snprintf(how, n, "no type change (%s): io ability denied and locked", strerror(st));
     }
-    if (ThreadCtl(_NTO_TCTL_IO, 0) != -1) { errno = EPERM; return -3; }   /* still allowed: not dropped */
+    if (PH_IO_PRIV() != -1) { errno = EPERM; return -3; }   /* still allowed: not dropped */
     return 0;
 }
 
@@ -778,15 +804,25 @@ static int be_drop_priv(char *how, size_t n)
 static int be_acquire(struct be *b)
 {
     struct ph_shm *s = b->s;
-    int waited = 0;
+    int waited = 0, odd = 0;
     for (;;) {
-        struct timespec to;
-        clock_gettime(CLOCK_REALTIME, &to);
-        to.tv_nsec += 20000000; if (to.tv_nsec >= 1000000000) { to.tv_sec++; to.tv_nsec -= 1000000000; }
-        int e = pthread_mutex_timedlock(&s->be_lock, &to);
-        if (e == 0) return waited;
-        if (e == EOWNERDEAD) { pthread_mutex_consistent(&s->be_lock); return waited; }   /* the holder died */
-        if (e != ETIMEDOUT) { logf_(b, "serving lock: %s", strerror(e)); return -1; }
+        struct timespec to = ph_deadline(20000000);
+        int e = pthread_mutex_timedlock_monotonic(&s->be_lock, &to);
+        if (e == 0 || e == EOWNERDEAD) {
+            if (e == EOWNERDEAD) pthread_mutex_consistent(&s->be_lock);   /* the holder died */
+            if (odd) logf_(b, "serving lock: taken after %d transient error(s)", odd);
+            return waited;
+        }
+        /* Seen on QNX 8.0 under QEMU: right after the holder is killed, a waiter's timed lock now and
+         * then fails with EINVAL instead of EOWNERDEAD [V: 6 of 40 kills in one standby run, which
+         * then fell back to plain restarts]; the next try works [V: 2 of 2 in the next run, 40
+         * takeovers in 40 kills]. Cause unknown [?]. Retry a few times before giving up. */
+        if (e != ETIMEDOUT) {
+            if (++odd == 1) logf_(b, "serving lock: %s (retrying)", strerror(e));
+            if (odd > 50) { logf_(b, "serving lock: %s, giving up after %d tries", strerror(e), odd); return -1; }
+            nanosleep(&(struct timespec){ 0, 1000000 }, NULL);
+            continue;
+        }
         if (!waited) { waited = 1; logf_(b, "hot standby: another back end is serving; waiting to take over"); }
         if (hb_hdl && fsp_plms_WatchdogHeartbeat(hb_hdl) != FSP_PLMS_STATUS_EOK) atomic_fetch_add(&s->c_hb_fail, 1);
     }
@@ -833,6 +869,7 @@ int be_run(struct ph_shm *s, const struct be_opts *o)
     for (unsigned i = 0; i < PH_STAGE_MAX; i++) __atomic_fetch_add(&s->st_words[i], 0, __ATOMIC_RELAXED);
 
     uint32_t mode = ctu_rd(b.core, CTU_MODE);
+    b.rx_mem_words = ctu_rd(b.core, CTU_RX_MEM_INFO) & 0x1FFFu;
     if (o->reset_always || !(mode & CTU_SET_ENA) || (!atomic_load(&s->core_init) && !o->reuse_hw)) {
         /* A conventional driver start, or no back end has reset the core for this shared memory
          * yet (the core may still be enabled from an earlier run, mid-frame, with no staging to
@@ -847,9 +884,10 @@ int be_run(struct ph_shm *s, const struct be_opts *o)
         s->rx_streak = s->tx_streak = s->last_drop = 0;
         s->stall_starts = 0;
         atomic_store(&s->esc_request, 0);                /* this reset is the one an operator asked for */
+        if (clear_pending(s)) { atomic_store(&s->alarm, 0); atomic_store(&s->alarm_clear_done, atomic_load(&s->alarm_clear_req)); }
         snap_take(&b);
         atomic_store(&s->core_init, 1);
-        logf_(&b, "core reset and enabled");
+        logf_(&b, "core reset and enabled (RX buffer %u words)", b.rx_mem_words);
     } else if (!atomic_load(&s->core_init)) {
         /* ctucan-mono -n: a conventional driver that simply does not reset an enabled core. Its state
          * died with the last process, so there is nothing to recover from: whatever the core holds

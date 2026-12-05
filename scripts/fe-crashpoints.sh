@@ -39,7 +39,7 @@ for pn in $POINTS; do
     stop_all
     # clean shared memory, then front end and back end each under phoenix-sup; only the front end
     # gets the crash point (the restarted front end reuses /phoenix-can0, so no -c)
-    vm "cd /tmp && sudo rm -f /dev/shmem/phoenix-can0; sudo sh -c 'PHOENIX_FE_CRASH=$pn ./phoenix-sup -- /tmp/phoenix-fe -u0 >/tmp/fe.log 2>&1 &'; sleep 0.7; sudo sh -c './phoenix-sup -- /tmp/phoenix-be -u0 -c0 >/tmp/drv.log 2>&1 &'"; sleep 1.5
+    vm "cd /tmp && sudo rm -f /dev/shmem/phoenix-can0*; sudo sh -c 'PHOENIX_FE_CRASH=$pn ./phoenix-sup -- /tmp/phoenix-fe -u0 >/tmp/fe.log 2>&1 &'; sleep 0.7; sudo sh -c './phoenix-sup -- /tmp/phoenix-be -u0 -c0 >/tmp/drv.log 2>&1 &'"; sleep 1.5
     OUT=$(vm "cd /tmp && sudo ./phoenix-harness -m phoenix $ARGS")
     echo "$OUT" | sed "s/^RESULT /RESULT point=$pn /"
     FD=$(vm "grep -c 'died' /tmp/fe.log"); BD=$(vm "grep -c 'died' /tmp/drv.log")

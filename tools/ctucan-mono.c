@@ -30,7 +30,7 @@ int main(int argc, char **argv)
         else if (opt == 'n') { o.reset_always = 0; o.reuse_hw = 1; }
         else { fprintf(stderr, "usage: %s [-u unit] [-c core] [-n] [-q]\n", argv[0]); return 2; }
     }
-    s = malloc(sizeof(*s));               /* private: dies with the process, like any driver's state */
+    s = aligned_alloc(PH_PAGE, sizeof(*s));   /* page-aligned like the shared parts; private: dies with the process, like any driver's state */
     if (!s) return 1;
     ph_shm_init(s);
     pthread_t t;

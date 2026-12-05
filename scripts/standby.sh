@@ -48,6 +48,8 @@ S0=$(vm "cat /tmp/be0.log /tmp/be1.log 2>/dev/null")
 check "at start exactly one back end serves ($(echo "$S0" | grep -c 'serving, software')) and one waits ($(echo "$S0" | grep -c 'hot standby'))" \
       '[ "$(echo "$S0" | grep -c "serving, software")" = 1 ] && [ "$(echo "$S0" | grep -c "hot standby")" = 1 ]'
 harness standby
+vm "cat /tmp/be0.log; echo ==== be1; cat /tmp/be1.log" > "$LOG.be" 2>&1   # kept for diagnosis: which starts were not takeovers
+echo "back-end starts that did not take over (plain restarts) during run 2: $(grep -cE 'core already enabled|core reset and enabled' "$LOG.be")"
 for d in rx tx; do
     L=$(grep -E "^RESULT $d " "$LOG.standby")
     check "standby $d: 0 lost, 0 duplicated, 0 corrupt, 0 client errors, 0 unknown ($L)" \

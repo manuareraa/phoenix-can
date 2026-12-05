@@ -48,7 +48,7 @@ run_case(){
     vm "grep -c 'died' /tmp/drv.log | sed 's/^/deaths seen by phoenix-sup: /'; grep -Ev 'phoenix-sup|TEST crash' /tmp/drv.log | sed 's/^phoenix-be-sja.[0-9]*. gen [0-9]*: //; s/[0-9][0-9.]*/N/g' | sort | uniq -c | sort -rn | head -8"
 }
 run_case baseline /tmp/phoenix-be-sja - ""
-for pn in rx_before_commit:97 rx_after_commit:97 tx_after_fill:97 tx_after_send:97; do
+for pn in rx_before_commit:97 rx_after_commit:97 tx_after_fill:97 tx_after_send:97 tx_after_done:97; do
     run_case "cp:${pn%%:*}" /tmp/phoenix-be-sja "$pn" ""
 done
 run_case window-irqoff /tmp/phoenix-be-sja-win - "$KILLS"
@@ -61,7 +61,7 @@ clean(){ grep -E "^RESULT case=$1 " "$LOG" | grep -cE ' lost=0 duplicated=0 corr
 lines(){ grep -cE "^RESULT case=$1 " "$LOG"; }
 killed(){ grep -E "^BACKEND case=$1 " "$LOG" | sort -u | grep -cv ' restarts during run 0,'; }
 FAIL=0
-for c in baseline cp:rx_before_commit cp:rx_after_commit cp:tx_after_fill cp:tx_after_send window-irqoff; do
+for c in baseline cp:rx_before_commit cp:rx_after_commit cp:tx_after_fill cp:tx_after_send cp:tx_after_done window-irqoff; do
     L=$(lines "$c"); C=$(clean "$c"); K=$(killed "$c")
     if [ "$L" -eq 0 ] || [ "$C" -ne "$L" ]; then
         # still a FAIL; the overrun count (from the chip) tells a stalled back end (frames lost in the

@@ -14,11 +14,12 @@
 #include <pthread.h>
 #include <string.h>
 #include <time.h>
+#include <stddef.h>
 #include "ctucan_hw.h"
 
 #define PH_MAGIC     0x50484E58u     /* "PHNX" */
 #ifndef PH_VERSION
-#define PH_VERSION   8u              /* layout version: bump on any change to struct ph_shm */
+#define PH_VERSION   9u              /* layout version: bump on any change to struct ph_shm */
 #endif
 #define PH_RING      1024u           /* entries per ring, power of two */
 #define PH_FEQ       4096u           /* front-end client receive queue (frames), power of two */
@@ -32,10 +33,44 @@ struct ph_slot {
     struct ctu_frame f;
 };
 
+/* The state is in three shared-memory objects, mapped next to each other so that the code sees one
+ * struct with flat field names (ph_shm_map in src/phoenix_shm.c):
+ *   /phoenix-canN       front-end part: header, everything the front end writes (TX ring, client queue)
+ *   /phoenix-canN.sync  the two semaphores (both sides must write them: sem_wait changes the count)
+ *   /phoenix-canN.be    back-end part: everything the back end writes (RX ring, journal, staging, guard)
+ * Each side opens the other's part O_RDONLY and maps it PROT_READ, so a stray or wild write by a buggy
+ * back end faults (the back end dies and is restarted) instead of corrupting the front end's queue, and
+ * the front end cannot corrupt the back end's recovery state either. What the other side wrote is read
+ * as untrusted (docs/SAFETY.md). Each part starts on a page boundary (PH_PAGE). */
+#define PH_PAGE      4096u
+
 struct ph_shm {
+    /* ======== front-end part (/phoenix-canN, offset 0) ======== */
     uint32_t magic, version;
     uint32_t layout_size;            /* sizeof(struct ph_shm) of the build that made it */
-    _Atomic uint32_t be_sw_version;  /* software version of the running back end (live-update proof) */
+    uint32_t hdr_reserved;           /* was be_sw_version before layout v9; now in the back-end part */
+
+    /* Front-end state, kept here so a restarted front end has it. q is the one receive queue
+     * of the RX mailbox (dev-can style); each entry keeps its rx-ring seq, so a front end that
+     * died between "queued" and "rx_tail advanced" does not queue the frame twice. */
+    _Atomic uint32_t fe_generation;  /* +1 at every front-end start */
+    _Atomic int32_t  fe_pid;
+    _Atomic uint64_t q_head, q_tail, q_overflows;
+    uint32_t         mbox_mid[2];    /* SET/GET_MID per mailbox [tx, rx] */
+    _Atomic uint32_t alarm_clear_req;   /* +1 when an operator clears the alarm; the back end acts on it */
+    _Atomic uint64_t c_fe_ring_errors;  /* times the front end found the RX ring indices or a slot
+                                           impossible (a back end corrupting memory) and refused them */
+    _Atomic uint64_t rx_tail;        /* RX ring: the front end consumes up to here */
+    _Atomic uint64_t tx_head;        /* TX ring: the front end produces up to here */
+    struct ph_slot   tx[PH_RING];    /* TX ring slots (front end writes, back end reads) */
+    struct ph_slot   q[PH_FEQ];
+
+    /* ======== sync part (/phoenix-canN.sync) ======== */
+    _Alignas(PH_PAGE) sem_t rx_sem;  /* back end -> front end: new RX frames */
+    sem_t tx_sem;                    /* front end -> back end: new TX frames */
+
+    /* ======== back-end part (/phoenix-canN.be) ======== */
+    _Alignas(PH_PAGE) _Atomic uint32_t be_sw_version;  /* software version of the running back end (live-update proof) */
 
     /* back-end identity */
     _Atomic uint32_t generation;     /* +1 at every back-end start */
@@ -43,16 +78,12 @@ struct ph_shm {
     _Atomic uint32_t be_state;
     _Atomic uint64_t be_start_ns, be_ready_ns;   /* CLOCK_MONOTONIC */
 
-    sem_t rx_sem;                    /* back end -> front end: new RX frames */
-    sem_t tx_sem;                    /* front end -> back end: new TX frames */
-
-    /* RX ring: back end produces, front end consumes */
-    _Atomic uint64_t rx_head, rx_tail;
+    /* RX ring: back end produces (rx_head, slots), front end consumes (rx_tail, in its part) */
+    _Atomic uint64_t rx_head;
     struct ph_slot   rx[PH_RING];
 
-    /* TX ring: front end produces, back end consumes */
-    _Atomic uint64_t tx_head, tx_done;
-    struct ph_slot   tx[PH_RING];
+    /* TX ring: the front end produces (tx_head, slots, in its part), the back end consumes */
+    _Atomic uint64_t tx_done;
 
     /* TX journal: (seq << 4) | (buf + 1), written before TX_COMMAND; buf+1 == 0 means none */
     _Atomic uint64_t tx_journal;
@@ -69,15 +100,6 @@ struct ph_shm {
     _Atomic uint64_t c_tx, c_rx, c_overrun, c_rx_lost, c_rx_resumed, c_tx_recovered_tok,
                      c_tx_resent, c_tx_errors, c_irqs, c_core_resets,
                      c_hb_fail;      /* QPLMS heartbeat calls that failed */
-
-    /* Front-end state, kept here so a restarted front end has it. q is the one receive queue
-     * of the RX mailbox (dev-can style); each entry keeps its rx-ring seq, so a front end that
-     * died between "queued" and "rx_tail advanced" does not queue the frame twice. */
-    _Atomic uint32_t fe_generation;  /* +1 at every front-end start */
-    _Atomic int32_t  fe_pid;
-    _Atomic uint64_t q_head, q_tail, q_overflows;
-    uint32_t         mbox_mid[2];    /* SET/GET_MID per mailbox [tx, rx] */
-    struct ph_slot   q[PH_FEQ];
 
     /* Crash-loop guard (docs/DESIGN.md "Poison frames"): RX and TX state when the last back end
      * started. A new back end that finds a direction unchanged while it had work knows the last
@@ -103,6 +125,7 @@ struct ph_shm {
     _Atomic uint32_t alarm;                  /* 1: latched; TX parked, RX still served; cleared by an operator */
     _Atomic uint64_t alarm_ns;
     _Atomic uint32_t esc_request;            /* 1: the next back-end start resets the controller (alarm cleared) */
+    _Atomic uint32_t alarm_clear_done;       /* alarm_clear_req value the back end has acted on */
     _Atomic uint64_t c_hw_stalls, c_esc_resets, c_esc_rx_lost, c_alarms;
     /* Hot standby. The serving back end holds be_lock (robust, process-shared) for its whole life. A
      * second back end blocks on it; when the holder dies the kernel hands the lock over (EOWNERDEAD)
@@ -129,6 +152,29 @@ static inline uint64_t ph_now_ns(void)
     return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
 }
 
+/* Where each part starts and how big it is (each a multiple of PH_PAGE). */
+#define PH_OFF_SYNC  offsetof(struct ph_shm, rx_sem)
+#define PH_OFF_BE    offsetof(struct ph_shm, be_sw_version)
+_Static_assert(offsetof(struct ph_shm, rx_sem) % PH_PAGE == 0, "sync part must start on a page");
+_Static_assert(offsetof(struct ph_shm, be_sw_version) % PH_PAGE == 0, "back-end part must start on a page");
+_Static_assert(sizeof(struct ph_shm) % PH_PAGE == 0, "back-end part must end on a page");
+
+/* Absolute CLOCK_MONOTONIC deadline ns from now, for sem_timedwait_monotonic and
+ * pthread_mutex_timedlock_monotonic: a wall-clock step (NTP, date) cannot stretch or cut a wait. */
+static inline struct timespec ph_deadline(uint64_t ns)
+{
+    struct timespec to;
+    clock_gettime(CLOCK_MONOTONIC, &to);
+    to.tv_sec += (time_t)(ns / 1000000000ull);
+    to.tv_nsec += (long)(ns % 1000000000ull);
+    if (to.tv_nsec >= 1000000000) { to.tv_sec++; to.tv_nsec -= 1000000000; }
+    return to;
+}
+
+/* I/O privilege for this thread only (in/out, InterruptDisable): _NTO_TCTL_IO_LEVEL is QNX's
+ * preferred form; the older _NTO_TCTL_IO also passed the privilege on to threads made later. */
+#define PH_IO_PRIV() ThreadCtl(_NTO_TCTL_IO_LEVEL, (void *)(uintptr_t)_NTO_IO_LEVEL_1)
+
 static inline void ph_shm_init(struct ph_shm *s)
 {
     memset(s, 0, sizeof(*s));
@@ -145,12 +191,15 @@ static inline void ph_shm_init(struct ph_shm *s)
     pthread_mutexattr_destroy(&ma);
 }
 
-/* ph_shm_create: new, empty /phoenix-canN (clean start). ph_shm_attach: reuse a compatible one
+/* Front end: its part read-write, the back end's part read-only. Back end: the reverse.
+ * ph_shm_create: new, empty /phoenix-canN* (clean start). ph_shm_attach: reuse a compatible one
  * (front-end restart), create it if absent, refuse (NULL) if it exists but is incompatible; *reused
  * says which. ph_shm_open: back end. NULL on error. */
 struct ph_shm *ph_shm_create(unsigned unit);
 struct ph_shm *ph_shm_attach(unsigned unit, int *reused);
 struct ph_shm *ph_shm_open(unsigned unit);
+/* ph_shm_view: all three parts read-only (test tools that only look: harness, fuzz). */
+struct ph_shm *ph_shm_view(unsigned unit);
 /* ph_shm_check: is /phoenix-canN usable by this build? 0 yes; -1 missing; -2 incompatible
  * (a message saying why is printed). Touches nothing. Used before a live update. */
 int ph_shm_check(unsigned unit, int verbose);

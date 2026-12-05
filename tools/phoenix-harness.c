@@ -484,7 +484,7 @@ int main(int argc, char **argv)
         return 2;
     }
     H.mono = strcmp(mode, "mono") == 0;
-    if (!H.mono && !(H.shm = ph_shm_open(H.unit))) { printf("FAIL: phoenix-fe not running (no /phoenix-can%u)\n", H.unit); return 1; }
+    if (!H.mono && !(H.shm = ph_shm_view(H.unit))) { printf("FAIL: phoenix-fe not running (no /phoenix-can%u)\n", H.unit); return 1; }
     uint32_t gen0 = H.shm ? atomic_load(&H.shm->generation) : 0;
     uint64_t tk0 = H.shm ? atomic_load(&H.shm->c_takeovers) : 0;   /* hot-standby takeovers before the run */
     {   /* this run's number: one more than the last run's, so leftovers never match */

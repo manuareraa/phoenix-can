@@ -9,15 +9,18 @@
  *    frame is copied into the next ring slot first (a kill there leaves it in the FIFO, and the next
  *    back end copies it again), and then RRB and the ring commit happen together.
  *  - TX: a frame is written into the TX buffer first (a kill there sends nothing), and then TR and
- *    the "done" commit happen together. Once TR is given the controller sends the frame on its own,
- *    so a later back end has nothing to resend and only waits for the TX buffer to be free.
+ *    a journal entry ("TR given for frame seq") happen together. The frame counts as done only when
+ *    the controller says the transmission completed (SR.TCS). A later back end that finds the journal
+ *    entry waits for the TX buffer, then reads TCS: completed means done, not completed (aborted, or
+ *    lost to a reset) means send it again. So a frame the bus never took is never marked done.
  * "Together" means inside one InterruptDisable()/InterruptEnable() section of two instructions (an
  * OUT and a store). A kill -9 of a thread running on another CPU reaches it through an
  * inter-processor interrupt, and a thread with interrupts disabled takes no interrupt, so the kill
  * lands before the section or after it, never inside [I: the reasoning; scripts/sja1000.sh tests it
  * directly by widening the section to 2 ms and killing at random, with and without the
  * InterruptDisable]. Unlike the CTU back end's MOVS trick, nothing here depends on x86 instruction
- * semantics; InterruptDisable() exists on every QNX target [I: tested on x86_64 only].
+ * semantics, but it does rest on how the QNX kernel delivers a kill to a thread on another CPU,
+ * which QNX does not document [I: tested on x86_64, one 4-vCPU KVM guest].
  *
  * Kept deliberately smaller than phoenix_be.c: no crash-loop guard, escalation ladder or hot standby.
  * SPDX-License-Identifier: Apache-2.0
@@ -78,9 +81,9 @@ static void logf_(const struct sbe *b, const char *fmt, ...)
 
 /* ---- Test-only crash points (same PHOENIX_CRASH=<point>:<n> contract as phoenix_be.c) ---- */
 enum { CP_NONE, CP_RX_BEFORE_COMMIT, CP_RX_AFTER_COMMIT, CP_TX_AFTER_FILL, CP_TX_AFTER_SEND, CP_IN_SECTION,
-       CP_BE_START, CP_COUNT };
-static const char *const cp_names[CP_COUNT] = { "", "rx_before_commit", "rx_after_commit", "tx_after_fill",
-    "tx_after_send", "in_section", "be_start" };
+       CP_BE_START, CP_TX_AFTER_DONE, CP_COUNT };
+__attribute__((unused)) static const char *const cp_names[CP_COUNT] = { "", "rx_before_commit", "rx_after_commit", "tx_after_fill",
+    "tx_after_send", "in_section", "be_start", "tx_after_done" };
 static int cp_point;
 static _Atomic unsigned long cp_left;
 
@@ -183,6 +186,33 @@ static void tx_wait_free(struct sbe *b)
     }
 }
 
+/* The journal says TR was given for frame seq: tx_journal = seq + 1 (0: nothing in flight). Wait
+ * for the TX buffer, then decide from TCS. Returns 1 if the frame was sent and is now done, 0 if it
+ * must be sent again. */
+static int tx_confirm(struct sbe *b, uint64_t seq)
+{
+    struct ph_shm *s = b->s;
+    tx_wait_free(b);
+    if (!(sja_rd(&b->dev, SJA_SR) & SJA_SR_TCS)) {     /* aborted or lost: not on the bus */
+        atomic_store_explicit(&s->tx_journal, 0, memory_order_release);
+        return 0;
+    }
+    atomic_store_explicit(&s->tx_done, seq + 1, memory_order_release);        /* commit */
+    cp(CP_TX_AFTER_DONE);                   /* a kill here: the stale journal names a done frame */
+    atomic_store_explicit(&s->tx_journal, 0, memory_order_release);
+    return 1;
+}
+
+/* At start, before any reset: finish a frame a dead back end gave TR for. */
+static void tx_recover(struct sbe *b)
+{
+    struct ph_shm *s = b->s;
+    uint64_t done = atomic_load(&s->tx_done), j = atomic_load(&s->tx_journal);
+    if (j != done + 1) { atomic_store(&s->tx_journal, 0); return; }   /* nothing in flight, or already done */
+    if (tx_confirm(b, done)) { atomic_fetch_add(&s->c_tx_recovered_tok, 1); logf_(b, "TX seq %llu was sent before the last back end died: marked done", (unsigned long long)done); }
+    else { atomic_fetch_add(&s->c_tx_resent, 1); logf_(b, "TX seq %llu was not completed: it will be sent again", (unsigned long long)done); }
+}
+
 static void tx_one(struct sbe *b, uint64_t seq, const struct ctu_frame *f)
 {
     struct ph_shm *s = b->s;
@@ -193,19 +223,20 @@ static void tx_one(struct sbe *b, uint64_t seq, const struct ctu_frame *f)
         atomic_store_explicit(&s->tx_done, seq + 1, memory_order_release);
         return;
     }
-    tx_wait_free(b);                        /* the previous frame, maybe a dead back end's, has left */
+    tx_wait_free(b);                        /* normally free already: each frame is confirmed below */
     sja_fill(&b->dev, f);
     cp(CP_TX_AFTER_FILL);                   /* a kill here: nothing sent, the next back end refills */
     SEC_BEGIN();
     out8(b->dev.io + SJA_CMR, SJA_CMR_TR);                                    /* send */
     window();
 #ifdef PH_SJA_SPLIT
-    cp(CP_IN_SECTION);                      /* control: sent but not committed = sent twice */
+    cp(CP_IN_SECTION);                      /* control: sent but not journaled = sent twice */
 #endif
-    atomic_store_explicit(&s->tx_done, seq + 1, memory_order_release);        /* commit */
+    atomic_store_explicit(&s->tx_journal, seq + 1, memory_order_release);     /* journal */
     SEC_END();
-    cp(CP_TX_AFTER_SEND);
-    atomic_fetch_add(&s->c_tx, 1);
+    cp(CP_TX_AFTER_SEND);                   /* a kill here: the next back end confirms from TCS */
+    if (tx_confirm(b, seq)) atomic_fetch_add(&s->c_tx, 1);
+    else { atomic_fetch_add(&s->c_tx_resent, 1); logf_(b, "TX seq %llu not completed (TCS clear): sending it again", (unsigned long long)seq); }
 }
 
 static void *tx_thread(void *arg)
@@ -213,15 +244,13 @@ static void *tx_thread(void *arg)
     struct sbe *b = arg;
     struct ph_shm *s = b->s;
     while (sem_wait(&b->tx_go) == -1) ;
-    if (ThreadCtl(_NTO_TCTL_IO, 0) == -1) { perror("phoenix-be-sja: TX ThreadCtl(IO)"); exit(1); }
+    if (PH_IO_PRIV() == -1) { perror("phoenix-be-sja: TX ThreadCtl(IO)"); exit(1); }
     for (;;) {
         atomic_fetch_add_explicit(&b->tx_alive, 1, memory_order_relaxed);
         uint64_t done = atomic_load_explicit(&s->tx_done, memory_order_relaxed);
         if (done == atomic_load_explicit(&s->tx_head, memory_order_acquire)) {
-            struct timespec to;
-            clock_gettime(CLOCK_REALTIME, &to);
-            to.tv_nsec += 10000000; if (to.tv_nsec >= 1000000000) { to.tv_sec++; to.tv_nsec -= 1000000000; }
-            sem_timedwait(&s->tx_sem, &to);
+            struct timespec to = ph_deadline(10000000);
+            sem_timedwait_monotonic(&s->tx_sem, &to);
             continue;
         }
         struct ctu_frame f = s->tx[done % PH_RING].f;
@@ -232,14 +261,18 @@ static void *tx_thread(void *arg)
 
 static int acquire(struct sbe *b)
 {
+    int odd = 0;
     for (;;) {
-        struct timespec to;
-        clock_gettime(CLOCK_REALTIME, &to);
-        to.tv_nsec += 20000000; if (to.tv_nsec >= 1000000000) { to.tv_sec++; to.tv_nsec -= 1000000000; }
-        int e = pthread_mutex_timedlock(&b->s->be_lock, &to);
+        struct timespec to = ph_deadline(20000000);
+        int e = pthread_mutex_timedlock_monotonic(&b->s->be_lock, &to);
         if (e == 0) return 0;
         if (e == EOWNERDEAD) { pthread_mutex_consistent(&b->s->be_lock); return 0; }
-        if (e != ETIMEDOUT) { logf_(b, "serving lock: %s", strerror(e)); return -1; }
+        if (e != ETIMEDOUT) {   /* transient EINVAL right after the holder dies: see be_acquire in phoenix_be.c */
+            if (++odd == 1) logf_(b, "serving lock: %s (retrying)", strerror(e));
+            if (odd > 50) { logf_(b, "serving lock: %s, giving up", strerror(e)); return -1; }
+            nanosleep(&(struct timespec){ 0, 1000000 }, NULL);
+            continue;
+        }
         if (hb_hdl) fsp_plms_WatchdogHeartbeat(hb_hdl);
     }
 }
@@ -280,8 +313,12 @@ int be_run_sja(struct ph_shm *s, const struct be_opts *o)
     /* Touch the shared words the sections store to (adding 0 changes nothing), so they are mapped. */
     __atomic_fetch_add(&s->rx_head, 0, __ATOMIC_RELAXED);
     __atomic_fetch_add(&s->tx_done, 0, __ATOMIC_RELAXED);
+    __atomic_fetch_add(&s->tx_journal, 0, __ATOMIC_RELAXED);
 
     if (o->reset_always || !sja_enabled(&b.dev) || !atomic_load(&s->core_init)) {
+        /* A frame given TR by a dead back end: settle it before the reset can abort it. */
+        if (sja_enabled(&b.dev) && atomic_load(&s->core_init)) tx_recover(&b);
+        else atomic_store(&s->tx_journal, 0);
         int stale = sja_init(&b.dev);
         if (stale < 0) return 1;
         atomic_fetch_add(&s->c_core_resets, 1);
@@ -289,8 +326,9 @@ int be_run_sja(struct ph_shm *s, const struct be_opts *o)
         logf_(&b, "SJA1000 at port 0x%llx reset and enabled (%d stale frame(s) released)",
               (unsigned long long)b.dev.io_phys, stale);
     } else {
-        /* Nothing to repair: an RX frame that was copied but not committed is still in the FIFO, and
-         * a TX frame whose TR was given is committed and leaves on its own (tx_wait_free). */
+        /* RX needs no repair: a frame copied but not committed is still in the FIFO. TX: a frame
+         * given TR is settled from the journal and TCS. */
+        tx_recover(&b);
         logf_(&b, "controller already enabled: kept as it is, RX FIFO %s, TX buffer %s",
               (sja_rd(&b.dev, SJA_SR) & SJA_SR_RBS) ? "has frames" : "empty",
               (sja_rd(&b.dev, SJA_SR) & SJA_SR_TBS) ? "free" : "busy");

@@ -39,7 +39,7 @@ static void line(FILE *out, unsigned unit, const struct phoenix_health *h)
     fprintf(out, "HEALTH unit=%u state=%s alarm=%u alarm_age_ms=%llu be_gen=%u fe_gen=%u tx_backlog=%u "
             "hw_stalls=%llu stall_starts=%u esc_resets=%llu esc_win=%u esc_rx_lost=%llu alarms=%llu "
             "core_resets=%llu rx=%llu tx=%llu rx_lost=%llu rx_resumed=%llu tx_recovered_tok=%llu tx_resent=%llu "
-            "tx_errors=%llu poison_rx=%llu poison_tx=%llu poison_flush=%llu overruns=%llu hb_fail=%llu\n",
+            "tx_errors=%llu poison_rx=%llu poison_tx=%llu poison_flush=%llu overruns=%llu hb_fail=%llu fe_ring_errors=%llu\n",
             unit, h->be_state < 3 ? st[h->be_state] : "?", h->alarm, (unsigned long long)h->alarm_age_ms,
             h->be_generation, h->fe_generation, h->tx_backlog, (unsigned long long)h->hw_stalls, h->stall_starts,
             (unsigned long long)h->esc_resets, h->esc_win_count, (unsigned long long)h->esc_rx_lost,
@@ -47,7 +47,8 @@ static void line(FILE *out, unsigned unit, const struct phoenix_health *h)
             (unsigned long long)h->tx, (unsigned long long)h->rx_lost, (unsigned long long)h->rx_resumed,
             (unsigned long long)h->tx_recovered_tok, (unsigned long long)h->tx_resent,
             (unsigned long long)h->tx_errors, (unsigned long long)h->poison_rx, (unsigned long long)h->poison_tx,
-            (unsigned long long)h->poison_flush, (unsigned long long)h->overruns, (unsigned long long)h->hb_fail);
+            (unsigned long long)h->poison_flush, (unsigned long long)h->overruns, (unsigned long long)h->hb_fail,
+            (unsigned long long)h->fe_ring_errors);
     fflush(out);
 }
 

@@ -130,7 +130,8 @@ missing test we know how to write reliably.
 
 ### What this does and does not show
 - The tests fail when the recovery code is wrong in most of the ways an engineer might get it wrong:
-  26 of 30 bugs in each of two rounds, written by two models that had read the code and were asked to slip them past the tests.
+  on first contact 22 of 30 (round 1) and 24 of 30 (round 2), written by two models that had read the code and were asked to
+  slip them past the tests; 26 of 30 in each round after closing the gaps the mutants showed (so 26 is not an out-of-sample score).
 - The models found four real gaps in our tests (round 1: front-end crash windows, ladder timing;
   round 2: a kill inside the very first frame, heartbeats while parked). All are closed, and the new
   checks pass on the real code.

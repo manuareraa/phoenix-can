@@ -1,13 +1,15 @@
 # Build on the Linux build host after: source ~/qnx800/qnxsdp-env.sh
 CC      = qcc
 ARCH   ?= x86_64
-# FAULT=1 (default): compile in the test-only fault hooks (PHOENIX_CRASH/HANG/POISON_ID). FAULT=0: a build without them.
+# FAULT=1 (default): compile in the test-only fault hooks (PHOENIX_CRASH/HANG/POISON_ID); the test
+# scripts need them. FAULT=0 or "make release": a build without them (build/<arch>-release), the one to
+# deploy. With the hooks out, those variables do nothing.
 FAULT  ?= 1
 CFLAGS  = -Vgcc_nto$(ARCH) -Wall -Wextra -O2 -g -Iinclude $(if $(filter 1,$(FAULT)),-DPH_FAULT_HOOKS) $(EXTRA)
 OUT    ?= build/$(ARCH)
 HW      = src/ctucan_hw.c include/ctucan_hw.h include/ctucan_regs.h
 
-all: $(OUT)/phoenix-fe $(OUT)/phoenix-be $(OUT)/phoenix-be-sja $(OUT)/ctucan-mono $(OUT)/phoenix-sup $(OUT)/phoenix-ham $(OUT)/phoenix-harness $(OUT)/phoenix-fuzz $(OUT)/ctucan-probe $(OUT)/ctucan-loopback $(OUT)/ctucan-diag $(OUT)/ctucan-stress $(OUT)/ctucan-rxptr $(OUT)/phx-hog $(OUT)/phoenix-stat $(OUT)/ctucan-wedge $(OUT)/rs-be $(OUT)/rs-client
+all: $(OUT)/phoenix-fe $(OUT)/phoenix-be $(OUT)/phoenix-be-sja $(OUT)/ctucan-mono $(OUT)/phoenix-sup $(OUT)/phoenix-ham $(OUT)/phoenix-harness $(OUT)/phoenix-fuzz $(OUT)/phoenix-scribble $(OUT)/ctucan-probe $(OUT)/ctucan-loopback $(OUT)/ctucan-diag $(OUT)/ctucan-stress $(OUT)/ctucan-rxptr $(OUT)/phx-hog $(OUT)/phoenix-stat $(OUT)/ctucan-wedge $(OUT)/rs-be $(OUT)/rs-client
 
 $(OUT)/ctucan-probe: tools/ctucan-probe.c
 	@mkdir -p $(OUT)
@@ -20,7 +22,10 @@ $(OUT)/ctucan-loopback: tools/ctucan-loopback.c $(HW)
 clean:
 	rm -rf build
 
-.PHONY: all clean codelab
+.PHONY: all clean codelab release
+
+release:
+	$(MAKE) FAULT=0 OUT=build/$(ARCH)-release all
 
 $(OUT)/ctucan-diag: tools/ctucan-diag.c $(HW)
 	@mkdir -p $(OUT)
@@ -69,6 +74,11 @@ $(OUT)/phoenix-ham: tools/phoenix-ham.c
 $(OUT)/phoenix-fuzz: tools/phoenix-fuzz.c src/phoenix_shm.c include/phoenix_shm.h
 	@mkdir -p $(OUT)
 	$(CC) $(CFLAGS) -o $@ tools/phoenix-fuzz.c src/phoenix_shm.c
+
+# Test only: writes impossible values into the back-end part (scripts/corrupt.sh).
+$(OUT)/phoenix-scribble: tools/phoenix-scribble.c src/phoenix_shm.c include/phoenix_shm.h
+	@mkdir -p $(OUT)
+	$(CC) $(CFLAGS) -o $@ tools/phoenix-scribble.c src/phoenix_shm.c
 
 $(OUT)/phx-hog: tools/phx-hog.c
 	@mkdir -p $(OUT)

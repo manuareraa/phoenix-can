@@ -27,7 +27,7 @@ field(){ echo "$1" | grep -oE "(^| )$2=[0-9]+" | head -1 | cut -d= -f2; }
 
 step "start: fresh shared memory on both units; unit 0's back end dies after every first word pop"
 stop_all
-vm "cd /tmp; sudo rm -f /dev/shmem/phoenix-can0 /dev/shmem/phoenix-can1
+vm "cd /tmp; sudo rm -f /dev/shmem/phoenix-can0* /dev/shmem/phoenix-can1*
     sudo sh -c './phoenix-fe -c -u0 >/tmp/fe0.log 2>&1 & ./phoenix-fe -c -u1 >/tmp/fe1.log 2>&1 &'; sleep 0.5
     sudo sh -c 'PHOENIX_CRASH=rx_after_pop:1 ./phoenix-sup -n 1000 -- /tmp/phoenix-be -u0 -c0 >/tmp/be0.log 2>&1 & ./phoenix-sup -- /tmp/phoenix-be -u1 -c1 >/tmp/be1.log 2>&1 &'; sleep 1"
 step "send f1..f5 from unit 1, 0.5 s apart (each frame takes several back-end deaths to read)"

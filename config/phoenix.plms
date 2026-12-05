@@ -7,6 +7,10 @@
 //                                                                start the front end themselves)
 // -m 10: the watchdog thread checks heartbeats every 10 ms (default 100).
 //
+// Paths: every binary and log path under /tmp below is the test layout (the test scripts copy
+// everything to /tmp on the QEMU target). A deployment would put the binaries in e.g. /usr/sbin
+// (or /system/bin, as scripts/boot-image.sh does) and the logs under /var/log.
+//
 // What plms does for us:
 //  * back end dies (crash, kill -9, live update): restart it at once, forever. It recovers its
 //    state from /phoenix-can0 and the controller without a reset; clients see nothing.
@@ -23,7 +27,7 @@ component "fe" {
         command = "/tmp/phoenix-fe"
         args = "-u0"                // NOT -c: a restart must reuse /phoenix-can0 (queued frames,
                                     // mailboxes); -c would wipe it on every restart. Callers remove
-                                    // /dev/shmem/phoenix-can0 before the first start for a clean run.
+                                    // /dev/shmem/phoenix-can0* (three objects) before the first start for a clean run.
         stype = "phx_fe_t"          // security policy type (config/phoenix-secpol.txt): no hardware abilities
         options = ["PATHNAME"]
         stderr = "/tmp/fe0.log:a"

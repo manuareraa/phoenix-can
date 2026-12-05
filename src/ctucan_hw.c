@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <stdint.h>
 #include <sys/neutrino.h>
 #include "ctucan_regs.h"
 #include "ctucan_hw.h"
@@ -45,7 +46,7 @@ int ctu_open_flags(struct ctu_dev *d, int attach_flags)
      * it; libpci appears to reach PCI config space with port I/O [I]. So privity is needed for the
      * PCI set-up only: phoenix-be gives it up for good once set up (be_drop_priv). */
 #ifndef PH_NO_IOPRIV   /* -DPH_NO_IOPRIV: test build without I/O privity (shows the libpci fault) */
-    if (ThreadCtl(_NTO_TCTL_IO, 0) == -1) { perror("ctu: ThreadCtl(IO)"); goto fail; }
+    if (ThreadCtl(_NTO_TCTL_IO_LEVEL, (void *)(uintptr_t)_NTO_IO_LEVEL_1) == -1) { perror("ctu: ThreadCtl(IO)"); goto fail; }
 #endif
 
     pci_ba_t ba[6];

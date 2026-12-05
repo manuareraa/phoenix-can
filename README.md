@@ -1,13 +1,42 @@
 # Phoenix CAN
 
-A CAN FD driver for **QNX 8.0** whose back end survives its own crashes and hangs with nothing lost
-or duplicated for its clients, and recovers from a stuck controller by resetting it.
+A CAN FD driver for **QNX 8.0** whose hardware half (the back end) can be swapped for a new binary
+under load, or hang, or be killed, and its unchanged clients see no error, no lost frame and no
+duplicate, with no reconnect code in the client. That is measured on QEMU 8.2.2, x86_64, when the
+back end dies or hangs; nothing has run on real hardware yet. A stuck controller is reset, then an
+alarm is raised.
 
-**Category fit (Low-level, QNX Driver Development Kit):** Phoenix implements the DDK's CAN client
-contract (`<sys/can_dcmd.h>` devctls on `/dev/canN/rx0` and `tx0`), so the SDP's stock `canctl`
-works unchanged. It replaces only the resource-manager half of the DDK's `libcan`, because that half
-runs in the same process as the hardware code and dies with it
+## First look in 10 minutes
+
+1. The claim is the paragraph above; its limits are in "Not claimed" at the end of this page.
+2. The results table just below (every raw log, and which ones fail on purpose:
+   [docs/results/README.md](docs/results/README.md)).
+3. The architecture diagram: [docs/architecture.svg](docs/architecture.svg) (also further down).
+4. Three things to look at:
+   - how a new back end recovers without resetting the controller:
+     [DESIGN.md › Recovery](docs/DESIGN.md#recovery-without-resetting-the-controller);
+   - the TLA+ model of that recovery, checked with TLC for small sizes:
+     [docs/FORMAL.md](docs/FORMAL.md);
+   - AI mutation testing, which checks that the tests catch realistic bugs:
+     [ai/README.md](ai/README.md).
+
+**Category fit (Low-level, QNX Driver Development Kit):** Phoenix keeps the DDK's CAN device paths
+(`/dev/canN/rx0` and `tx0`) and answers the subset of the `<sys/can_dcmd.h>` devctls that stock
+`canctl` uses, so the SDP's `canctl` works unchanged. It replaces only the resource-manager half of
+the DDK's `libcan`, because that half runs in the same process as the hardware code and dies with it
 ([why](docs/RUNNING.md#how-phoenix-fits-the-qnx-driver-development-kit)).
+
+**How it relates to the DDK CAN interface:** it is a subset, not the whole interface. The front end
+answers ten standard devctls (`READ_CANMSG_EXT`, `WRITE_CANMSG_EXT`, the raw RX/TX ones,
+`GET_MID`/`SET_MID`, `GET_INFO`, `GET_STATS`, `ERROR`) plus its own private ones, and has no
+`read()`/`write()`/`io_notify` handlers; `SET_MID` is stored but not used as an RX filter.
+A client that needs more than that will not work unchanged.
+
+**Who it is for [I]:** the two strongest uses are live update of the driver under load and
+recovery from a hung driver, both with no reconnect logic in the client. Realistic users: builders
+of gateways and telematics units on QNX x86, HIL and bench rigs, and diagnostics or flashing
+sessions, where a dropped frame costs a failed session rather than one late signal. We found no
+field report of a CAN driver process crashing in production ([IMPACT.md](docs/IMPACT.md)).
 
 **What's new compared with QPLMS or HAM alone:** they restart a crashed driver. HAM's client
 recovery library (`ha_attach`, `ha_ReConnectAttach`) lets each client reconnect and rebuild its own
@@ -25,7 +54,7 @@ to a controller reset and then raises an alarm through QPLMS.
 One run, `docs/results/compare-20261204-160010.log`: CAN FD 64-byte frames, 20000 each way at
 2500/s, 40 kills scheduled (36 landed on each baseline, 37 on Phoenix). Five more runs on the final
 code (`compare-20261205-101835.log` to `-102310.log`, 34 or 35 kills landed in each): restart-at-start lost
-603–639 RX frames, keep-as-is lost 153–879 with 348–1248 garbage frames, Phoenix 0 every time.
+603–639 RX frames, keep-as-is lost 153–879 with 348–1247 garbage frames, Phoenix 0 every time.
 Other runs, HAM and our own supervisor give the same picture: [DESIGN.md › Results](docs/DESIGN.md#results-qemu-822-vm-scriptscomparesh-2026-12-04).
 
 Also measured, each with a negative control that fails:
@@ -40,7 +69,8 @@ Also measured, each with a negative control that fails:
   health component FAULT, RX keeps flowing, and an operator clear brings TX back.
 - **Least privilege** (QNX security policy): the front end has no hardware access at all, and the back
   end drops its own after set-up. **Live update** of the back end under load, 0 lost.
-  **Kernel trace:** kill → serving in 2.3–13.7 ms (160 kills at 500 frames/s); the same with the
+  **Kernel-trace timing** (kernel timestamps on an emulated CPU, not target timing): kill → serving
+  in 2.3–13.7 ms (160 kills at 500 frames/s); the same with the
   back end at SCHED_FIFO 20 and memory locked, under the policy (3.1–4.1 ms). With idle CPUs at
   100 frames/s it is slower (median 11.5 ms, worst 42.7 ms), and the trace shows why: the kernel
   takes longer to tear down the dead process.
@@ -48,20 +78,36 @@ Also measured, each with a negative control that fails:
   process, a second back end waits, already set up, on a robust mutex in the shared memory and takes
   over when the serving one dies, without a new process. Median kill → serving 0.9 to 5.4 ms
   against 10.5 to 17.4 ms for a plain restart in the same run (seven runs, 0 lost; 1.9 to 16 times
-  faster); a better worst case is not claimed.
+  faster). The test's pass rule was changed from "2x faster" to "median lower" after a 1.9x run
+  ([docs/results/README.md](docs/results/README.md)). A better worst case is not claimed.
 - **A second controller:** `phoenix-be-sja` drives an SJA1000 (classic CAN, port I/O, QEMU
   `kvaser_pci`) behind the same front end, clients and harness. Its exactly-once uses no device
-  query: a 2-instruction section with interrupts off. In three runs (240 crash-point
-  deaths, 90 random kills) no frame was lost or duplicated by a kill; one run lost one frame to a
-  counted FIFO overrun during an emulator stall. The same kills without interrupts-off went wrong
-  22 times ([docs/SJA1000.md](docs/SJA1000.md)). QEMU only.
+  query: a 2-instruction section with interrupts off, and a TX frame counts as sent only when the
+  chip reports the transmission complete. In four runs (340 crash-point deaths, 120 random kills)
+  no frame was lost or duplicated by a kill; one run lost one frame to a
+  counted FIFO overrun, cause not proven [I]: an emulator stall, or the test build's 2 ms widened
+  window with interrupts off. The same kills without interrupts-off went wrong 28 times in 120.
+  This held on the tested configuration (one 4-vCPU KVM guest) and rests on kernel behaviour QNX
+  does not document [I] ([docs/SJA1000.md](docs/SJA1000.md)). QEMU only.
 - **Do the tests catch real bugs?** An AI model read the recovery code and wrote 30 realistic bugs;
-  the suite caught 22. Two of the misses showed real gaps in our tests, now closed: **26 of 30**
-  caught. A second round by a stronger model, 30 new bugs: 24 caught, two more real gaps found and
-  closed, **26 of 30**; the other 4 make no difference on x86 or in any reachable case, each argued
-  ([ai/README.md](ai/README.md)). The AI tests the tests; it is not in the driver.
+  the suite caught **22 of 30** on first contact. A second round by a stronger model, 30 new bugs:
+  **24 of 30**. The misses showed four real gaps in our tests (two per round), now closed, so
+  **26 of 30** in each round after closing the gaps the mutants showed (not an out-of-sample score).
+  The other 4 per round make no difference on x86 or in any reachable case, each argued
+  ([ai/README.md](ai/README.md)).
+- **Model-checked recovery:** a hand-written TLA+ model of the recovery, checked with TLC for small
+  sizes (up to 4 frames, 3 back-end and 2 front-end kills): 36 of 36 models give the expected result
+  (`docs/results/tla-20261205-165622.log`), controls and AI mutants are rejected, and it found two
+  real bugs on the Arm path, both fixed in C. Not a proof, and not a check of the C code itself
+  ([docs/FORMAL.md](docs/FORMAL.md)).
 - **Boot image:** `scripts/boot-image.sh` builds a fresh QNX 8.0 image with `mkqnximage` in which
   QPLMS starts Phoenix at boot. Nothing is copied or started by hand.
+
+**AI in development:** AI is used to test the tests, and it is not in the driver. Two Claude models
+(Sonnet in round 1, Opus in round 2) were given the recovery code and asked to write small,
+realistic bugs that slip past the tests. Each bug is one edit, applied mechanically to a fresh copy,
+built, and run through the real suite on QNX 8.0. The prompt, the models' raw answers and every
+per-mutant log are committed, so the run repeats with no AI access ([ai/README.md](ai/README.md)).
 
 ![Phoenix CAN architecture: clients, phoenix-fe resource manager, shared memory, phoenix-be restarted by QPLMS, CTU CAN FD controller not reset](docs/architecture.svg)
 
@@ -83,13 +129,20 @@ with Phoenix as the worked example. `scripts/template.sh` kills it at every cras
 
 **Not claimed:** anything on real silicon (every number here is from QEMU 8.2.2's CTU CAN FD model); real-bus timing; bus-off; a front-end crash being invisible (clients see it);
 exactly-once RX off x86; RX frames sent while the controller is being reset (the reset rung accepts
-that loss, and E2E flags it); any safety certification ([what that would need](docs/SAFETY.md)). Restartable drivers are an old idea (MINIX 3,
-Nooks). What Phoenix adds is keeping the controller's own state across the restart on QNX, measured
+that loss, and E2E flags it); behaviour on a real bus when nobody ACKs a frame [I, not tested]: the
+controller retries that frame forever, the TX watchdog then restarts the back end in a loop, and the
+ladder ends in a controller reset and an alarm for what is a normal bus condition (QEMU always ACKs);
+any safety certification ([what that would need](docs/SAFETY.md)). Restartable drivers are an old idea (MINIX 3;
+Nooks/shadow drivers; CuriOS, David et al., OSDI 2008, which keeps client state outside the
+restartable server,
+<https://www.usenix.org/legacy/events/osdi08/tech/full_papers/david/david_html/paper.html>;
+user-level restartable drivers on seL4 [?], see [IMPACT.md](docs/IMPACT.md#7-prior-art-we-build-on)). What Phoenix adds is keeping the controller's own state across the restart on QNX, measured
 frame by frame. Full list: [DESIGN.md › Not claimed](docs/DESIGN.md#not-claimed).
 
 Docs: [DESIGN.md](docs/DESIGN.md) (design and every result) · [RUNNING.md](docs/RUNNING.md) (set-up,
 tests, QNX evidence) · [CODELAB.md](docs/CODELAB.md) (make your own driver restartable) ·
 [SAFETY.md](docs/SAFETY.md) (fault model, measured recovery times, freedom from interference; no certification) ·
+[FORMAL.md](docs/FORMAL.md) (TLA+ model of the recovery) · [SJA1000.md](docs/SJA1000.md) (second controller) ·
 [IMPACT.md](docs/IMPACT.md) (why it matters, sources) ·
 [MCP2518FD.md](docs/MCP2518FD.md) (planned Raspberry Pi 5 back end, untested).
 

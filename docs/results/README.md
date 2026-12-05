@@ -12,7 +12,7 @@ purpose, and some are earlier runs that a later fix superseded. This page says w
 | `compare-20261204-160010.log` | baseline vs Phoenix, the README table | README, DESIGN › Results |
 | `compare-20261204-101834.log` | latency with no kills (`-k 0`) | DESIGN › Results |
 | `crashpoints-20261204-102715.log` | 7 exact crash windows + the 836-kill random campaign | README, DESIGN, SAFETY |
-| `trace-20261204-150625.log`, `trace-20261204-152739.log`, `trace-20261205-052206.log` | kernel trace, kill → serving at 500 frames/s, idle and loaded (2.3–11.6 ms over 120 kills) | README, DESIGN, SAFETY |
+| `trace-20261204-150625.log`, `trace-20261204-152739.log`, `trace-20261205-052206.log` | kernel trace, kill → serving at 500 frames/s, idle and loaded (runs 1–3; with run 5, `trace-20261205-101528.log`, it is 2.3–13.7 ms over 160 kills: 8 runs × 20) | README, DESIGN, SAFETY |
 | `trace-20261205-060141.log` | kernel trace at 100 frames/s with idle CPUs: median 11.5 ms, worst 42.7 ms | README, DESIGN › Kernel trace |
 | `hang-20261204-153128.log` | hang caught by the QPLMS heartbeat | DESIGN, SAFETY |
 | `wedge-20261204-162931.log` | escalation ladder (cases A, B, C) | README, DESIGN, SAFETY |

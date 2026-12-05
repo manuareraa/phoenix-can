@@ -13,8 +13,10 @@ spreading to the other.
 
 **Spatial (memory):**
 - `phoenix-fe` and `phoenix-be` are separate processes with separate address spaces. A wild pointer
-  in one can't write to the other's private memory. It **can** write to the one object both map
-  read-write, the shared state below, which is why each side treats that object as untrusted.
+  in one can't write to the other's private memory. Since 2026-12-05 neither can write the other's
+  shared state either: each half's state is its own object, mapped read-only by the other side
+  (opened `O_RDONLY`, so `mprotect` can't undo it). The only object both write is the one holding
+  the two semaphores. What each side reads from the other is still treated as untrusted (below).
 - Under [`config/phoenix-secpol.txt`](../config/phoenix-secpol.txt) the front end's type `phx_fe_t`
   has no hardware ability at all: no I/O privity, no interrupts, no physical memory. A bug in its
   client-message parsing can't reach the controller. The back end drops its own hardware abilities
@@ -23,19 +25,21 @@ spreading to the other.
 - The front end checks every client message: data length clamped to 64, and the declared size
   clamped to the size actually received (a bug the fuzzer review found).
 
-**The one shared channel is the shared-memory object** `/phoenix-can<N>` (mode 0600, created by the
-front end). Each side reads what the other writes, so each must treat it as untrusted:
+**The shared channel is three shared-memory objects** (mode 0600, created by the front end):
+`/phoenix-can<N>` (front end writes, back end reads), `/phoenix-can<N>.be` (back end writes, front
+end reads) and `/phoenix-can<N>.sync` (the semaphores) ([DESIGN.md › Shared memory](DESIGN.md#shared-memory)).
+Each side reads what the other writes, so each must treat it as untrusted:
 
 | direction | what is read | how it is bounded |
 |---|---|---|
 | front end → back end | TX frames | the back end maps the length through the DLC table (at most 64 bytes); ring indices are taken modulo the ring size |
-| back end → front end | RX frames, client queue | the front end clamps the frame length to 64 before copying it into a client message (added while writing this page); ring indices are taken modulo the ring size |
+| back end → front end | RX frames | the front end refuses an `rx_head` more than one ring ahead of `rx_tail` and a slot with the wrong sequence number (counted in `fe_ring_errors`, RX paused, TX goes on); it clamps the frame length to 64 before copying it into a client message. The client queue is in the front end's own object now, out of the back end's reach. `scripts/corrupt.sh` tests this |
 | back end → front end | counters, health | copied as numbers; a wrong value gives a wrong report, not a memory fault |
 
 **Gaps (not closed):**
 - The fuzzer ([DESIGN.md › Fuzzing](DESIGN.md#fuzzing-the-front-end-scriptsfuzzsh-toolsphoenix-fuzzc))
-  attacks the client devctl path, **not** the shared-memory contents. A shared-memory fuzzer is the
-  next test to write.
+  attacks the client devctl path. For the shared memory there are only three hand-written bad
+  values (`scripts/corrupt.sh`), not a fuzzer. Random writes into the back-end part are still untested.
 - A back end that is corrupting memory can still hand the front end wrong frame contents or a wrong
   sequence position. Phoenix can't tell a wrong payload from a right one. That is the job of
   end-to-end protection in the application (a counter plus CRC per message, as in AUTOSAR E2E). The
