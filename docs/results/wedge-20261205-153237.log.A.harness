@@ -1,0 +1,21 @@
+ctucan-wedge: core 0 TX_PRIORITY 0x1111 -> 0x0 (TX_STATUS 0x8884) one-shot
+phoenix-harness: mode phoenix, 4000 frames each way at 500/s (FD 64 bytes), 0 kills every 800 ms after 500 ms
+kills delivered: 0
+run ids 0x133/0x233; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 4000 of 4000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+backend: restarts during run 2, generation 3, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 1, overruns 0, core_resets 2, last recovery 3.467 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT rx mode=phoenix sent=4000 delivered=4000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT tx mode=phoenix sent=4000 delivered=4000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+LATENCY rx normal n=4000 min_us=497.1 p50_us=680.9 p99_us=976.6 p999_us=10640.4 max_us=17623.3 mean_us=724.1 sd_us=618.0
+LATENCY tx normal n=4000 min_us=1006.8 p50_us=1475.8 p99_us=2369781.4 p999_us=2432113.9 max_us=2439033.4 mean_us=434762.7 sd_us=718131.7
+E2E rx max_delta=2 checked=4000 ok=4000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=4000 ok=4000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=4000 on_time=3995 late=5 lost=0 on_time_pct=99.875
+ONTIME tx deadline_ms=10 sent=4000 on_time=2581 late=1419 lost=0 on_time_pct=64.525
+ACTUATOR rx period_ms=2.00 fresh=4000 max_fresh_gap_ms=22.39 trips t15=2 t20=1 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP rx gap_ms=22.39 from_seq=2802 to_seq=2803 at_ms=5604.82 since_kill_ms=-1.00 rel_ms=21.73 wr_ms=-1.00
+ACTUATOR tx period_ms=2.00 fresh=4000 max_fresh_gap_ms=2439.53 trips t15=1 t20=1 t25=1 t30=1 t40=1 t50=1 t100=1 kills=0
+ACTGAP tx gap_ms=2439.53 from_seq=1390 to_seq=1391 at_ms=2781.51 since_kill_ms=-1.00 rel_ms=0.49 wr_ms=1.50

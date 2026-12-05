@@ -1,0 +1,21 @@
+phoenix-harness: mode phoenix, 12000 frames each way at 500/s (FD 64 bytes), 0 kills every 800 ms after 500 ms
+note: client TX did not finish (driver did not come back); counted as lost
+kills delivered: 0
+run ids 0x16d/0x26d; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 12000 of 12000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+backend: restarts during run 8, generation 9, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 3, overruns 0, core_resets 4, last recovery 0.587 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT rx mode=phoenix sent=12000 delivered=11999 lost=1 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT tx mode=phoenix sent=12000 delivered=2 lost=11998 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+LATENCY rx normal n=11999 min_us=484.3 p50_us=679.9 p99_us=1333.8 p999_us=9742.1 max_us=18678.6 mean_us=738.0 sd_us=599.8
+LATENCY tx normal n=2 min_us=7409940.1 p50_us=7409940.1 p99_us=7409940.1 p999_us=7409940.1 max_us=7411593.9 mean_us=7410767.0 sd_us=826.9
+E2E rx max_delta=2 checked=11999 ok=11998 ok_some_lost=1 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=2 ok=2 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=12000 on_time=11987 late=12 lost=1 on_time_pct=99.892
+ONTIME tx deadline_ms=10 sent=12000 on_time=0 late=2 lost=11998 on_time_pct=0.000
+ACTUATOR rx period_ms=2.00 fresh=11999 max_fresh_gap_ms=19.98 trips t15=4 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP rx gap_ms=19.98 from_seq=7135 to_seq=7136 at_ms=14270.70 since_kill_ms=-1.00 rel_ms=1.30 wr_ms=-1.00
+ACTUATOR tx period_ms=2.00 fresh=2 max_fresh_gap_ms=0.35 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP tx gap_ms=0.35 from_seq=0 to_seq=1 at_ms=7411.59 since_kill_ms=-1.00 rel_ms=-7409.59 wr_ms=-7408.75

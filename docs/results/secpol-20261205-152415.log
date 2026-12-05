@@ -1,0 +1,187 @@
+
+=== [2026-12-05 15:24:15] log ~areraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/logs/secpol-20261205-152415.log  target qnxuser@192.168.122.146  load: 3000 frames at 500/s each way, CAN FD 64 B, 8 kills per run
+
+=== [2026-12-05 15:24:15] build and compile the policy
+-rw-rw-r-- 1 manu manu 1008 Dec  5 15:24 ~areraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/build/phoenix-secpol.bin
+
+=== [2026-12-05 15:24:15] copy to the VM
+
+=== [2026-12-05 15:24:16] 1) push the policy and start secpolmonitor
+lrwxrwxrwx  1 root root 23 2026-12-05 15:24 /proc/boot/secpol.bin -> /tmp/phoenix-secpol.bin
+pushed
+policy id:796564b3
+PASS a policy is in force (policy id:796564b3)
+
+=== [2026-12-05 15:24:18] 2a) DENIAL: the back-end binary under the front end's type must not reach the hardware
+phoenix-can0 phoenix-can0.be phoenix-can0.sync 
+phoenix-be[1132208162] gen 0: QPLMS watchdog: NOT connected (No such file or directory): no hang detection (normal when not run by plms)
+ctu: ThreadCtl(IO): Operation not permitted
+phoenix-be: no CTU core 0
+rc=1
+secpolmonitor: error: ./phoenix-be (pid:1132208162) type phx_fe_t lacks ability IO(0) as root
+PASS 2a: phoenix-be under phx_fe_t is refused I/O privity and exits
+PASS 2a: secpolmonitor names the missing ability
+
+=== [2026-12-05 15:24:22] 2c) DENIAL: the serving type phx_be_run_t holds no hardware ability (a fresh back end under it cannot even set up)
+phoenix-be[1132261410] gen 0: QPLMS watchdog: NOT connected (No such file or directory): no hang detection (normal when not run by plms)
+ctu: ThreadCtl(IO): Operation not permitted
+phoenix-be: no CTU core 0
+rc=1
+secpolmonitor: error: ./phoenix-be (pid:1132261410) type phx_be_run_t lacks ability IO(0) as root
+PASS 2c: phoenix-be under phx_be_run_t is refused I/O privity and exits
+PASS 2c: secpolmonitor names the missing ability
+
+=== [2026-12-05 15:24:24] 2b) DENIAL: the front end may register /dev/can0/* only
+phoenix-fe: attach rx0: Permission denied
+ls: /dev/can1: No such file or directory
+secpolmonitor: error: ./phoenix-fe (pid:1132314659) of type phx_fe_t failed to attach to path /dev/can1/rx0: no rule
+PASS 2b: phoenix-fe -u1 under phx_fe_t cannot attach /dev/can1
+PASS 2b: secpolmonitor blames phx_fe_t for the /dev/can1 attach
+
+=== [2026-12-05 15:24:26] 3) QPLMS starts both processes under their types
+1132556324 phx_fe_t         tmp/phoenix-fe                                                                   
+1132556326 phx_be_run_t     tmp/phoenix-be                                                                   
+PASS 3: phoenix-fe runs as phx_fe_t and the serving phoenix-be as phx_be_run_t (started as phx_be_t)
+
+=== [2026-12-05 15:24:28] 3) load with 8 kills of the be (restarted by QPLMS under its type)
+phoenix-harness: mode phoenix, 3000 frames each way at 500/s (FD 64 bytes), 8 kills every 800 ms after 500 ms
+kills delivered: 7
+run ids 0x11a/0x21a; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 3000 of 3000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+backend: restarts during run 7, generation 8, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 0.437 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=9.02 gap_mean_ms=7.32 unknown=0
+RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=9.73 gap_mean_ms=7.29 unknown=0
+LATENCY rx normal n=2825 min_us=495.7 p50_us=651.9 p99_us=908.4 p999_us=2951.6 max_us=9478.4 mean_us=670.2 sd_us=243.9
+LATENCY rx after_kill n=175 min_us=533.2 p50_us=670.4 p99_us=6104.9 p999_us=7391.4 max_us=7688.6 mean_us=1097.7 sd_us=1308.3
+LATENCY tx normal n=2825 min_us=1051.8 p50_us=1366.5 p99_us=2871.1 p999_us=9185.6 max_us=11881.9 mean_us=1426.9 sd_us=547.9
+LATENCY tx after_kill n=175 min_us=1261.7 p50_us=1376.0 p99_us=6002.2 p999_us=7449.4 max_us=7483.5 mean_us=1749.7 sd_us=1144.1
+E2E rx max_delta=2 checked=3000 ok=3000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=3000 ok=3000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=3000 on_time=3000 late=0 lost=0 on_time_pct=100.000
+ONTIME tx deadline_ms=10 sent=3000 on_time=2998 late=2 lost=0 on_time_pct=99.933
+OUTAGE rx kills=7 kill_to_next_frame_ms median=6.85 max=8.86 period_ms=2.00
+OUTAGE tx kills=7 kill_to_next_frame_ms median=6.55 max=8.25 period_ms=2.00
+RESTART kills=7 kill_to_start_ms median=5.66 max=7.41 kill_to_serving_ms median=6.13 max=7.86
+ACTUATOR rx period_ms=2.00 fresh=3000 max_fresh_gap_ms=10.70 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=7
+ACTGAP rx gap_ms=10.70 from_seq=2980 to_seq=2981 at_ms=5960.78 since_kill_ms=659.88 rel_ms=1.23 wr_ms=-1.00
+ACTUATOR tx period_ms=2.00 fresh=3000 max_fresh_gap_ms=12.43 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=7
+ACTGAP tx gap_ms=12.43 from_seq=2979 to_seq=2980 at_ms=5959.45 since_kill_ms=658.56 rel_ms=0.55 wr_ms=11.75
+PASS 3 kill-be rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=9.02 gap_mean_ms=7.32 unknown=0)
+PASS 3 kill-be tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=9.73 gap_mean_ms=7.29 unknown=0)
+PASS 3 kill-be: QPLMS restarted the be for every kill (0 kill(s) found no process)
+
+=== [2026-12-05 15:24:38] 3) load with 8 kills of the fe (restarted by QPLMS under its type)
+phoenix-harness: mode phoenix, 3000 frames each way at 500/s (FD 64 bytes), 8 kills every 800 ms after 500 ms
+kills delivered: 7
+run ids 0x11b/0x21b; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 3000 of 3000 RX-test frames; peer RX overruns 0
+frontend: generation 8, queue overflows 0
+backend: restarts during run 0, generation 8, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 0.437 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=7 gap_max_ms=9.73 gap_mean_ms=6.49 unknown=0
+RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=1 corrupt=0 client_errors=7 gap_max_ms=11.39 gap_mean_ms=4.05 unknown=0
+LATENCY rx normal n=2825 min_us=480.2 p50_us=657.3 p99_us=912.7 p999_us=6879.7 max_us=18617.6 mean_us=682.2 sd_us=426.6
+LATENCY rx after_kill n=175 min_us=486.9 p50_us=680.6 p99_us=5667.8 p999_us=8138.3 max_us=8379.4 mean_us=994.1 sd_us=1136.7
+LATENCY tx normal n=2825 min_us=1061.2 p50_us=1458.2 p99_us=3855.2 p999_us=15571.0 max_us=20727.2 mean_us=1546.2 sd_us=881.0
+LATENCY tx after_kill n=175 min_us=1207.5 p50_us=1478.1 p99_us=9113.0 p999_us=9350.5 max_us=10913.5 mean_us=2147.5 sd_us=1706.7
+E2E rx max_delta=2 checked=3000 ok=3000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=3001 ok=3000 ok_some_lost=0 wrong_sequence=0 repeated=1 integrity_fail=0 faults=1 faults_per_kill=0.14
+ONTIME rx deadline_ms=10 sent=3000 on_time=2999 late=1 lost=0 on_time_pct=99.967
+ONTIME tx deadline_ms=10 sent=3000 on_time=2991 late=9 lost=0 on_time_pct=99.700
+OUTAGE rx kills=7 kill_to_next_frame_ms median=5.57 max=9.39 period_ms=2.00
+OUTAGE tx kills=7 kill_to_next_frame_ms median=0.52 max=9.88 period_ms=2.00
+ACTUATOR rx period_ms=2.00 fresh=3000 max_fresh_gap_ms=19.91 trips t15=1 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=7
+ACTGAP rx gap_ms=19.91 from_seq=2563 to_seq=2564 at_ms=5126.71 since_kill_ms=625.68 rel_ms=1.29 wr_ms=-1.00
+ACTUATOR tx period_ms=2.00 fresh=3000 max_fresh_gap_ms=21.25 trips t15=1 t20=1 t25=0 t30=0 t40=0 t50=0 t100=0 kills=7
+ACTGAP tx gap_ms=21.25 from_seq=2562 to_seq=2563 at_ms=5125.48 since_kill_ms=624.44 rel_ms=0.52 wr_ms=20.81
+PASS 3 kill-fe rx: 0 lost, 0 corrupt (RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=7 gap_max_ms=9.73 gap_mean_ms=6.49 unknown=0)
+PASS 3 kill-fe tx: 0 lost, 0 corrupt (RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=1 corrupt=0 client_errors=7 gap_max_ms=11.39 gap_mean_ms=4.05 unknown=0)
+PASS 3 kill-fe: clients saw the front-end crashes (client_errors rx+tx = 14)
+PASS 3 kill-fe: QPLMS restarted the fe for every kill (0 kill(s) found no process)
+PASS 3: the restarted processes kept their types
+
+=== [2026-12-05 15:24:44] 3) a back-end hang under the policy: the QPLMS heartbeat still works for a typed process
+phoenix-harness: mode phoenix, 3000 frames each way at 250/s (FD 64 bytes), 0 kills every 800 ms after 500 ms
+kills delivered: 0
+run ids 0x11c/0x21c; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 3000 of 3000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+backend: restarts during run 2, generation 3, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 2, overruns 0, core_resets 1, last recovery 0.355 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+LATENCY rx normal n=3000 min_us=538.3 p50_us=697.5 p99_us=915.3 p999_us=2916.8 max_us=7159.1 mean_us=709.7 sd_us=167.2
+LATENCY tx normal n=3000 min_us=1138.2 p50_us=1276.0 p99_us=171637.6 p999_us=223639.3 max_us=231064.4 mean_us=5930.0 sd_us=26174.4
+E2E rx max_delta=2 checked=3000 ok=3000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=3000 ok=3000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=3000 on_time=3000 late=0 lost=0 on_time_pct=100.000
+ONTIME tx deadline_ms=10 sent=3000 on_time=2882 late=118 lost=0 on_time_pct=96.067
+ACTUATOR rx period_ms=4.00 fresh=3000 max_fresh_gap_ms=11.04 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP rx gap_ms=11.04 from_seq=1707 to_seq=1708 at_ms=6828.73 since_kill_ms=-1.00 rel_ms=10.38 wr_ms=-1.00
+ACTUATOR tx period_ms=4.00 fresh=3000 max_fresh_gap_ms=233.79 trips t15=2 t20=2 t25=2 t30=2 t40=2 t50=2 t100=2 kills=0
+ACTGAP tx gap_ms=233.79 from_seq=1999 to_seq=2000 at_ms=7997.28 since_kill_ms=-1.00 rel_ms=2.72 wr_ms=3.59
+phoenix-be[1133006882]: TEST hanging at tx_after_journal (t=41727347.573 ms)
+phoenix-be[1133043750] gen 1: QPLMS watchdog: connected, heartbeat on
+phoenix-be[1133043750] gen 2: serving, software v1 (recovery took 0.440 ms; started t=41727568.607 ms, serving t=41727569.047 ms)
+phoenix-be[1133043750]: TEST hanging at tx_after_journal (t=41731347.585 ms)
+phoenix-be[1133047842] gen 2: QPLMS watchdog: connected, heartbeat on
+phoenix-be[1133047842] gen 3: serving, software v1 (recovery took 0.355 ms; started t=41731576.719 ms, serving t=41731577.074 ms)
+PASS 3 hang: heartbeat connected under phx_be_t (3) and every hang restarted (hangs=2 starts=3)
+PASS 3 least privilege: every typed back end switched to phx_be_run_t after set-up (3 of 3 starts)
+PASS 3 hang rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+PASS 3 hang tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+
+=== [2026-12-05 15:25:03] 4) what the Phoenix types used, and any denial, per secpolmonitor during step 3
+     11 info: tmp/phoenix-be type phx_be_t uses ability plms/comp_heartbeat as root
+     11 info: tmp/phoenix-be type phx_be_t uses ability SETTYPEID(3) (phx_be_run_t) as root
+     11 info: tmp/phoenix-be type phx_be_t uses ability MEM_PHYS(4273537024 - 4273602559) as root
+     11 info: tmp/phoenix-be type phx_be_t uses ability IO(0) as root
+     11 info: tmp/phoenix-be type phx_be_t uses ability INTERRUPT(10) as root
+      9 info: tmp/phoenix-fe type phx_fe_t uses ability PUBLIC_CHANNEL as root
+      9 info: tmp/phoenix-fe type phx_fe_t uses ability PATHSPACE as root
+      9 info: tmp/phoenix-fe of type phx_fe_t attached channel to path /dev/can0/tx0
+      9 info: tmp/phoenix-fe of type phx_fe_t attached channel to path /dev/can0/rx0
+      3 info: ./phoenix-harness type default uses ability CHANNEL_CONNECT(1) (phx_fe_t) as root
+      2 info: tmp/phoenix-stat type default uses ability CHANNEL_CONNECT(1) (phx_fe_t) as root
+      2 info: ./plms type default uses ability SETTYPEID(2) (phx_be_t) as root
+      2 info: ./plms type default uses ability SETTYPEID(1) (phx_fe_t) as root
+phoenix-be set-up (phx_be_t) used: INTERRUPT IO MEM_PHYS SETTYPEID 
+phoenix-be serving (phx_be_run_t) used: nothing
+MEM_PHYS ranges: MEM_PHYS(4273537024 - 4273602559) 
+PASS 4: no denial for phx_fe_t, phx_be_t or phx_be_run_t while Phoenix ran (none)
+PASS 4: phoenix-be used no hardware ability after the switch to phx_be_run_t (nothing)
+PASS 4: phoenix-be set-up used exactly the abilities IO, INTERRUPT, MEM_PHYS, SETTYPEID (INTERRUPT IO MEM_PHYS SETTYPEID )
+PASS 4: every MEM_PHYS use is inside the CTU BAR 0xfeb90000-0xfeb9ffff (yes)
+
+=== [2026-12-05 15:25:04] summary
+PASS a policy is in force (policy id:796564b3)
+PASS 2a: phoenix-be under phx_fe_t is refused I/O privity and exits
+PASS 2a: secpolmonitor names the missing ability
+PASS 2c: phoenix-be under phx_be_run_t is refused I/O privity and exits
+PASS 2c: secpolmonitor names the missing ability
+PASS 2b: phoenix-fe -u1 under phx_fe_t cannot attach /dev/can1
+PASS 2b: secpolmonitor blames phx_fe_t for the /dev/can1 attach
+PASS 3: phoenix-fe runs as phx_fe_t and the serving phoenix-be as phx_be_run_t (started as phx_be_t)
+PASS 3 kill-be rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=9.02 gap_mean_ms=7.32 unknown=0)
+PASS 3 kill-be tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=9.73 gap_mean_ms=7.29 unknown=0)
+PASS 3 kill-be: QPLMS restarted the be for every kill (0 kill(s) found no process)
+PASS 3 kill-fe rx: 0 lost, 0 corrupt (RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=7 gap_max_ms=9.73 gap_mean_ms=6.49 unknown=0)
+PASS 3 kill-fe tx: 0 lost, 0 corrupt (RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=1 corrupt=0 client_errors=7 gap_max_ms=11.39 gap_mean_ms=4.05 unknown=0)
+PASS 3 kill-fe: clients saw the front-end crashes (client_errors rx+tx = 14)
+PASS 3 kill-fe: QPLMS restarted the fe for every kill (0 kill(s) found no process)
+PASS 3: the restarted processes kept their types
+PASS 3 hang: heartbeat connected under phx_be_t (3) and every hang restarted (hangs=2 starts=3)
+PASS 3 least privilege: every typed back end switched to phx_be_run_t after set-up (3 of 3 starts)
+PASS 3 hang rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+PASS 3 hang tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+PASS 4: no denial for phx_fe_t, phx_be_t or phx_be_run_t while Phoenix ran (none)
+PASS 4: phoenix-be used no hardware ability after the switch to phx_be_run_t (nothing)
+PASS 4: phoenix-be set-up used exactly the abilities IO, INTERRUPT, MEM_PHYS, SETTYPEID (INTERRUPT IO MEM_PHYS SETTYPEID )
+PASS 4: every MEM_PHYS use is inside the CTU BAR 0xfeb90000-0xfeb9ffff (yes)
+
+=== [2026-12-05 15:25:04] RESULT secpol: 0 failure(s)

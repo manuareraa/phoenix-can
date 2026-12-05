@@ -31,6 +31,12 @@ purpose, and some are earlier runs that a later fix superseded. This page says w
 | `compare-20261205-101835.log` … `-102310.log` | five compare runs on the final code with the headline settings: Phoenix 0 lost in all, baselines lose frames | README |
 | `live-update-20261205-084557.log` … `-084653.log` (+ `.harness`) | 4 runs of live-update on unmutated code, run to check 3 mutation "kills" | ai/README |
 | `mutation/` | AI mutation testing: one `mutate-<time>.log` + `.tsv` per run, and a folder per run with every test's output for every mutant (`base/` = the unmutated code). `mutate-20261205-064333` is the full run (30 mutants); `084722` the live-update re-check; `085334` and `085631` the re-check against the new tests. `mutate-gen-*.log`: checking the model's answer (`115025` is the headless CLI call that failed: its login had expired; times in these three are IST, the rest UTC) | ai/README, DESIGN › Mutation testing |
+| `all-tests-20261205-152415.log` (with every `-20261205-` log from 15:24 to 15:35, which it ran) | full battery on 00d3174 (shm split, front-end ring checks, SJA1000 TX journal, fields signature): 18 of 18 suites pass, 0 failures | README, DESIGN, this page |
+| `standby-20261205-153055.log` | hot standby in that run: 40 of 40 takeovers, median kill → serving 8.45 ms standby against 15.39 ms plain restart, every frame delivered | DESIGN › Hot standby |
+| `corrupt-20261205-152937.log` | the front end refuses a corrupt back end (rx_head 2^40 ahead, a slot with the wrong sequence number, len 255 clamped to 64) and keeps running | DESIGN › Shared memory |
+| `wedge-20261205-153237.log`, `live-update-20261205-153408.log` | escalation ladder and live update on 00d3174 | DESIGN |
+| `sja1000-20261205-151733.log` | SJA1000 back end, fifth run, on the bounded-recovery code that went into 00d3174: every crash window clean, `tx_resent 0` | SJA1000 |
+| `secpol-20261205-152305.log`, `secpol-20261205-152415.log` | least privilege on 00d3174 (alone, then in the full battery), after the stale-shm fix to steps 2a/2c | DESIGN › Least privilege |
 
 ## Logs that fail on purpose or show a known limit
 
@@ -43,6 +49,10 @@ purpose, and some are earlier runs that a later fix superseded. This page says w
 | `all-tests-20261205-093107.log`, `standby-20261205-093724.log` | the full battery on the final code (8b66426): 15 of 16 pass. Standby missed one check: its median kill → serving was 5.39 ms against 10.46 ms plain, 1.9 times faster where the check wants 2. Every frame delivered, 40 of 40 takeovers. Three standby runs right after passed. The check was then changed to "standby median lower than plain in the same run" (see `standby-20261205-101656.log`). DESIGN › Hot standby |
 | `compare-*.log` | every compare log has losses in its baseline rows: the one-process drivers are the negative control |
 | `crashpoints-20261204-094446.log`, `102558`, `121052`, `122316` | MUTANT builds with recovery compiled out (each log says so on its first lines): the negative control, expected to lose frames |
+| `all-tests-20261205-143844.log`, `standby-20261205-143851.log`; `all-tests-20261205-144703.log`, `standby-20261205-144703.log` | standby took over 35 and 34 of 40 kills. The captured back-end log (`.be`) shows `serving lock: Invalid argument`: the timed mutex lock returned EINVAL right after its holder died (cause not known), and the back end treated it as fatal. It now retries (1 ms × 50); `standby-20261205-144955.log` and later: 40 of 40. DESIGN › Hot standby |
+| `all-tests-20261205-145256.log`, `wedge-20261205-150116.log`, `live-update-20261205-150248.log` | wedge: `phoenix-stat -c` re-armed before the back end had dropped the alarm, so the health went STARTED again; it now waits for the back end. live-update: a build with a 64-byte pad was accepted because the size check is page-rounded; the shared-memory header now carries a fields signature. DESIGN › Live update |
+| `all-tests-20261205-150611.log`, `secpol-20261205-150611.log` | 2a/2c ran against a shared memory object left by the previous build, which the new back end (rightly) refused before it asked for I/O privilege, so the IO denial never showed. The script now makes a fresh one first. |
+| `all-tests-20261205-143823.log` | aborted at once: VM_IP was not set |
 
 ## Earlier runs
 

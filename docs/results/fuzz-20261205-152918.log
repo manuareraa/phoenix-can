@@ -1,0 +1,24 @@
+=== [2026-12-05 15:29:18] log ~areraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/logs/fuzz-20261205-152918.log seed 1796484558 iterations 20000
+=== [2026-12-05 15:29:19] start: phoenix-fe -c (no supervisor, so a crash is visible), back end under phoenix-sup
+=== [2026-12-05 15:29:21] fuzz
+errno counts: EOK 21307, Interrupted function call 923, Resource temporarily unavailable 4770, Invalid argument 10242, Inappropriate I/O control operation 52697, other 0, opens failed 0
+FUZZ iterations=20000 seed=1796484558 fe_alive=1 fe_gen_change=0 be_gen_change=0 q_overflows=0
+fuzz_exit=0
+=== [2026-12-05 15:29:30] front end still serving? back-end deaths?
+phoenix-fe processes: 1
+back-end deaths: 0
+phoenix-fe[1148080158] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+=== [2026-12-05 15:29:31] traffic after fuzzing (must be exact)
+frontend: generation 1, queue overflows 0
+backend: restarts during run 0, generation 1, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 0.378 ms
+RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+=== [2026-12-05 15:29:37] summary
+FUZZ iterations=20000 seed=1796484558 fe_alive=1 fe_gen_change=0 be_gen_change=0 q_overflows=0
+fuzz_exit=0
+=== [2026-12-05 15:29:30] front end still serving? back-end deaths?
+phoenix-fe processes: 1
+back-end deaths: 0
+RESULT rx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT tx mode=phoenix sent=3000 delivered=3000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+=== [2026-12-05 15:29:37] RESULT fuzz: front ends 1, back-end deaths 0, 0 of 4 traffic line(s) inexact

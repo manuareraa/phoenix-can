@@ -1,0 +1,25 @@
+phoenix-harness: mode phoenix, 3900 frames each way at 100/s (classic 8 bytes), 40 kills every 900 ms after 1000 ms
+kills delivered: 40
+run ids 0x150/0x250; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 3900 of 3900 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+backend: restarts during run 40, generation 41, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 0.475 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT rx mode=phoenix sent=3900 delivered=3900 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=22.75 gap_mean_ms=16.03 unknown=0
+RESULT tx mode=phoenix sent=3900 delivered=3900 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=31.75 gap_mean_ms=22.45 unknown=0
+LATENCY rx normal n=3700 min_us=284.5 p50_us=402.3 p99_us=843.1 p999_us=10611.8 max_us=11466.7 mean_us=457.9 sd_us=588.4
+LATENCY rx after_kill n=200 min_us=309.3 p50_us=417.7 p99_us=9322.6 p999_us=12347.0 max_us=13128.5 mean_us=1608.0 sd_us=2785.3
+LATENCY tx normal n=3700 min_us=540.5 p50_us=1207.2 p99_us=9898.4 p999_us=19264.1 max_us=22956.4 mean_us=1438.4 sd_us=1648.1
+LATENCY tx after_kill n=200 min_us=1133.0 p50_us=1234.6 p99_us=10499.1 p999_us=12874.9 max_us=13081.2 mean_us=2346.1 sd_us=2607.8
+E2E rx max_delta=2 checked=3900 ok=3900 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=3900 ok=3900 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME rx deadline_ms=20 sent=3900 on_time=3900 late=0 lost=0 on_time_pct=100.000
+ONTIME tx deadline_ms=20 sent=3900 on_time=3897 late=3 lost=0 on_time_pct=99.923
+OUTAGE rx kills=40 kill_to_next_frame_ms median=16.35 max=21.97 period_ms=10.00
+OUTAGE tx kills=40 kill_to_next_frame_ms median=16.04 max=21.79 period_ms=10.00
+RESTART kills=40 kill_to_start_ms median=15.67 max=21.20 kill_to_serving_ms median=16.18 max=21.63
+ACTUATOR rx period_ms=10.00 fresh=3900 max_fresh_gap_ms=22.75 trips t15=46 t20=8 t25=0 t30=0 t40=0 t50=0 t100=0 kills=40
+ACTGAP rx gap_ms=22.75 from_seq=1540 to_seq=1541 at_ms=15400.38 since_kill_ms=-0.78 rel_ms=9.62 wr_ms=-1.00
+ACTUATOR tx period_ms=10.00 fresh=3900 max_fresh_gap_ms=31.75 trips t15=69 t20=34 t25=21 t30=2 t40=0 t50=0 t100=0 kills=40
+ACTGAP tx gap_ms=31.75 from_seq=1539 to_seq=1540 at_ms=15391.20 since_kill_ms=-9.96 rel_ms=8.80 wr_ms=9.97

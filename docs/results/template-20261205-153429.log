@@ -1,0 +1,79 @@
+
+=== [2026-12-05 15:34:29] log ~areraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/logs/template-20261205-153429.log  target qnxuser@192.168.122.146  6000 requests at 1500/s per case
+
+=== [2026-12-05 15:34:29] build and compile both policies
+
+=== [2026-12-05 15:34:29] copy to the VM
+
+=== [2026-12-05 15:34:30] push the template policy (types rs_be_t -> rs_be_run_t)
+pushed
+
+=== [2026-12-05 15:34:30] 0: no faults
+RESULT template sent=6000 done=6000 lost=0 duplicated=0 bad=0 unknown=0 restarts=0 rec_done=0 rec_reissued=0 rec_stale=0
+PASS 0: exactly once, no restarts (RESULT template sent=6000 done=6000 lost=0 duplicated=0 bad=0 unknown=0 restarts=0 rec_done=0 rec_reissued=0 rec_stale=0)
+
+=== [2026-12-05 15:34:37] crash window after_journal: SIGKILL at every 150th pass of each back end
+RESULT template sent=6000 done=6000 lost=0 duplicated=0 bad=0 unknown=0 restarts=40 rec_done=0 rec_reissued=40 rec_stale=0
+rs-be[1163632668] gen 39: serving after 0.754 ms; journal seq 5699: the device says it did not take effect: resent; security type switched to derived type "run", id 2; I/O privity held before, refused after
+rs-be[1163636764] gen 40: serving after 0.377 ms; journal seq 5849: the device says it did not take effect: resent; security type switched to derived type "run", id 2; I/O privity held before, refused after
+rs-be[1163640860] gen 41: serving after 0.652 ms; journal seq 5999: the device says it did not take effect: resent; security type switched to derived type "run", id 2; I/O privity held before, refused after
+PASS after_journal: exactly once across 40 restarts, recovery took the rec_reissued branch (RESULT template sent=6000 done=6000 lost=0 duplicated=0 bad=0 unknown=0 restarts=40 rec_done=0 rec_reissued=40 rec_stale=0)
+
+=== [2026-12-05 15:34:41] crash window after_issue: SIGKILL at every 150th pass of each back end
+RESULT template sent=6000 done=6000 lost=0 duplicated=0 bad=0 unknown=0 restarts=40 rec_done=40 rec_reissued=0 rec_stale=0
+rs-be[1164025884] gen 39: serving after 1.387 ms; journal seq 5699: the device says it took effect: counted, not resent; security type switched to derived type "run", id 2; I/O privity held before, refused after
+rs-be[1164029980] gen 40: serving after 0.632 ms; journal seq 5849: the device says it took effect: counted, not resent; security type switched to derived type "run", id 2; I/O privity held before, refused after
+rs-be[1164034076] gen 41: serving after 0.905 ms; journal seq 5999: the device says it took effect: counted, not resent; security type switched to derived type "run", id 2; I/O privity held before, refused after
+PASS after_issue: exactly once across 40 restarts, recovery took the rec_done branch (RESULT template sent=6000 done=6000 lost=0 duplicated=0 bad=0 unknown=0 restarts=40 rec_done=40 rec_reissued=0 rec_stale=0)
+
+=== [2026-12-05 15:34:48] crash window after_done: SIGKILL at every 150th pass of each back end
+RESULT template sent=6000 done=6000 lost=0 duplicated=0 bad=0 unknown=0 restarts=40 rec_done=0 rec_reissued=0 rec_stale=40
+rs-be[1164419100] gen 39: serving after 0.748 ms; journal seq 5699 already done; security type switched to derived type "run", id 2; I/O privity held before, refused after
+rs-be[1164423196] gen 40: serving after 1.391 ms; journal seq 5849 already done; security type switched to derived type "run", id 2; I/O privity held before, refused after
+rs-be[1164427292] gen 41: serving after 1.008 ms; journal seq 5999 already done; security type switched to derived type "run", id 2; I/O privity held before, refused after
+PASS after_done: exactly once across 40 restarts, recovery took the rec_stale branch (RESULT template sent=6000 done=6000 lost=0 duplicated=0 bad=0 unknown=0 restarts=40 rec_done=0 rec_reissued=0 rec_stale=40)
+
+=== [2026-12-05 15:34:54] 4: random kill -9 from outside
+RESULT template sent=6000 done=6000 lost=0 duplicated=0 bad=0 unknown=0 restarts=15 rec_done=8 rec_reissued=6 rec_stale=0
+PASS 4: exactly once across 15 outside kills, 14 of them inside a window that needed recovery (RESULT template sent=6000 done=6000 lost=0 duplicated=0 bad=0 unknown=0 restarts=15 rec_done=8 rec_reissued=6 rec_stale=0)
+
+=== [2026-12-05 15:35:01] 5: hang at every 400th pass (after_issue): the QPLMS heartbeat must catch it
+RESULT template sent=6000 done=6000 lost=0 duplicated=0 bad=0 unknown=0 restarts=15 rec_done=15 rec_reissued=0 rec_stale=0
+PASS 5: every hang caught and recovered, exactly once (RESULT template sent=6000 done=6000 lost=0 duplicated=0 bad=0 unknown=0 restarts=15 rec_done=15 rec_reissued=0 rec_stale=0)
+
+=== [2026-12-05 15:35:06] 6: NEGATIVE CONTROL: RS_NAIVE=1 + crash after_issue (resend without asking the device)
+RESULT template sent=6000 done=6000 lost=0 duplicated=40 bad=0 unknown=0 restarts=40 rec_done=0 rec_reissued=40 rec_stale=0
+PASS 6: without the device check the same crashes duplicate requests (duplicated=40)
+
+=== [2026-12-05 15:35:13] 7: least privilege
+PASS 7: all 156 back-end starts held I/O privity in set-up, switched to rs_be_run_t and then found it refused (156 of them)
+
+=== [2026-12-05 15:35:13] 8a: an object made by another build is refused once, not wiped
+rs-be[1165860893]: QPLMS heartbeat off (No such file or directory): normal when not run by plms
+rs: /rs-state0 is missing a valid header or was made by an incompatible build (needs layout v1, 18528 bytes); refusing to use or wipe it
+rc=1
+unchanged
+PASS 8a: rs-be refuses once, exits 1, leaves the object untouched
+
+=== [2026-12-05 15:35:15] 8b: an object whose creator never finished it (header zeroed) is waited for, then refused, not wiped
+rs-be[1165996061]: QPLMS heartbeat off (No such file or directory): normal when not run by plms
+rs-be: /rs-state0 still not initialised after 5 s
+rc=1
+unchanged
+PASS 8b: rs-be waits, says not initialised, exits 1, leaves the object untouched
+
+=== [2026-12-05 15:35:21] summary
+PASS 0: exactly once, no restarts (RESULT template sent=6000 done=6000 lost=0 duplicated=0 bad=0 unknown=0 restarts=0 rec_done=0 rec_reissued=0 rec_stale=0)
+PASS after_journal: exactly once across 40 restarts, recovery took the rec_reissued branch (RESULT template sent=6000 done=6000 lost=0 duplicated=0 bad=0 unknown=0 restarts=40 rec_done=0 rec_reissued=40 rec_stale=0)
+PASS after_issue: exactly once across 40 restarts, recovery took the rec_done branch (RESULT template sent=6000 done=6000 lost=0 duplicated=0 bad=0 unknown=0 restarts=40 rec_done=40 rec_reissued=0 rec_stale=0)
+PASS after_done: exactly once across 40 restarts, recovery took the rec_stale branch (RESULT template sent=6000 done=6000 lost=0 duplicated=0 bad=0 unknown=0 restarts=40 rec_done=0 rec_reissued=0 rec_stale=40)
+PASS 4: exactly once across 15 outside kills, 14 of them inside a window that needed recovery (RESULT template sent=6000 done=6000 lost=0 duplicated=0 bad=0 unknown=0 restarts=15 rec_done=8 rec_reissued=6 rec_stale=0)
+PASS 5: every hang caught and recovered, exactly once (RESULT template sent=6000 done=6000 lost=0 duplicated=0 bad=0 unknown=0 restarts=15 rec_done=15 rec_reissued=0 rec_stale=0)
+PASS 6: without the device check the same crashes duplicate requests (duplicated=40)
+PASS 7: all 156 back-end starts held I/O privity in set-up, switched to rs_be_run_t and then found it refused (156 of them)
+PASS 8a: rs-be refuses once, exits 1, leaves the object untouched
+PASS 8b: rs-be waits, says not initialised, exits 1, leaves the object untouched
+=== [2026-12-05 15:35:21] RESULT template: 0 failure(s)
+
+=== [2026-12-05 15:35:22] push Phoenix's policy back
+pushed

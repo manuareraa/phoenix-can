@@ -1,0 +1,163 @@
+
+=== [2026-12-05 15:25:05] log ~areraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/logs/trace-20261205-152505.log  target qnxuser@192.168.122.146  kills 20 every 600 ms  load 8000 frames at 500/s each way  trace 19 s
+
+=== [2026-12-05 15:25:05] build
+
+=== [2026-12-05 15:25:05] copy to the VM
+
+=== [2026-12-05 15:25:06] target facts
+CPU:X86_64 Release:8.0.0  FreeMem:3738MB/4095MB BootTime:Dec 05 03:49:23 UTC 2026
+QNX qnxqemu 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64
+procnto-smp-instr
+policy id:796564b3
+CPUs: 4
+config: /tmp/phoenix.plms (typed=1)
+
+=== [2026-12-05 15:25:07] run idle: config /tmp/phoenix.plms, CPU hogs: 0
+     pid tid name                         prio STATE          Blocked                     
+1134096417   1 tmp/phoenix-be                10r INTR                                       
+1134096417   2 tmp/phoenix-be                10r SEM            f800006ef770100c            
+1134096416 phx_fe_t         tmp/phoenix-fe                                                                   
+1134096417 phx_be_run_t     tmp/phoenix-be                                                                   
+phoenix-harness: mode phoenix, 8000 frames each way at 500/s (classic 8 bytes), 20 kills every 600 ms after 500 ms
+kills delivered: 20
+run ids 0x11d/0x21d; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 8000 of 8000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+backend: restarts during run 20, generation 21, rx_lost 0, rx_resumed 0, tx_recovered_tok 1, tx_resent 0, overruns 0, core_resets 1, last recovery 0.367 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT rx mode=phoenix sent=8000 delivered=8000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=23.39 gap_mean_ms=8.78 unknown=0
+RESULT tx mode=phoenix sent=8000 delivered=8000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=24.85 gap_mean_ms=9.36 unknown=0
+LATENCY rx normal n=7500 min_us=221.9 p50_us=406.3 p99_us=604.4 p999_us=2251.9 max_us=6798.9 mean_us=418.8 sd_us=154.9
+LATENCY rx after_kill n=500 min_us=260.8 p50_us=426.4 p99_us=8516.3 p999_us=19905.4 max_us=21826.9 mean_us=1054.8 sd_us=2104.6
+LATENCY tx normal n=7500 min_us=449.6 p50_us=992.0 p99_us=1208.2 p999_us=7613.3 max_us=23865.4 mean_us=1025.7 sd_us=474.2
+LATENCY tx after_kill n=500 min_us=578.8 p50_us=1008.5 p99_us=12504.9 p999_us=20189.4 max_us=21970.8 mean_us=1698.7 sd_us=2303.0
+E2E rx max_delta=2 checked=8000 ok=8000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=8000 ok=8000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=8000 on_time=7996 late=4 lost=0 on_time_pct=99.950
+ONTIME tx deadline_ms=10 sent=8000 on_time=7990 late=10 lost=0 on_time_pct=99.875
+OUTAGE rx kills=20 kill_to_next_frame_ms median=7.22 max=23.05 period_ms=2.00
+OUTAGE tx kills=20 kill_to_next_frame_ms median=6.79 max=23.09 period_ms=2.00
+RESTART kills=20 kill_to_start_ms median=6.30 max=22.46 kill_to_serving_ms median=6.77 max=22.88
+ACTUATOR rx period_ms=2.00 fresh=8000 max_fresh_gap_ms=23.39 trips t15=1 t20=1 t25=0 t30=0 t40=0 t50=0 t100=0 kills=20
+ACTGAP rx gap_ms=23.39 from_seq=5050 to_seq=5051 at_ms=10100.44 since_kill_ms=-0.34 rel_ms=1.57 wr_ms=-1.00
+ACTUATOR tx period_ms=2.00 fresh=8000 max_fresh_gap_ms=24.85 trips t15=1 t20=1 t25=0 t30=0 t40=0 t50=0 t100=0 kills=20
+ACTGAP tx gap_ms=24.85 from_seq=5049 to_seq=5050 at_ms=10099.02 since_kill_ms=-1.76 rel_ms=0.98 wr_ms=1.78
+-rw-r--r--  1 root root 18949641 2026-12-05 15:25 /tmp/phx-idle.kev
+  TRACE_CYCLES_PER_SEC:: 2918489705
+KILL victim=1134096417 destroyed_ms=0.973 created_ms=2.772 start_ms=6.523 serving_ms=7.024
+KILL victim=1134247965 destroyed_ms=1.099 created_ms=3.025 start_ms=6.643 serving_ms=7.002
+KILL victim=1134252061 destroyed_ms=0.718 created_ms=1.994 start_ms=6.151 serving_ms=6.573
+KILL victim=1134256157 destroyed_ms=1.247 created_ms=3.238 start_ms=5.929 serving_ms=6.242
+KILL victim=1134260253 destroyed_ms=1.028 created_ms=2.769 start_ms=8.040 serving_ms=8.477
+KILL victim=1134264349 destroyed_ms=0.825 created_ms=2.191 start_ms=6.007 serving_ms=6.431
+KILL victim=1134268445 destroyed_ms=0.961 created_ms=2.906 start_ms=6.135 serving_ms=6.588
+KILL victim=1134272541 destroyed_ms=1.001 created_ms=2.720 start_ms=7.433 serving_ms=7.926
+KILL victim=1134276637 destroyed_ms=1.111 created_ms=2.617 start_ms=5.834 serving_ms=6.111
+KILL victim=1134280733 destroyed_ms=1.047 created_ms=2.189 start_ms=5.835 serving_ms=6.388
+KILL victim=1134284829 destroyed_ms=1.416 created_ms=3.006 start_ms=6.238 serving_ms=6.731
+KILL victim=1134288925 destroyed_ms=1.118 created_ms=3.079 start_ms=10.394 serving_ms=11.782
+KILL victim=1134293021 destroyed_ms=1.069 created_ms=4.580 start_ms=8.825 serving_ms=9.489
+KILL victim=1134297117 destroyed_ms=1.046 created_ms=2.463 start_ms=6.515 serving_ms=6.889
+KILL victim=1134301213 destroyed_ms=1.251 created_ms=3.506 start_ms=7.528 serving_ms=8.010
+KILL victim=1134305309 destroyed_ms=1.163 created_ms=2.551 start_ms=6.292 serving_ms=6.745
+KILL victim=1134309405 destroyed_ms=1.052 created_ms=3.219 start_ms=22.415 serving_ms=22.853
+KILL victim=1134313501 destroyed_ms=1.000 created_ms=2.545 start_ms=6.171 serving_ms=6.470
+KILL victim=1134317597 destroyed_ms=1.097 created_ms=3.057 start_ms=7.155 serving_ms=7.602
+KILL victim=1134321693 destroyed_ms=0.833 created_ms=2.452 start_ms=6.024 serving_ms=6.405
+TRACE run=idle recoveries=20 kill_to_serving_ms min=6.111 median=6.745 p95=11.782 max=22.853 mean=8.087
+PASS idle: the kernel trace holds all 20 kills (20) and a serving event after each (20)
+PASS idle: every kill is followed by the kernel's PROCDESTROY and PROCCREATE of phoenix-be and by be start
+PASS idle: no trace events dropped during any recovery window
+PASS idle rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT rx mode=phoenix sent=8000 delivered=8000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=23.39 gap_mean_ms=8.78 unknown=0)
+PASS idle tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT tx mode=phoenix sent=8000 delivered=8000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=24.85 gap_mean_ms=9.36 unknown=0)
+PASS idle: back end ran typed (phx_be_t, then phx_be_run_t) and front end as phx_fe_t
+
+=== [2026-12-05 15:25:34] run loaded: config /tmp/phoenix.plms, CPU hogs: 1
+     pid tid name                         prio STATE          Blocked                     
+1134624800   1 tmp/phoenix-be                10r INTR                                       
+1134624800   2 tmp/phoenix-be                10r SEM            f800006f3277100c            
+1134624799 phx_fe_t         tmp/phoenix-fe                                                                   
+1134624800 phx_be_run_t     tmp/phoenix-be                                                                   
+     pid tid name                         prio STATE          Blocked                     
+1134710812   1 tmp/phx-hog                    9r RUNNING                                    
+1134751777   1 tmp/phx-hog                    9r READY                                      
+1134792738   1 tmp/phx-hog                    9r READY                                      
+1134833699   1 tmp/phx-hog                    9r RUNNING                                    
+4
+phoenix-harness: mode phoenix, 8000 frames each way at 500/s (classic 8 bytes), 20 kills every 600 ms after 500 ms
+kills delivered: 20
+run ids 0x11e/0x21e; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 8000 of 8000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+backend: restarts during run 20, generation 21, rx_lost 0, rx_resumed 1, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 0.308 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT rx mode=phoenix sent=8000 delivered=8000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=4.94 gap_mean_ms=4.02 unknown=0
+RESULT tx mode=phoenix sent=8000 delivered=8000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=5.75 gap_mean_ms=4.70 unknown=0
+LATENCY rx normal n=7500 min_us=317.2 p50_us=366.8 p99_us=1395.9 p999_us=3238.0 max_us=4267.9 mean_us=492.8 sd_us=345.1
+LATENCY rx after_kill n=500 min_us=319.0 p50_us=365.6 p99_us=2821.5 p999_us=3266.2 max_us=3356.8 mean_us=551.7 sd_us=503.1
+LATENCY tx normal n=7500 min_us=295.9 p50_us=1235.4 p99_us=2246.3 p999_us=4235.1 max_us=5030.0 mean_us=1265.2 sd_us=215.7
+LATENCY tx after_kill n=500 min_us=332.0 p50_us=1233.4 p99_us=2760.2 p999_us=3151.3 max_us=3251.0 mean_us=1305.5 sd_us=294.6
+E2E rx max_delta=2 checked=8000 ok=8000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=8000 ok=8000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=8000 on_time=8000 late=0 lost=0 on_time_pct=100.000
+ONTIME tx deadline_ms=10 sent=8000 on_time=8000 late=0 lost=0 on_time_pct=100.000
+OUTAGE rx kills=20 kill_to_next_frame_ms median=3.22 max=4.35 period_ms=2.00
+OUTAGE tx kills=20 kill_to_next_frame_ms median=3.23 max=4.02 period_ms=2.00
+RESTART kills=20 kill_to_start_ms median=2.57 max=3.49 kill_to_serving_ms median=2.86 max=3.79
+ACTUATOR rx period_ms=2.00 fresh=8000 max_fresh_gap_ms=5.69 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=20
+ACTGAP rx gap_ms=5.69 from_seq=7556 to_seq=7557 at_ms=15112.32 since_kill_ms=3211.30 rel_ms=1.68 wr_ms=-1.00
+ACTUATOR tx period_ms=2.00 fresh=8000 max_fresh_gap_ms=5.75 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=20
+ACTGAP tx gap_ms=5.75 from_seq=3549 to_seq=3550 at_ms=7099.28 since_kill_ms=-1.73 rel_ms=0.72 wr_ms=1.80
+-rw-r--r--  1 root root 11626781 2026-12-05 15:25 /tmp/phx-loaded.kev
+  TRACE_CYCLES_PER_SEC:: 2918489705
+KILL victim=1134624800 destroyed_ms=0.752 created_ms=1.390 start_ms=2.884 serving_ms=3.357
+KILL victim=1134997536 destroyed_ms=0.556 created_ms=1.050 start_ms=2.336 serving_ms=2.601
+KILL victim=1135001632 destroyed_ms=0.609 created_ms=1.205 start_ms=2.519 serving_ms=2.789
+KILL victim=1135005728 destroyed_ms=0.796 created_ms=1.775 start_ms=3.301 serving_ms=3.593
+KILL victim=1135009824 destroyed_ms=0.576 created_ms=1.149 start_ms=2.511 serving_ms=2.785
+KILL victim=1135013920 destroyed_ms=0.824 created_ms=1.331 start_ms=2.828 serving_ms=3.186
+KILL victim=1135018016 destroyed_ms=0.601 created_ms=1.144 start_ms=2.565 serving_ms=2.863
+KILL victim=1135022112 destroyed_ms=0.570 created_ms=1.029 start_ms=2.444 serving_ms=2.733
+KILL victim=1135026208 destroyed_ms=0.630 created_ms=1.266 start_ms=2.505 serving_ms=2.836
+KILL victim=1135030304 destroyed_ms=0.610 created_ms=1.177 start_ms=2.514 serving_ms=2.796
+KILL victim=1135034400 destroyed_ms=0.617 created_ms=1.144 start_ms=2.409 serving_ms=2.669
+KILL victim=1135038496 destroyed_ms=0.982 created_ms=1.851 start_ms=3.496 serving_ms=3.798
+KILL victim=1135042592 destroyed_ms=0.611 created_ms=1.179 start_ms=2.508 serving_ms=2.808
+KILL victim=1135046688 destroyed_ms=0.773 created_ms=1.416 start_ms=2.630 serving_ms=2.899
+KILL victim=1135050784 destroyed_ms=0.570 created_ms=1.088 start_ms=2.487 serving_ms=2.766
+KILL victim=1135054880 destroyed_ms=0.660 created_ms=1.234 start_ms=2.787 serving_ms=3.098
+KILL victim=1135058976 destroyed_ms=0.622 created_ms=1.164 start_ms=2.593 serving_ms=2.874
+KILL victim=1135063072 destroyed_ms=0.678 created_ms=1.320 start_ms=2.991 serving_ms=3.323
+KILL victim=1135067168 destroyed_ms=0.609 created_ms=1.176 start_ms=2.577 serving_ms=2.898
+KILL victim=1135071264 destroyed_ms=0.853 created_ms=1.654 start_ms=3.297 serving_ms=3.604
+TRACE run=loaded recoveries=20 kill_to_serving_ms min=2.601 median=2.863 p95=3.604 max=3.798 mean=3.014
+PASS loaded: the kernel trace holds all 20 kills (20) and a serving event after each (20)
+PASS loaded: every kill is followed by the kernel's PROCDESTROY and PROCCREATE of phoenix-be and by be start
+PASS loaded: no trace events dropped during any recovery window
+PASS loaded rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT rx mode=phoenix sent=8000 delivered=8000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=4.94 gap_mean_ms=4.02 unknown=0)
+PASS loaded tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT tx mode=phoenix sent=8000 delivered=8000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=5.75 gap_mean_ms=4.70 unknown=0)
+PASS loaded: back end ran typed (phx_be_t, then phx_be_run_t) and front end as phx_fe_t
+PASS loaded: 4 CPU hogs were running during the run
+
+=== [2026-12-05 15:26:03] summary (QEMU timing: real kernel timestamps on an emulated CPU, not a hardware claim)
+PASS idle rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT rx mode=phoenix sent=8000 delivered=8000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=23.39 gap_mean_ms=8.78 unknown=0)
+PASS idle tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT tx mode=phoenix sent=8000 delivered=8000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=24.85 gap_mean_ms=9.36 unknown=0)
+PASS idle: back end ran typed (phx_be_t, then phx_be_run_t) and front end as phx_fe_t
+PASS idle: every kill is followed by the kernel's PROCDESTROY and PROCCREATE of phoenix-be and by be start
+PASS idle: no trace events dropped during any recovery window
+PASS idle: the kernel trace holds all 20 kills (20) and a serving event after each (20)
+PASS loaded rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT rx mode=phoenix sent=8000 delivered=8000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=4.94 gap_mean_ms=4.02 unknown=0)
+PASS loaded tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors (RESULT tx mode=phoenix sent=8000 delivered=8000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=5.75 gap_mean_ms=4.70 unknown=0)
+PASS loaded: 4 CPU hogs were running during the run
+PASS loaded: back end ran typed (phx_be_t, then phx_be_run_t) and front end as phx_fe_t
+PASS loaded: every kill is followed by the kernel's PROCDESTROY and PROCCREATE of phoenix-be and by be start
+PASS loaded: no trace events dropped during any recovery window
+PASS loaded: the kernel trace holds all 20 kills (20) and a serving event after each (20)
+TRACE run=idle recoveries=20 kill_to_serving_ms min=6.111 median=6.745 p95=11.782 max=22.853 mean=8.087
+TRACE run=loaded recoveries=20 kill_to_serving_ms min=2.601 median=2.863 p95=3.604 max=3.798 mean=3.014
+config: /tmp/phoenix.plms (typed=1)
+
+=== [2026-12-05 15:26:03] RESULT trace: 0 failure(s)

@@ -83,10 +83,10 @@ Also measured, each with a negative control that fails:
 - **A second controller:** `phoenix-be-sja` drives an SJA1000 (classic CAN, port I/O, QEMU
   `kvaser_pci`) behind the same front end, clients and harness. Its exactly-once uses no device
   query: a 2-instruction section with interrupts off, and a TX frame counts as sent only when the
-  chip reports the transmission complete. In four runs (340 crash-point deaths, 120 random kills)
+  chip reports the transmission complete. In five runs (440 crash-point deaths, 150 random kills)
   no frame was lost or duplicated by a kill; one run lost one frame to a
   counted FIFO overrun, cause not proven [I]: an emulator stall, or the test build's 2 ms widened
-  window with interrupts off. The same kills without interrupts-off went wrong 28 times in 120.
+  window with interrupts off. The same kills without interrupts-off went wrong 36 times in 150.
   This held on the tested configuration (one 4-vCPU KVM guest) and rests on kernel behaviour QNX
   does not document [I] ([docs/SJA1000.md](docs/SJA1000.md)). QEMU only.
 - **Do the tests catch real bugs?** An AI model read the recovery code and wrote 30 realistic bugs;

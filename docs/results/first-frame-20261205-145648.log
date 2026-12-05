@@ -1,0 +1,24 @@
+
+=== [2026-12-05 14:56:48] log ~areraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/logs/first-frame-20261205-145648.log  target qnxuser@192.168.122.146
+
+=== [2026-12-05 14:56:48] build
+
+=== [2026-12-05 14:56:46] start: fresh shared memory on both units; unit 0's back end dies after every first word pop
+
+=== [2026-12-05 14:56:49] send f1..f5 from unit 1, 0.5 s apart (each frame takes several back-end deaths to read)
+HEALTH unit=0 state=serving alarm=0 alarm_age_ms=0 be_gen=26 fe_gen=1 tx_backlog=0 hw_stalls=0 stall_starts=0 esc_resets=0 esc_win=0 esc_rx_lost=0 alarms=0 core_resets=1 rx=5 tx=0 rx_lost=0 rx_resumed=25 tx_recovered_tok=0 tx_resent=0 tx_errors=0 poison_rx=0 poison_tx=0 poison_flush=0 overruns=0 hb_fail=0 fe_ring_errors=0
+deaths: 25
+      1 phoenix-be[1068843042]: TEST crash point rx_after_pop every 1 pass(es)
+      1 phoenix-be[1068843042] gen 26: resuming a frame cut after 5 word(s) (last word already in staging)
+      1 phoenix-be[1068838946]: TEST crash point rx_after_pop every 1 pass(es)
+      1 phoenix-be[1068838946] gen 25: resuming a frame cut after 4 word(s) (last word already in staging)
+      1 phoenix-be[1068834850]: TEST crash point rx_after_pop every 1 pass(es)
+      1 phoenix-be[1068834850] gen 24: resuming a frame cut after 3 word(s) (last word already in staging)
+      1 phoenix-be[1068830754]: TEST crash point rx_after_pop every 1 pass(es)
+      1 phoenix-be[1068830754] gen 23: resuming a frame cut after 2 word(s) (last word already in staging)
+unit 0 got: [f1 f2 f3 f4 f5 ]
+PASS unit 0 read f1..f5 in order, nothing lost or repeated
+PASS no frame counted lost (rx_lost=0)
+PASS cut frames were resumed (rx_resumed=25) after 25 back-end deaths
+
+=== [2026-12-05 14:56:55] RESULT first-frame: 0 failure(s)

@@ -1,0 +1,322 @@
+=== [2026-12-05 14:38:44] all tests on 192.168.122.146: phoenix-demo standby   log ~areraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/logs/all-tests-20261205-143844.log
+
+=== [2026-12-05 14:38:44] phoenix-demo
+
+=== [2026-12-05 14:38:44] log ~areraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/logs/demo-20261205-143844.log  target qnxuser@192.168.122.146  supervisor plms
+
+=== [2026-12-05 14:38:44] build with qcc (QNX SDP 8.0)
+
+=== [2026-12-05 14:38:44] copy to the VM
+
+=== [2026-12-05 14:38:45] start the front ends (resource managers at /dev/can0 and /dev/can1)
+/dev/can0:
+rx0
+tx0
+
+/dev/can1:
+rx0
+tx0
+
+=== [2026-12-05 14:38:46] start the back ends: unit 1 under phoenix-sup, unit 0 under plms
+
+=== [2026-12-05 14:38:49] unit 0 back end pid before:
+1042628643
+
+=== [2026-12-05 14:38:49] stock canctl: info for unit 0
+Message queue size: 4096
+Wait queue size:    64
+Mode:               IO
+Bitrate:            0 Baud
+Bitrate prescaler:  0
+Sync jump width:    0
+Time segment 1:     0
+Time segment 2:     0
+TX mailboxes:       1
+RX mailboxes:       1
+Loopback:           NONE
+Autobus:            OFF
+Silent mode:        OFF
+
+=== [2026-12-05 14:38:49] unit 1 sends frames 1..30 (id 0x123); kill -9 unit 0's back end after frames 6, 12, 18, 24
+frame 6 sent; kill -9 back end pid 1042628643
+frame 12 sent; kill -9 back end pid 1042989089
+frame 18 sent; kill -9 back end pid 1043206177
+frame 24 sent; kill -9 back end pid 1043415073
+
+=== [2026-12-05 14:38:51] unit 0 back end pid after (a new process):
+1043628065
+
+=== [2026-12-05 14:38:52] unit 0 reads with stock canctl (40 nonblocking reads; an empty queue prints nothing)
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x128F0259
+   dat len = 3
+   dat =  66 31 00
+          f1.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x128F499E
+   dat len = 3
+   dat =  66 32 00
+          f2.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x128F9B35
+   dat len = 3
+   dat =  66 33 00
+          f3.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x128FE8E2
+   dat len = 3
+   dat =  66 34 00
+          f4.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x12904266
+   dat len = 3
+   dat =  66 35 00
+          f5.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x129091CA
+   dat len = 3
+   dat =  66 36 00
+          f6.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x1290DF48
+   dat len = 3
+   dat =  66 37 00
+          f7.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x12913026
+   dat len = 3
+   dat =  66 38 00
+          f8.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x12917F41
+   dat len = 3
+   dat =  66 39 00
+          f9.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x1291D258
+   dat len = 4
+   dat =  66 31 30 00
+          f10.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x129222FA
+   dat len = 4
+   dat =  66 31 31 00
+          f11.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x12927364
+   dat len = 4
+   dat =  66 31 32 00
+          f12.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x1292C5FF
+   dat len = 4
+   dat =  66 31 33 00
+          f13.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x12931422
+   dat len = 4
+   dat =  66 31 34 00
+          f14.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x129365A4
+   dat len = 4
+   dat =  66 31 35 00
+          f15.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x1293B690
+   dat len = 4
+   dat =  66 31 36 00
+          f16.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x12940648
+   dat len = 4
+   dat =  66 31 37 00
+          f17.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x12945D42
+   dat len = 4
+   dat =  66 31 38 00
+          f18.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x1294A90C
+   dat len = 4
+   dat =  66 31 39 00
+          f19.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x1294FA98
+   dat len = 4
+   dat =  66 32 30 00
+          f20.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x12954A07
+   dat len = 4
+   dat =  66 32 31 00
+          f21.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x1295A004
+   dat len = 4
+   dat =  66 32 32 00
+          f22.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x1295EA41
+   dat len = 4
+   dat =  66 32 33 00
+          f23.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x12963E69
+   dat len = 4
+   dat =  66 32 34 00
+          f24.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x12969548
+   dat len = 4
+   dat =  66 32 35 00
+          f25.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x1296E75D
+   dat len = 4
+   dat =  66 32 36 00
+          f26.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x129738AB
+   dat len = 4
+   dat =  66 32 37 00
+          f27.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x12978ABE
+   dat len = 4
+   dat =  66 32 38 00
+          f28.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x1297E0FA
+   dat len = 4
+   dat =  66 32 39 00
+          f29.
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x12983909
+   dat len = 4
+   dat =  66 33 30 00
+          f30.
+
+=== [2026-12-05 14:38:53] check
+want: f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12 f13 f14 f15 f16 f17 f18 f19 f20 f21 f22 f23 f24 f25 f26 f27 f28 f29 f30 
+got:  f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12 f13 f14 f15 f16 f17 f18 f19 f20 f21 f22 f23 f24 f25 f26 f27 f28 f29 f30 
+RESULT PASS: 30 frames, in order, no loss, no duplicate, across 4 back-end kills
+
+=== [2026-12-05 14:38:53] unit 0 stats
+Transmitted frames:    0
+Received frames:       30
+Missing ACK:           0
+Total frame errors:    0
+Stuff errors:          0
+Form errors:           0
+Dominant bit recessiv: 0
+Recessiv bit dominant: 0
+Parity errors:         0
+CRC errors:            0
+RX FIFO overflow:      1
+RX queue overflow:     0
+Error warning state #: 0
+Error passive state #: 0
+Bus off state #:       0
+Bus idle state #:      0
+Power down #:          0
+Wake up #:             0
+RX interrupts #:       30
+TX interrupts #:       0
+Total interrupts #:    30
+
+=== [2026-12-05 14:38:53] clean up
+
+=== [2026-12-05 14:38:51] done (log ~areraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/logs/demo-20261205-143844.log)
+=== [2026-12-05 14:38:51] phoenix-demo exit 0
+
+=== [2026-12-05 14:38:51] standby
+
+=== [2026-12-05 14:38:51] log ~areraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/logs/standby-20261205-143851.log  target qnxuser@192.168.122.146  3900 setpoints each way every 10 ms, 40 kills every 900 ms, under QPLMS
+
+=== [2026-12-05 14:38:51] build
+
+=== [2026-12-05 14:38:51] copy
+
+=== [2026-12-05 14:38:52] run 1: plain restart (config/phoenix.plms, component be)
+[plain] standby: takeovers during run 0 (restarts served by an already-running hot standby)
+[plain] RESULT rx mode=phoenix sent=3900 delivered=3900 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=25.82 gap_mean_ms=16.49 unknown=0
+[plain] RESULT tx mode=phoenix sent=3900 delivered=3900 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=31.68 gap_mean_ms=22.11 unknown=0
+[plain] OUTAGE rx kills=40 kill_to_next_frame_ms median=16.45 max=24.97 period_ms=10.00
+[plain] OUTAGE tx kills=40 kill_to_next_frame_ms median=13.65 max=24.93 period_ms=10.00
+[plain] RESTART kills=40 kill_to_start_ms median=15.80 max=24.38 kill_to_serving_ms median=16.23 max=24.77
+
+=== [2026-12-05 14:39:37] run 2: hot standby (config/phoenix-standby.plms, module standby: be + be2)
+PASS at start exactly one back end serves (1) and one waits (1)
+[standby] standby: takeovers during run 35 (restarts served by an already-running hot standby)
+[standby] RESULT rx mode=phoenix sent=3900 delivered=3900 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=27.32 gap_mean_ms=12.01 unknown=0
+[standby] RESULT tx mode=phoenix sent=3900 delivered=3900 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=36.61 gap_mean_ms=15.66 unknown=0
+[standby] OUTAGE rx kills=40 kill_to_next_frame_ms median=9.56 max=26.85 period_ms=10.00
+[standby] OUTAGE tx kills=40 kill_to_next_frame_ms median=5.25 max=26.75 period_ms=10.00
+[standby] RESTART kills=40 kill_to_start_ms median=0.93 max=26.35 kill_to_serving_ms median=5.08 max=26.58
+PASS standby rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors, 0 unknown (RESULT rx mode=phoenix sent=3900 delivered=3900 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=27.32 gap_mean_ms=12.01 unknown=0)
+PASS standby tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors, 0 unknown (RESULT tx mode=phoenix sent=3900 delivered=3900 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=36.61 gap_mean_ms=15.66 unknown=0)
+FAIL the standby served nearly every kill (takeovers 35 of 40)
+PASS median kill-to-serving: standby 5.08 ms must be lower than plain restart 16.23 ms (3.2 times faster)
+phoenix-be[1045647382] gen 37: took over: lock to device 0.000 ms, recovery 0.091 ms, irq 0.046 ms, privilege+thread 0.063 ms
+phoenix-be[1045655574] gen 39: took over: lock to device 0.000 ms, recovery 4.075 ms, irq 0.051 ms, privilege+thread 1.684 ms
+phoenix-be[1045663766] gen 41: took over: lock to device 0.000 ms, recovery 3.984 ms, irq 0.056 ms, privilege+thread 0.178 ms
+
+=== [2026-12-05 14:40:21] run 3: kill the waiting back end 10 times; the serving one must not notice
+serving (gen pid) before: 41 1045663766  after: 41 1045663766   new 'waiting' lines: 10
+PASS killing the standby 10 times left the same back end serving (41 1045663766 -> 41 1045663766)
+PASS QPLMS brought the standby back each time (new waiting lines 10 of 10)
+
+=== [2026-12-05 14:40:31] summary
+[plain] OUTAGE rx kills=40 kill_to_next_frame_ms median=16.45 max=24.97 period_ms=10.00
+[plain] OUTAGE tx kills=40 kill_to_next_frame_ms median=13.65 max=24.93 period_ms=10.00
+[plain] RESTART kills=40 kill_to_start_ms median=15.80 max=24.38 kill_to_serving_ms median=16.23 max=24.77
+[standby] OUTAGE rx kills=40 kill_to_next_frame_ms median=9.56 max=26.85 period_ms=10.00
+[standby] OUTAGE tx kills=40 kill_to_next_frame_ms median=5.25 max=26.75 period_ms=10.00
+[standby] RESTART kills=40 kill_to_start_ms median=0.93 max=26.35 kill_to_serving_ms median=5.08 max=26.58
+PASS at start exactly one back end serves (1) and one waits (1)
+PASS standby rx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors, 0 unknown (RESULT rx mode=phoenix sent=3900 delivered=3900 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=27.32 gap_mean_ms=12.01 unknown=0)
+PASS standby tx: 0 lost, 0 duplicated, 0 corrupt, 0 client errors, 0 unknown (RESULT tx mode=phoenix sent=3900 delivered=3900 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=36.61 gap_mean_ms=15.66 unknown=0)
+FAIL the standby served nearly every kill (takeovers 35 of 40)
+PASS median kill-to-serving: standby 5.08 ms must be lower than plain restart 16.23 ms (3.2 times faster)
+PASS killing the standby 10 times left the same back end serving (41 1045663766 -> 41 1045663766)
+PASS QPLMS brought the standby back each time (new waiting lines 10 of 10)
+
+=== [2026-12-05 14:40:31] RESULT standby: 1 failure(s)
+=== [2026-12-05 14:40:31] standby exit 1
+
+=== summary
+PASS phoenix-demo
+FAIL standby (exit 1)
+=== RESULT all-tests: 1 failure(s)

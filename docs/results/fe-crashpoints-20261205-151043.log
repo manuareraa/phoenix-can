@@ -1,0 +1,87 @@
+=== [2026-12-05 15:10:43] log: ~areraa/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/logs/fe-crashpoints-20261205-151043.log  vm: 192.168.122.146  harness args: -n 6000 -r 1000 -k 0
+=== [2026-12-05 15:10:43] build
+=== [2026-12-05 15:10:43] stop old copies, copy binaries
+=== [2026-12-05 15:10:42] front-end crash point fe_rx_after_queue:301
+phoenix-harness: mode phoenix, 6000 frames each way at 1000/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x101/0x201; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 6000 of 6000 RX-test frames; peer RX overruns 0
+frontend: generation 20, queue overflows 0
+backend: restarts during run 0, generation 1, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 0.448 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT point=fe_rx_after_queue:301 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=19 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT point=fe_rx_after_queue:301 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=19 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+LATENCY rx normal n=6000 min_us=229.6 p50_us=380.2 p99_us=4433.4 p999_us=7231.7 max_us=7651.8 mean_us=462.9 sd_us=608.2
+LATENCY tx normal n=6000 min_us=263.9 p50_us=1203.0 p99_us=4332.7 p999_us=6843.3 max_us=7789.7 mean_us=922.2 sd_us=699.8
+E2E rx max_delta=2 checked=6000 ok=6000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=6000 ok=6000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=6000 on_time=6000 late=0 lost=0 on_time_pct=100.000
+ONTIME tx deadline_ms=10 sent=6000 on_time=6000 late=0 lost=0 on_time_pct=100.000
+ACTUATOR rx period_ms=1.00 fresh=6000 max_fresh_gap_ms=8.25 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP rx gap_ms=8.25 from_seq=901 to_seq=902 at_ms=901.41 since_kill_ms=-1.00 rel_ms=0.59 wr_ms=-1.00
+ACTUATOR tx period_ms=1.00 fresh=6000 max_fresh_gap_ms=8.53 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP tx gap_ms=8.53 from_seq=3008 to_seq=3009 at_ms=3008.26 since_kill_ms=-1.00 rel_ms=0.74 wr_ms=8.35
+=== [2026-12-05 15:10:54] front-end log for fe_rx_after_queue:301
+phoenix-fe[1104965661]: TEST crash point fe_rx_after_queue every 301 pass(es)
+phoenix-fe[1105031197]: TEST crash point fe_rx_after_queue every 301 pass(es)
+phoenix-fe[1105096733] gen 18: serving /dev/can0/rx0 and /dev/can0/tx0 (1 frame(s) queued)
+phoenix-fe[1105100829] gen 19: serving /dev/can0/rx0 and /dev/can0/tx0 (1 frame(s) queued)
+phoenix-fe[1105104925] gen 20: serving /dev/can0/rx0 and /dev/can0/tx0 (1 frame(s) queued)
+DEATHS point=fe_rx_after_queue:301 front_end=19 back_end=0
+PASS fe_rx_after_queue: the crash point fired (front-end deaths 19)
+PASS fe_rx_after_queue: back end never restarted (deaths 0)
+PASS fe_rx_after_queue: RX 0 lost, 0 corrupt (RESULT rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=19 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+PASS fe_rx_after_queue: RX 0 duplicated (restart skips the queued frame in the ring)
+PASS fe_rx_after_queue: TX 0 lost, 0 corrupt, duplicated <= deaths (RESULT tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=19 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+=== [2026-12-05 15:10:55] front-end crash point fe_rx_after_reply:301
+phoenix-harness: mode phoenix, 6000 frames each way at 1000/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x102/0x202; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 6000 of 6000 RX-test frames; peer RX overruns 0
+frontend: generation 20, queue overflows 0
+backend: restarts during run 0, generation 1, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 0.397 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT point=fe_rx_after_reply:301 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=19 corrupt=0 client_errors=19 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT point=fe_rx_after_reply:301 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=19 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+LATENCY rx normal n=6000 min_us=233.0 p50_us=378.9 p99_us=2808.6 p999_us=5798.9 max_us=6651.8 mean_us=436.8 sd_us=456.0
+LATENCY tx normal n=6000 min_us=248.5 p50_us=1207.4 p99_us=4252.4 p999_us=6774.5 max_us=7884.8 mean_us=928.7 sd_us=675.9
+E2E rx max_delta=2 checked=6019 ok=6000 ok_some_lost=0 wrong_sequence=0 repeated=19 integrity_fail=0 faults=19 faults_per_kill=0.00
+E2E tx max_delta=2 checked=6000 ok=6000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=6000 on_time=6000 late=0 lost=0 on_time_pct=100.000
+ONTIME tx deadline_ms=10 sent=6000 on_time=6000 late=0 lost=0 on_time_pct=100.000
+ACTUATOR rx period_ms=1.00 fresh=6000 max_fresh_gap_ms=7.22 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP rx gap_ms=7.22 from_seq=900 to_seq=901 at_ms=900.44 since_kill_ms=-1.00 rel_ms=0.57 wr_ms=-1.00
+ACTUATOR tx period_ms=1.00 fresh=6000 max_fresh_gap_ms=8.44 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP tx gap_ms=8.44 from_seq=899 to_seq=900 at_ms=899.45 since_kill_ms=-1.00 rel_ms=0.55 wr_ms=8.25
+=== [2026-12-05 15:11:07] front-end log for fe_rx_after_reply:301
+phoenix-fe[1105362973]: TEST crash point fe_rx_after_reply every 301 pass(es)
+phoenix-fe[1105428509]: TEST crash point fe_rx_after_reply every 301 pass(es)
+phoenix-fe[1105494045] gen 18: serving /dev/can0/rx0 and /dev/can0/tx0 (1 frame(s) queued)
+phoenix-fe[1105498141] gen 19: serving /dev/can0/rx0 and /dev/can0/tx0 (1 frame(s) queued)
+phoenix-fe[1105502237] gen 20: serving /dev/can0/rx0 and /dev/can0/tx0 (1 frame(s) queued)
+DEATHS point=fe_rx_after_reply:301 front_end=19 back_end=0
+PASS fe_rx_after_reply: the crash point fired (front-end deaths 19)
+PASS fe_rx_after_reply: back end never restarted (deaths 0)
+PASS fe_rx_after_reply: RX 0 lost, 0 corrupt (RESULT rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=19 corrupt=0 client_errors=19 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+PASS fe_rx_after_reply: RX duplicated 19 <= front-end deaths 19
+PASS fe_rx_after_reply: TX 0 lost, 0 corrupt, duplicated <= deaths (RESULT tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=19 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+=== [2026-12-05 15:11:08] summary
+DEATHS point=fe_rx_after_queue:301 front_end=19 back_end=0
+DEATHS point=fe_rx_after_reply:301 front_end=19 back_end=0
+PASS fe_rx_after_queue: RX 0 duplicated (restart skips the queued frame in the ring)
+PASS fe_rx_after_queue: RX 0 lost, 0 corrupt (RESULT rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=19 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+PASS fe_rx_after_queue: TX 0 lost, 0 corrupt, duplicated <= deaths (RESULT tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=19 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+PASS fe_rx_after_queue: back end never restarted (deaths 0)
+PASS fe_rx_after_queue: the crash point fired (front-end deaths 19)
+PASS fe_rx_after_reply: RX 0 lost, 0 corrupt (RESULT rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=19 corrupt=0 client_errors=19 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+PASS fe_rx_after_reply: RX duplicated 19 <= front-end deaths 19
+PASS fe_rx_after_reply: TX 0 lost, 0 corrupt, duplicated <= deaths (RESULT tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=19 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0)
+PASS fe_rx_after_reply: back end never restarted (deaths 0)
+PASS fe_rx_after_reply: the crash point fired (front-end deaths 19)
+RESULT point=fe_rx_after_queue:301 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=19 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT point=fe_rx_after_queue:301 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=19 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT point=fe_rx_after_reply:301 rx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=19 corrupt=0 client_errors=19 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT point=fe_rx_after_reply:301 tx mode=phoenix sent=6000 delivered=6000 lost=0 duplicated=0 corrupt=0 client_errors=19 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+=== [2026-12-05 15:11:08] RESULT fe-crashpoints: 0 failure(s)

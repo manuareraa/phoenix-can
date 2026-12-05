@@ -1,0 +1,22 @@
+ctucan-wedge: core 0 TX_PRIORITY 0x1111 -> 0x0 (TX_STATUS 0x8884) one-shot
+phoenix-harness: mode phoenix, 4000 frames each way at 500/s (FD 64 bytes), 0 kills every 800 ms after 500 ms
+note: client TX did not finish (driver did not come back); counted as lost
+kills delivered: 0
+run ids 0x134/0x234; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 4000 of 4000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+backend: restarts during run 9, generation 10, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 0.414 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT rx mode=phoenix sent=4000 delivered=4000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT tx mode=phoenix sent=4000 delivered=1389 lost=2611 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+LATENCY rx normal n=4000 min_us=501.9 p50_us=658.6 p99_us=1001.1 p999_us=7586.8 max_us=10706.4 mean_us=699.5 sd_us=458.5
+LATENCY tx normal n=1389 min_us=1254.9 p50_us=1508.2 p99_us=4350.4 p999_us=8334.3 max_us=9790.2 mean_us=1570.8 sd_us=573.0
+E2E rx max_delta=2 checked=4000 ok=4000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=1389 ok=1389 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=4000 on_time=3999 late=1 lost=0 on_time_pct=99.975
+ONTIME tx deadline_ms=10 sent=4000 on_time=1389 late=0 lost=2611 on_time_pct=34.725
+ACTUATOR rx period_ms=2.00 fresh=4000 max_fresh_gap_ms=12.14 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP rx gap_ms=12.14 from_seq=2007 to_seq=2008 at_ms=4014.57 since_kill_ms=-1.00 rel_ms=1.43 wr_ms=-1.00
+ACTUATOR tx period_ms=2.00 fresh=1389 max_fresh_gap_ms=10.21 trips t15=0 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP tx gap_ms=10.21 from_seq=948 to_seq=949 at_ms=1897.58 since_kill_ms=-1.00 rel_ms=0.42 wr_ms=10.00
