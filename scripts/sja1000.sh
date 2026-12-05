@@ -63,7 +63,11 @@ killed(){ grep -E "^BACKEND case=$1 " "$LOG" | sort -u | grep -cv ' restarts dur
 FAIL=0
 for c in baseline cp:rx_before_commit cp:rx_after_commit cp:tx_after_fill cp:tx_after_send window-irqoff; do
     L=$(lines "$c"); C=$(clean "$c"); K=$(killed "$c")
-    if [ "$L" -eq 0 ] || [ "$C" -ne "$L" ]; then echo "VERDICT $c: FAIL ($C of $L result lines clean)"; FAIL=1
+    if [ "$L" -eq 0 ] || [ "$C" -ne "$L" ]; then
+        # still a FAIL; the overrun count (from the chip) tells a stalled back end (frames lost in the
+        # 64-byte FIFO before any driver saw them) from a kill inside a section (see the ACTGAP lines)
+        O=$(grep -E "^BACKEND case=$c " "$LOG" | sort -u | sed -n 's/.* overruns \([0-9]*\),.*/\1/p' | head -1)
+        echo "VERDICT $c: FAIL ($C of $L result lines clean; chip-counted RX FIFO overruns: ${O:-?})"; FAIL=1
     elif [ "$c" != baseline ] && [ "$K" -eq 0 ]; then echo "VERDICT $c: FAIL (no restart happened: the test killed nothing)"; FAIL=1
     else echo "VERDICT $c: PASS ($C of $L result lines clean, restarts: $([ "$K" -gt 0 ] && echo yes || echo none))"; fi
 done

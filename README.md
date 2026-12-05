@@ -51,9 +51,10 @@ Also measured, each with a negative control that fails:
   faster); a better worst case is not claimed.
 - **A second controller:** `phoenix-be-sja` drives an SJA1000 (classic CAN, port I/O, QEMU
   `kvaser_pci`) behind the same front end, clients and harness. Its exactly-once uses no device
-  query: a 2-instruction section with interrupts off. 0 lost and 0 duplicated over 80 crash-point
-  deaths and 30 random kills; the same kills without interrupts-off lose and duplicate frames
-  ([docs/SJA1000.md](docs/SJA1000.md)). QEMU only.
+  query: a 2-instruction section with interrupts off. In three runs (240 crash-point
+  deaths, 90 random kills) no frame was lost or duplicated by a kill; one run lost one frame to a
+  counted FIFO overrun during an emulator stall. The same kills without interrupts-off went wrong
+  22 times ([docs/SJA1000.md](docs/SJA1000.md)). QEMU only.
 - **Do the tests catch real bugs?** An AI model read the recovery code and wrote 30 realistic bugs;
   the suite caught 22. Two of the misses showed real gaps in our tests, now closed: **26 of 30**
   caught. A second round by a stronger model, 30 new bugs: 24 caught, two more real gaps found and

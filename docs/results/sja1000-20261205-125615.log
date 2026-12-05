@@ -1,0 +1,270 @@
+=== [2026-12-05 12:56:15] log: ./logs/sja1000-20261205-125615.log  vm: 192.168.122.146  rate 100/s, 2000 frames each way
+=== [2026-12-05 12:56:15] build (default + 3 test builds)
+=== [2026-12-05 12:56:16] stop old copies, copy binaries
+=== [2026-12-05 12:56:18] case baseline: /tmp/phoenix-be-sja harness -n 2000 -r 100 -k 0 
+phoenix-harness: mode phoenix, 2000 frames each way at 100/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x12b/0x22b; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 2000 of 2000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+BACKEND case=baseline restarts during run 0, generation 1, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 0.253 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT case=baseline rx mode=phoenix sent=2000 delivered=2000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT case=baseline tx mode=phoenix sent=2000 delivered=2000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+LATENCY rx normal n=2000 min_us=283.8 p50_us=1048.7 p99_us=1306.8 p999_us=6316.8 max_us=16119.4 mean_us=1079.5 sd_us=429.5
+LATENCY tx normal n=2000 min_us=953.1 p50_us=1089.6 p99_us=1380.2 p999_us=7052.5 max_us=16178.0 mean_us=1128.8 sd_us=471.1
+E2E rx max_delta=2 checked=2000 ok=2000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=2000 ok=2000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=2000 on_time=1998 late=2 lost=0 on_time_pct=99.900
+ONTIME tx deadline_ms=10 sent=2000 on_time=1998 late=2 lost=0 on_time_pct=99.900
+ACTUATOR rx period_ms=10.00 fresh=2000 max_fresh_gap_ms=25.03 trips t15=4 t20=2 t25=1 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP rx gap_ms=25.03 from_seq=895 to_seq=896 at_ms=8951.09 since_kill_ms=-1.00 rel_ms=8.91 wr_ms=-1.00
+ACTUATOR tx period_ms=10.00 fresh=2000 max_fresh_gap_ms=25.04 trips t15=3 t20=2 t25=1 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP tx gap_ms=25.04 from_seq=895 to_seq=896 at_ms=8951.14 since_kill_ms=-1.00 rel_ms=8.86 wr_ms=24.98
+=== [2026-12-05 12:56:43] back-end log for baseline:
+deaths seen by phoenix-sup: 0
+      1 serving (recovery took N ms)
+      1 SJAN at port NxcN reset and enabled (N stale frame(s) released)
+=== [2026-12-05 12:56:43] case cp:rx_before_commit: /tmp/phoenix-be-sja (PHOENIX_CRASH=rx_before_commit:97 )harness -n 2000 -r 100 -k 0 
+phoenix-harness: mode phoenix, 2000 frames each way at 100/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x12c/0x22c; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 2000 of 2000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+BACKEND case=cp:rx_before_commit restarts during run 20, generation 21, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 0.109 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT case=cp:rx_before_commit rx mode=phoenix sent=2000 delivered=2000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT case=cp:rx_before_commit tx mode=phoenix sent=2000 delivered=2000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+LATENCY rx normal n=2000 min_us=372.4 p50_us=1111.4 p99_us=7768.1 p999_us=16191.4 max_us=25991.3 mean_us=1282.3 sd_us=1352.4
+LATENCY tx normal n=2000 min_us=1011.0 p50_us=1162.8 p99_us=4282.4 p999_us=16132.7 max_us=26019.0 mean_us=1286.9 sd_us=1143.3
+E2E rx max_delta=2 checked=2000 ok=2000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=2000 ok=2000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=2000 on_time=1985 late=15 lost=0 on_time_pct=99.250
+ONTIME tx deadline_ms=10 sent=2000 on_time=1990 late=10 lost=0 on_time_pct=99.500
+ACTUATOR rx period_ms=10.00 fresh=2000 max_fresh_gap_ms=34.66 trips t15=24 t20=15 t25=2 t30=1 t40=0 t50=0 t100=0 kills=0
+ACTGAP rx gap_ms=34.66 from_seq=1727 to_seq=1728 at_ms=17271.33 since_kill_ms=-1.00 rel_ms=8.67 wr_ms=-1.00
+ACTUATOR tx period_ms=10.00 fresh=2000 max_fresh_gap_ms=34.96 trips t15=11 t20=8 t25=2 t30=1 t40=0 t50=0 t100=0 kills=0
+ACTGAP tx gap_ms=34.96 from_seq=1727 to_seq=1728 at_ms=17271.06 since_kill_ms=-1.00 rel_ms=8.94 wr_ms=9.97
+=== [2026-12-05 12:57:08] back-end log for cp:rx_before_commit:
+deaths seen by phoenix-sup: 20
+     21 serving (recovery took N ms)
+     20 controller already enabled: kept as it is, RX FIFO has frames, TX buffer free
+      1 SJAN at port NxcN reset and enabled (N stale frame(s) released)
+=== [2026-12-05 12:57:08] case cp:rx_after_commit: /tmp/phoenix-be-sja (PHOENIX_CRASH=rx_after_commit:97 )harness -n 2000 -r 100 -k 0 
+phoenix-harness: mode phoenix, 2000 frames each way at 100/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x12d/0x22d; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 2000 of 2000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+BACKEND case=cp:rx_after_commit restarts during run 20, generation 21, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 0.154 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT case=cp:rx_after_commit rx mode=phoenix sent=2000 delivered=2000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT case=cp:rx_after_commit tx mode=phoenix sent=2000 delivered=2000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+LATENCY rx normal n=2000 min_us=374.7 p50_us=1095.0 p99_us=11050.1 p999_us=13913.8 max_us=15116.4 mean_us=1260.6 sd_us=1251.4
+LATENCY tx normal n=2000 min_us=972.0 p50_us=1143.0 p99_us=2164.1 p999_us=19448.3 max_us=22308.5 mean_us=1255.8 sd_us=1164.4
+E2E rx max_delta=2 checked=2000 ok=2000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=2000 ok=2000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=2000 on_time=1977 late=23 lost=0 on_time_pct=98.850
+ONTIME tx deadline_ms=10 sent=2000 on_time=1991 late=9 lost=0 on_time_pct=99.550
+ACTUATOR rx period_ms=10.00 fresh=2000 max_fresh_gap_ms=24.05 trips t15=20 t20=16 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP rx gap_ms=24.05 from_seq=580 to_seq=581 at_ms=5801.08 since_kill_ms=-1.00 rel_ms=8.93 wr_ms=-1.00
+ACTUATOR tx period_ms=10.00 fresh=2000 max_fresh_gap_ms=31.11 trips t15=11 t20=7 t25=5 t30=1 t40=0 t50=0 t100=0 kills=0
+ACTGAP tx gap_ms=31.11 from_seq=1744 to_seq=1745 at_ms=17441.20 since_kill_ms=-1.00 rel_ms=8.80 wr_ms=9.79
+=== [2026-12-05 12:57:33] back-end log for cp:rx_after_commit:
+deaths seen by phoenix-sup: 20
+     21 serving (recovery took N ms)
+     11 controller already enabled: kept as it is, RX FIFO has frames, TX buffer free
+      9 controller already enabled: kept as it is, RX FIFO empty, TX buffer free
+      1 SJAN at port NxcN reset and enabled (N stale frame(s) released)
+=== [2026-12-05 12:57:33] case cp:tx_after_fill: /tmp/phoenix-be-sja (PHOENIX_CRASH=tx_after_fill:97 )harness -n 2000 -r 100 -k 0 
+phoenix-harness: mode phoenix, 2000 frames each way at 100/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x12e/0x22e; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 2000 of 2000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+BACKEND case=cp:tx_after_fill restarts during run 20, generation 21, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 0.096 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT case=cp:tx_after_fill rx mode=phoenix sent=2000 delivered=2000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT case=cp:tx_after_fill tx mode=phoenix sent=2000 delivered=2000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+LATENCY rx normal n=2000 min_us=310.3 p50_us=1163.3 p99_us=1439.8 p999_us=10443.0 max_us=19329.6 mean_us=1229.2 sd_us=744.6
+LATENCY tx normal n=2000 min_us=1043.1 p50_us=1205.1 p99_us=7976.6 p999_us=20532.9 max_us=25101.0 mean_us=1386.5 sd_us=1526.1
+E2E rx max_delta=2 checked=2000 ok=2000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=2000 ok=2000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=2000 on_time=1996 late=4 lost=0 on_time_pct=99.800
+ONTIME tx deadline_ms=10 sent=2000 on_time=1985 late=15 lost=0 on_time_pct=99.250
+ACTUATOR rx period_ms=10.00 fresh=2000 max_fresh_gap_ms=28.28 trips t15=12 t20=2 t25=1 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP rx gap_ms=28.28 from_seq=671 to_seq=672 at_ms=6711.06 since_kill_ms=-1.00 rel_ms=8.95 wr_ms=-1.00
+ACTUATOR tx period_ms=10.00 fresh=2000 max_fresh_gap_ms=33.68 trips t15=20 t20=10 t25=9 t30=2 t40=0 t50=0 t100=0 kills=0
+ACTGAP tx gap_ms=33.68 from_seq=1583 to_seq=1584 at_ms=15831.42 since_kill_ms=-1.00 rel_ms=8.58 wr_ms=33.55
+=== [2026-12-05 12:57:58] back-end log for cp:tx_after_fill:
+deaths seen by phoenix-sup: 20
+     21 serving (recovery took N ms)
+     14 controller already enabled: kept as it is, RX FIFO has frames, TX buffer free
+      6 controller already enabled: kept as it is, RX FIFO empty, TX buffer free
+      1 started /tmp/phoenix-be-sja pid N (start N)
+      1 phoenphoix-sup: started /tmp/phoenix-be-sja pid N (start N)
+      1 SJAN at port NxcN reset and enabled (N stale frame(s) released)
+=== [2026-12-05 12:57:58] case cp:tx_after_send: /tmp/phoenix-be-sja (PHOENIX_CRASH=tx_after_send:97 )harness -n 2000 -r 100 -k 0 
+phoenix-harness: mode phoenix, 2000 frames each way at 100/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x12f/0x22f; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 2000 of 2000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+BACKEND case=cp:tx_after_send restarts during run 20, generation 21, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 0.086 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT case=cp:tx_after_send rx mode=phoenix sent=2000 delivered=2000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT case=cp:tx_after_send tx mode=phoenix sent=2000 delivered=2000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+LATENCY rx normal n=2000 min_us=416.4 p50_us=1073.4 p99_us=1793.0 p999_us=14355.1 max_us=19287.2 mean_us=1153.7 sd_us=835.8
+LATENCY tx normal n=2000 min_us=966.2 p50_us=1122.6 p99_us=1495.9 p999_us=9582.0 max_us=12566.7 mean_us=1180.0 sd_us=547.8
+E2E rx max_delta=2 checked=2000 ok=2000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=2000 ok=2000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=2000 on_time=1995 late=5 lost=0 on_time_pct=99.750
+ONTIME tx deadline_ms=10 sent=2000 on_time=1998 late=2 lost=0 on_time_pct=99.900
+ACTUATOR rx period_ms=10.00 fresh=2000 max_fresh_gap_ms=28.30 trips t15=10 t20=4 t25=2 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP rx gap_ms=28.30 from_seq=580 to_seq=581 at_ms=5800.99 since_kill_ms=-1.00 rel_ms=9.02 wr_ms=-1.00
+ACTUATOR tx period_ms=10.00 fresh=2000 max_fresh_gap_ms=21.35 trips t15=8 t20=1 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP tx gap_ms=21.35 from_seq=387 to_seq=388 at_ms=3871.22 since_kill_ms=-1.00 rel_ms=8.78 wr_ms=13.56
+=== [2026-12-05 12:58:25] back-end log for cp:tx_after_send:
+deaths seen by phoenix-sup: 20
+     21 serving (recovery took N ms)
+     14 controller already enabled: kept as it is, RX FIFO has frames, TX buffer free
+      6 controller already enabled: kept as it is, RX FIFO empty, TX buffer free
+      1 SJAN at port NxcN reset and enabled (N stale frame(s) released)
+=== [2026-12-05 12:58:26] case window-irqoff: /tmp/phoenix-be-sja-win harness -n 2000 -r 100 -k 0 -k 30 -K 400 -W 1000
+phoenix-harness: mode phoenix, 2000 frames each way at 100/s (classic 8 bytes), 30 kills every 400 ms after 1000 ms
+kills delivered: 30
+run ids 0x130/0x230; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 2000 of 2000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+BACKEND case=window-irqoff restarts during run 30, generation 31, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 1, core_resets 1, last recovery 0.058 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT case=window-irqoff rx mode=phoenix sent=2000 delivered=1999 lost=1 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=20.20 gap_mean_ms=16.46 unknown=0
+RESULT case=window-irqoff tx mode=phoenix sent=2000 delivered=2000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=19.01 gap_mean_ms=14.72 unknown=0
+LATENCY rx normal n=1849 min_us=2268.5 p50_us=3213.7 p99_us=9315.3 p999_us=41228.1 max_us=58794.3 mean_us=3428.1 sd_us=2222.0
+LATENCY rx after_kill n=150 min_us=2290.7 p50_us=3234.5 p99_us=4477.7 p999_us=4539.1 max_us=7212.3 mean_us=3290.6 sd_us=382.5
+LATENCY tx normal n=1850 min_us=1098.8 p50_us=1260.0 p99_us=7000.9 p999_us=34224.4 max_us=48481.9 mean_us=1438.1 sd_us=1919.3
+LATENCY tx after_kill n=150 min_us=1111.3 p50_us=1245.8 p99_us=2413.6 p999_us=3108.3 max_us=5577.3 mean_us=1299.6 sd_us=406.4
+E2E rx max_delta=2 checked=1999 ok=1998 ok_some_lost=1 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=2000 ok=2000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=2000 on_time=1986 late=13 lost=1 on_time_pct=99.300
+ONTIME tx deadline_ms=10 sent=2000 on_time=1994 late=6 lost=0 on_time_pct=99.700
+OUTAGE rx kills=30 kill_to_next_frame_ms median=8.40 max=14.35 period_ms=10.00
+OUTAGE tx kills=30 kill_to_next_frame_ms median=5.98 max=12.25 period_ms=10.00
+RESTART kills=30 kill_to_start_ms median=6.02 max=12.02 kill_to_serving_ms median=6.12 max=12.08
+ACTUATOR rx period_ms=10.00 fresh=1999 max_fresh_gap_ms=65.59 trips t15=29 t20=3 t25=1 t30=1 t40=1 t50=1 t100=0 kills=30
+ACTGAP rx gap_ms=65.59 from_seq=1716 to_seq=1717 at_ms=17163.21 since_kill_ms=4562.23 rel_ms=6.80 wr_ms=-1.00
+ACTUATOR tx period_ms=10.00 fresh=2000 max_fresh_gap_ms=57.29 trips t15=22 t20=1 t25=1 t30=1 t40=1 t50=1 t100=0 kills=30
+ACTGAP tx gap_ms=57.29 from_seq=1717 to_seq=1718 at_ms=17171.19 since_kill_ms=4570.22 rel_ms=8.81 wr_ms=57.20
+=== [2026-12-05 12:58:51] back-end log for window-irqoff:
+deaths seen by phoenix-sup: 30
+     31 serving (recovery took N ms)
+     30 phoenix-be-sja: TEST build: N us window inside each section, with InterruptDisable
+     26 controller already enabled: kept as it is, RX FIFO has frames, TX buffer free
+      4 controller already enabled: kept as it is, RX FIFO empty, TX buffer free
+      1 pphoehnoiexn-ibxe--ssujpa::  TEST build: N us window insisdtaer ted /tmp/phoenix-be-sja-win pid eNach (s steartc Nt)io
+      1 n, with InterruptDisable
+      1 SJAN at port NxcN reset and enabled (N stale frame(s) released)
+=== [2026-12-05 12:58:51] case window-noirq: /tmp/phoenix-be-sja-win-noirq harness -n 2000 -r 100 -k 0 -k 30 -K 400 -W 1000
+phoenix-harness: mode phoenix, 2000 frames each way at 100/s (classic 8 bytes), 30 kills every 400 ms after 1000 ms
+kills delivered: 30
+run ids 0x131/0x231; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 2000 of 2000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+BACKEND case=window-noirq restarts during run 30, generation 31, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 0.092 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT case=window-noirq rx mode=phoenix sent=2000 delivered=1997 lost=3 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=23.26 gap_mean_ms=16.58 unknown=0
+RESULT case=window-noirq tx mode=phoenix sent=2000 delivered=2000 lost=0 duplicated=4 corrupt=0 client_errors=0 gap_max_ms=18.33 gap_mean_ms=14.96 unknown=0
+LATENCY rx normal n=1847 min_us=2993.4 p50_us=3121.4 p99_us=8798.3 p999_us=11139.5 max_us=16317.7 mean_us=3232.3 sd_us=795.1
+LATENCY rx after_kill n=150 min_us=2638.8 p50_us=3124.2 p99_us=4178.1 p999_us=4665.2 max_us=8437.6 mean_us=3193.9 sd_us=465.9
+LATENCY tx normal n=1850 min_us=1020.1 p50_us=1158.9 p99_us=6503.6 p999_us=8351.0 max_us=9446.9 mean_us=1252.0 sd_us=700.3
+LATENCY tx after_kill n=150 min_us=1046.7 p50_us=1155.4 p99_us=2017.6 p999_us=2120.1 max_us=4288.5 mean_us=1206.3 sd_us=285.9
+E2E rx max_delta=2 checked=1997 ok=1994 ok_some_lost=3 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=2004 ok=2000 ok_some_lost=0 wrong_sequence=0 repeated=4 integrity_fail=0 faults=4 faults_per_kill=0.13
+ONTIME rx deadline_ms=10 sent=2000 on_time=1991 late=6 lost=3 on_time_pct=99.550
+ONTIME tx deadline_ms=10 sent=2000 on_time=2000 late=0 lost=0 on_time_pct=100.000
+OUTAGE rx kills=30 kill_to_next_frame_ms median=8.15 max=13.23 period_ms=10.00
+OUTAGE tx kills=30 kill_to_next_frame_ms median=6.03 max=11.19 period_ms=10.00
+RESTART kills=30 kill_to_start_ms median=5.63 max=10.89 kill_to_serving_ms median=5.71 max=10.97
+ACTUATOR rx period_ms=10.00 fresh=1997 max_fresh_gap_ms=23.26 trips t15=29 t20=3 t25=0 t30=0 t40=0 t50=0 t100=0 kills=30
+ACTGAP rx gap_ms=23.26 from_seq=379 to_seq=380 at_ms=3793.06 since_kill_ms=-10.03 rel_ms=6.94 wr_ms=-1.00
+ACTUATOR tx period_ms=10.00 fresh=2000 max_fresh_gap_ms=18.33 trips t15=22 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=30
+ACTGAP tx gap_ms=18.33 from_seq=1139 to_seq=1140 at_ms=11391.12 since_kill_ms=-12.71 rel_ms=8.88 wr_ms=12.74
+=== [2026-12-05 12:59:16] back-end log for window-noirq:
+deaths seen by phoenix-sup: 30
+     31 serving (recovery took N ms)
+     31 phoenix-be-sja: TEST build: N us window inside each section, WITHOUT InterruptDisable (negative control)
+     26 controller already enabled: kept as it is, RX FIFO has frames, TX buffer free
+      4 controller already enabled: kept as it is, RX FIFO empty, TX buffer free
+      1 SJAN at port NxcN reset and enabled (N stale frame(s) released)
+=== [2026-12-05 12:59:16] case split: /tmp/phoenix-be-sja-split (PHOENIX_CRASH=in_section:97 )harness -n 2000 -r 100 -k 0 
+phoenix-harness: mode phoenix, 2000 frames each way at 100/s (classic 8 bytes), 0 kills every 800 ms after 1000 ms
+kills delivered: 0
+run ids 0x132/0x232; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 2000 of 2000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+BACKEND case=split restarts during run 41, generation 42, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 0.072 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT case=split rx mode=phoenix sent=2000 delivered=1979 lost=21 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT case=split tx mode=phoenix sent=2000 delivered=2000 lost=0 duplicated=21 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+LATENCY rx normal n=1979 min_us=292.8 p50_us=1094.5 p99_us=6148.7 p999_us=18688.4 max_us=21610.7 mean_us=1235.6 sd_us=1160.3
+LATENCY tx normal n=2000 min_us=769.8 p50_us=1160.0 p99_us=8130.9 p999_us=22294.3 max_us=28897.2 mean_us=1342.4 sd_us=1536.3
+E2E rx max_delta=2 checked=1979 ok=1958 ok_some_lost=21 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=2021 ok=2000 ok_some_lost=0 wrong_sequence=0 repeated=21 integrity_fail=0 faults=21 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=2000 on_time=1968 late=11 lost=21 on_time_pct=98.400
+ONTIME tx deadline_ms=10 sent=2000 on_time=1984 late=16 lost=0 on_time_pct=99.200
+ACTUATOR rx period_ms=10.00 fresh=1979 max_fresh_gap_ms=37.73 trips t15=33 t20=20 t25=9 t30=6 t40=0 t50=0 t100=0 kills=0
+ACTGAP rx gap_ms=37.73 from_seq=772 to_seq=774 at_ms=7721.05 since_kill_ms=-1.00 rel_ms=18.95 wr_ms=-1.00
+ACTUATOR tx period_ms=10.00 fresh=2000 max_fresh_gap_ms=37.74 trips t15=17 t20=10 t25=6 t30=3 t40=0 t50=0 t100=0 kills=0
+ACTGAP tx gap_ms=37.74 from_seq=772 to_seq=773 at_ms=7721.16 since_kill_ms=-1.00 rel_ms=8.84 wr_ms=9.86
+=== [2026-12-05 12:59:41] back-end log for split:
+deaths seen by phoenix-sup: 41
+     42 serving (recovery took N ms)
+     41 phoenix-be-sja: TEST build: sections split by crash point in_section, no InterruptDisable (negative control)
+     26 controller already enabled: kept as it is, RX FIFO has frames, TX buffer free
+     15 controller already enabled: kept as it is, RX FIFO empty, TX buffer free
+      1 pphoenixh-be-sjoa[Ne]: TESTnix- csruashp : startedp oint in_section e/tmp/phoenix-be-sja-splitv pid N (estartr y N passN(es)
+      1 phoeniphoxe-sunpix-:b stea-sjrated [/tmp/phoenix-be-sja-splitN] :pid  TESNT  (crasstarht po iN)
+      1 nt in_section every N pass(es)
+      1 SJAN at port NxcN reset and enabled (N stale frame(s) released)
+=== [2026-12-05 12:59:42] summary
+BACKEND case=baseline restarts during run 0, generation 1, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 0.253 ms
+BACKEND case=cp:rx_after_commit restarts during run 20, generation 21, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 0.154 ms
+BACKEND case=cp:rx_before_commit restarts during run 20, generation 21, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 0.109 ms
+BACKEND case=cp:tx_after_fill restarts during run 20, generation 21, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 0.096 ms
+BACKEND case=cp:tx_after_send restarts during run 20, generation 21, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 0.086 ms
+BACKEND case=split restarts during run 41, generation 42, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 0.072 ms
+BACKEND case=window-irqoff restarts during run 30, generation 31, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 1, core_resets 1, last recovery 0.058 ms
+BACKEND case=window-noirq restarts during run 30, generation 31, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 0, overruns 0, core_resets 1, last recovery 0.092 ms
+RESULT case=baseline rx mode=phoenix sent=2000 delivered=2000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT case=baseline tx mode=phoenix sent=2000 delivered=2000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT case=cp:rx_after_commit rx mode=phoenix sent=2000 delivered=2000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT case=cp:rx_after_commit tx mode=phoenix sent=2000 delivered=2000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT case=cp:rx_before_commit rx mode=phoenix sent=2000 delivered=2000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT case=cp:rx_before_commit tx mode=phoenix sent=2000 delivered=2000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT case=cp:tx_after_fill rx mode=phoenix sent=2000 delivered=2000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT case=cp:tx_after_fill tx mode=phoenix sent=2000 delivered=2000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT case=cp:tx_after_send rx mode=phoenix sent=2000 delivered=2000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT case=cp:tx_after_send tx mode=phoenix sent=2000 delivered=2000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT case=split rx mode=phoenix sent=2000 delivered=1979 lost=21 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT case=split tx mode=phoenix sent=2000 delivered=2000 lost=0 duplicated=21 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT case=window-irqoff rx mode=phoenix sent=2000 delivered=1999 lost=1 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=20.20 gap_mean_ms=16.46 unknown=0
+RESULT case=window-irqoff tx mode=phoenix sent=2000 delivered=2000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=19.01 gap_mean_ms=14.72 unknown=0
+RESULT case=window-noirq rx mode=phoenix sent=2000 delivered=1997 lost=3 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=23.26 gap_mean_ms=16.58 unknown=0
+RESULT case=window-noirq tx mode=phoenix sent=2000 delivered=2000 lost=0 duplicated=4 corrupt=0 client_errors=0 gap_max_ms=18.33 gap_mean_ms=14.96 unknown=0
+VERDICT baseline: PASS (4 of 4 result lines clean, restarts: none)
+VERDICT cp:rx_before_commit: PASS (4 of 4 result lines clean, restarts: yes)
+VERDICT cp:rx_after_commit: PASS (4 of 4 result lines clean, restarts: yes)
+VERDICT cp:tx_after_fill: PASS (4 of 4 result lines clean, restarts: yes)
+VERDICT cp:tx_after_send: PASS (4 of 4 result lines clean, restarts: yes)
+VERDICT window-irqoff: FAIL (2 of 4 result lines clean)
+VERDICT window-noirq (control): PASS (loss/dup seen, as expected without the protection)
+VERDICT split (control): PASS (loss/dup seen, as expected without the protection)
+=== [2026-12-05 12:59:42] RESULT sja1000: FAIL
