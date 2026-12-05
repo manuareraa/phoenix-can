@@ -659,8 +659,22 @@ in `docs/results/`: `standby-20261205-051847.log`, `-052712.log` (inside a full 
 | plain restart, 10:16 | 17.42 / 22.99 ms | 17.72 / 23.27 ms | 17.26 / 23.20 ms | 3900 of 3900 each way, 0 lost / dup / corrupt |
 | hot standby, 10:16 | **2.23** / 16.75 ms | 9.78 / 17.93 ms | **6.76** / 17.37 ms | 3900 of 3900 each way, 0 lost / dup / corrupt; 40 of 40 kills taken over |
 
-Across the seven runs the standby's median kill → serving was 0.9 to 5.4 ms against 10.5 to 17.4 ms
-for a plain restart in the same run: always faster, but by 1.9 to 16 times, not by a fixed amount.
+Six more runs came on the final shared-memory layout (v9, commits 1704d1a and 00d3174); the first three
+ran on their own, the last three inside full batteries (`standby-20261205-143851.log`, `-144703.log`, `-144955.log`,
+`-145935.log`, `-151305.log`, `-153055.log`):
+| run | standby kill → serving, median / max | plain restart, median / max | takeovers | note |
+|---|---|---|---|---|
+| 14:38 | 5.08 / 26.58 ms | 16.23 / 24.77 ms | 35 of 40 | FAIL: 5 kills found the serving lock failing with EINVAL; fell back to plain restarts |
+| 14:47 | 2.64 / 25.89 ms | 12.88 / 15.96 ms | 34 of 40 | FAIL: same; the back end now retries the lock (1 ms × 50) |
+| 14:49 | 5.70 / 21.06 ms | 16.18 / 21.63 ms | 40 of 40 | 2 retries |
+| 14:59 | 3.69 / 15.88 ms | 14.28 / 25.11 ms | 40 of 40 | 3 retries |
+| 15:13 | 6.23 / 12.34 ms | 15.39 / 28.07 ms | 40 of 40 | 0 retries |
+| 15:30 | 8.45 / 16.46 ms | 15.39 / 22.70 ms | 40 of 40 | 3 retries; full battery on 00d3174 |
+Every frame was delivered in all six (3900 of 3900 each way). On v9 the standby's median is higher
+than in the earlier runs (2.6 to 8.5 ms against 0.9 to 5.4 ms). The lock retries happen in at most
+3 of 40 kills, so they do not explain it; the cause has not been studied [?].
+Across all 13 runs the standby's median kill → serving was 0.9 to 8.5 ms against 10.5 to 17.4 ms
+for a plain restart in the same run: always faster, but by 1.8 to 16 times, not by a fixed amount.
 `scripts/standby.sh` first checked "under half", and the 09:37 run inside the battery on the final
 code missed it (5.39 against 10.46 ms). Because the speed-up varies that much from run to run, the
 check now asks only that the standby's median be lower than the plain restart's in the same run,
@@ -973,7 +987,7 @@ suite on the VM. Full details, every mutant and every log: [ai/README.md](../ai/
   in flight, so its send order holds; the raw test tools that queue several buffers at once rely
   on the core's buffer priority.
 - A shorter worst-case outage from the [hot standby](#hot-standby-taking-over-without-a-new-process):
-  it cuts the median kill-to-serving time (0.9 to 5.4 ms against 10.5 to 17.4 ms in the seven runs
+  it cuts the median kill-to-serving time (0.9 to 8.5 ms against 10.5 to 17.4 ms in the 13 runs
   above; the test's pass rule was changed from "under half" to "median lower" after a 1.9x run), but its worst case was better in some runs and no better in others; on QEMU the slowest takeovers
   wait on the kernel's teardown of the dead process.
 - That a restart outage is shorter with Phoenix than with a restarted one-process driver: both

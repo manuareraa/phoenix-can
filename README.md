@@ -76,9 +76,9 @@ Also measured, each with a negative control that fails:
   takes longer to tear down the dead process.
 - **Hot standby** (optional, `config/phoenix-standby.plms`): because the state lives outside the
   process, a second back end waits, already set up, on a robust mutex in the shared memory and takes
-  over when the serving one dies, without a new process. Median kill → serving 0.9 to 5.4 ms
-  against 10.5 to 17.4 ms for a plain restart in the same run (seven runs, 0 lost; 1.9 to 16 times
-  faster). The test's pass rule was changed from "2x faster" to "median lower" after a 1.9x run
+  over when the serving one dies, without a new process. Median kill → serving 0.9 to 8.5 ms
+  against 10.5 to 17.4 ms for a plain restart in the same run (13 runs, 0 lost; 1.8 to 16 times
+  faster; on the final code 2.6 to 8.5 ms, see DESIGN › Hot standby). The test's pass rule was changed from "2x faster" to "median lower" after a 1.9x run
   ([docs/results/README.md](docs/results/README.md)). A better worst case is not claimed.
 - **A second controller:** `phoenix-be-sja` drives an SJA1000 (classic CAN, port I/O, QEMU
   `kvaser_pci`) behind the same front end, clients and harness. Its exactly-once uses no device

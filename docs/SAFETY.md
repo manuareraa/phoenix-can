@@ -80,7 +80,7 @@ listed, not proven bounds and not a worst-case execution time analysis:
 | fault | detection | reaction | total | source |
 |---|---|---|---|---|
 | crash | QPLMS death notice (inside the total) | restart + recovery | **2.34–13.67 ms** kill → serving, 160 kills at 500 frames/s; **up to 42.71 ms** (median 11.52) at 100 frames/s with idle CPUs, where the kernel's teardown of the dead process is slower; kernel timestamps | `docs/results/trace-20261204-150625.log`, `trace-20261204-152739.log`, `trace-20261205-052206.log`, `trace-20261205-060141.log`, `trace-20261205-101528.log` |
-| crash, with a [hot standby](DESIGN.md#hot-standby-taking-over-without-a-new-process) | QPLMS not involved: the kernel hands over the serving lock | takeover + recovery | **0.92–5.39 ms median, up to 27.95 ms max** kill → serving in seven runs of 40 kills (harness timestamps); plain restart in the same runs: 10.46–17.42 ms median, up to 31.52 ms max | `docs/results/standby-20261205-*.log` (DESIGN › Hot standby) |
+| crash, with a [hot standby](DESIGN.md#hot-standby-taking-over-without-a-new-process) | QPLMS not involved: the kernel hands over the serving lock | takeover + recovery | **0.92–8.45 ms median, up to 27.95 ms max** kill → serving in 13 runs of 40 kills (harness timestamps; 2.64–8.45 ms on the final layout); plain restart in the same runs: 10.46–17.42 ms median, up to 31.52 ms max | `docs/results/standby-20261205-*.log` (DESIGN › Hot standby) |
 | hang | 214–225 ms | 1.6–1.9 ms | **214.6–226.4 ms** | `docs/results/hang-20261204-153128.log` |
 | one wedge | 2 × (1 s budget + about 0.2 s) | restarts + 1 controller reset | **TX out up to 2.46 s**, RX unaffected | `docs/results/wedge-20261204-162931.log` |
 
