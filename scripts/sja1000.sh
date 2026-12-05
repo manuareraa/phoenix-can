@@ -28,7 +28,7 @@ make -C "$ROOT" >/dev/null || exit 1
 make -C "$ROOT" OUT=build/sja-split EXTRA=-DPH_SJA_SPLIT build/sja-split/phoenix-be-sja >/dev/null || exit 1
 make -C "$ROOT" OUT=build/sja-win EXTRA=-DPH_SJA_WINDOW_US=2000 build/sja-win/phoenix-be-sja >/dev/null || exit 1
 make -C "$ROOT" OUT=build/sja-win-noirq EXTRA="-DPH_SJA_WINDOW_US=2000 -DPH_SJA_NO_IRQOFF" build/sja-win-noirq/phoenix-be-sja >/dev/null || exit 1
-stop_all(){ vm "cd /tmp; sudo slay -f -9 phoenix-harness phoenix-sup phoenix-be phoenix-be-sja phoenix-fe ctucan-mono >/dev/null 2>&1; sleep 0.5; true"; }
+stop_all(){ vm "cd /tmp; sudo slay -f -9 phoenix-harness phoenix-sup phoenix-be phoenix-be-sja phoenix-be-sja-split phoenix-be-sja-win phoenix-be-sja-win-noirq phoenix-fe ctucan-mono >/dev/null 2>&1; sleep 0.5; true"; }
 step "stop old copies, copy binaries"; stop_all
 vm "mkdir -p /tmp/stage" || exit 1
 B="$ROOT/build"
@@ -68,8 +68,10 @@ for c in baseline cp:rx_before_commit cp:rx_after_commit cp:tx_after_fill cp:tx_
     else echo "VERDICT $c: PASS ($C of $L result lines clean, restarts: $([ "$K" -gt 0 ] && echo yes || echo none))"; fi
 done
 for c in window-noirq split; do
-    L=$(lines "$c"); C=$(clean "$c")
-    if [ "$L" -gt 0 ] && [ "$C" -lt "$L" ]; then echo "VERDICT $c (control): PASS (loss/dup seen, as expected without the protection)"
+    L=$(lines "$c"); C=$(clean "$c"); K=$(killed "$c")
+    # a control only counts if its back end really ran and was killed (else "loss" just means no driver)
+    if [ "$K" -eq 0 ]; then echo "VERDICT $c (control): INVALID (the back end never ran or was never killed)"; FAIL=1
+    elif [ "$L" -gt 0 ] && [ "$C" -lt "$L" ]; then echo "VERDICT $c (control): PASS (loss/dup seen, as expected without the protection)"
     else echo "VERDICT $c (control): INCONCLUSIVE (no loss/dup: the control did not hit the window)"; FAIL=1; fi
 done
 step "RESULT sja1000: $([ $FAIL = 0 ] && echo PASS || echo FAIL)"

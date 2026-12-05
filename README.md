@@ -49,6 +49,11 @@ Also measured, each with a negative control that fails:
   over when the serving one dies, without a new process. Median kill → serving 0.9 to 5.4 ms
   against 10.5 to 17.4 ms for a plain restart in the same run (seven runs, 0 lost; 1.9 to 16 times
   faster); a better worst case is not claimed.
+- **A second controller:** `phoenix-be-sja` drives an SJA1000 (classic CAN, port I/O, QEMU
+  `kvaser_pci`) behind the same front end, clients and harness. Its exactly-once uses no device
+  query: a 2-instruction section with interrupts off. 0 lost and 0 duplicated over 80 crash-point
+  deaths and 30 random kills; the same kills without interrupts-off lose and duplicate frames
+  ([docs/SJA1000.md](docs/SJA1000.md)). QEMU only.
 - **Do the tests catch real bugs?** An AI model read the recovery code and wrote 30 realistic bugs;
   the suite caught 22. Two of the misses showed real gaps in our tests, now closed: **26 of 30**
   caught ([ai/README.md](ai/README.md)). The AI tests the tests; it is not in the driver.
