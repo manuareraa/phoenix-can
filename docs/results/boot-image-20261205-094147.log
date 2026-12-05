@@ -1,0 +1,137 @@
+=== [2026-12-05 09:41:47] log ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/logs/boot-image-20261205-094147.log  dst ~/qnx800/images/qemu/phoenix-boot  mac 52:54:00:50:48:58
+=== [2026-12-05 09:41:47] build Phoenix
+=== [2026-12-05 09:41:47] fresh image folder
+23:        command = "/system/bin/phoenix-fe"
+41:        command = "/system/bin/phoenix-be"
+74:        command = "/system/bin/phoenix-stat"
+84:        command = "/system/bin/phoenix-stat"
+=== [2026-12-05 09:41:48] snippets
+==> ~/qnx800/images/qemu/phoenix-boot/local/snippets/post_start.~90.phoenix <==
+# Phoenix CAN (scripts/boot-image.sh): QPLMS starts and supervises the front end, the back end
+# (heartbeat watchdog every 10 ms) and the health watcher. Logs: /tmp/plms.log, /tmp/fe0.log, /tmp/be0.log
+echo "Phoenix CAN: starting QPLMS with /system/etc/phoenix/phoenix.plms"
+/system/sbin/plms -v -m 10 -s all /system/etc/phoenix/phoenix.plms >/tmp/plms.log 2>&1 &
+
+==> ~/qnx800/images/qemu/phoenix-boot/local/snippets/qemu_options.custom <==
+-object can-bus,id=cb0 -device ctucan_pci,canbus0=cb0,canbus1=cb0
+
+==> ~/qnx800/images/qemu/phoenix-boot/local/snippets/system_files.~90.phoenix <==
+# Phoenix CAN (scripts/boot-image.sh): driver, QPLMS and its configuration in the system partition
+[uid=0 gid=0 perms=0755] bin/phoenix-fe=~/qnx800/images/qemu/phoenix-boot/phoenix/phoenix-fe
+[uid=0 gid=0 perms=0755] bin/phoenix-be=~/qnx800/images/qemu/phoenix-boot/phoenix/phoenix-be
+[uid=0 gid=0 perms=0755] bin/phoenix-stat=~/qnx800/images/qemu/phoenix-boot/phoenix/phoenix-stat
+[uid=0 gid=0 perms=0755] bin/canctl=~/qnx800/target/qnx/x86_64/bin/canctl
+[uid=0 gid=0 perms=0755] sbin/plms=~/qnx800/target/qnx/x86_64/usr/sbin/plms
+[uid=0 gid=0 perms=0755] sbin/plmsctrl=~/qnx800/target/qnx/x86_64/usr/sbin/plmsctrl
+[uid=0 gid=0 perms=0644] lib/libplms.so.1=~/qnx800/target/qnx/x86_64/usr/lib/libplms.so.1
+[uid=0 gid=0 perms=0644] etc/phoenix/phoenix.plms=~/qnx800/images/qemu/phoenix-boot/phoenix/phoenix.plms
+=== [2026-12-05 09:41:48] mkqnximage build
+Generating output/build/startup.sh
+Generating output/build/passwd
+Generating output/build/group
+Generating output/build/shadow
+Generating output/build/ifs.build
+Generating output/build/system.build
+Generating output/build/data.build
+Generating output/build/qemu_options
+Building disk
+Generating system partition . . .
+Generating data partition . . .
+Generating ifs . . .
+Building boot partition . . .
+Building disk . . .
+Target type: qemu
+Architecture: x86_64
+Security: no
+Repositories:
+    
+    ~/qnx800/target/qnx
+
+Options with non-default values:
+
+
+For full list of options, run "mkqnximage --options"
+total 176920
+drwxrwxr-x 5 manu manu      4096 Dec  5 09:41 .
+drwxrwxr-x 5 manu manu      4096 Dec  5 09:41 ..
+drwxrwxr-x 2 manu manu      4096 Dec  5 09:41 build
+-rw-rw-r-- 1 manu manu       269 Dec  5 09:41 di.params
+-rw-rw-r-- 1 manu manu 157774336 Dec  5 09:41 disk-qemu
+-rw-rw-r-- 1 manu manu       169 Dec  5 09:41 disk-qemu.vmdk
+-rw-rw-r-- 1 manu manu         0 Dec  5 09:41 diskimage.out
+-rw-rw-r-- 1 manu manu  10931796 Dec  5 09:41 ifs.bin
+drwxrwxr-x 2 manu manu      4096 Dec  5 09:41 inc
+drwxrwxr-x 2 manu manu      4096 Dec  5 09:41 option_files
+-rw-rw-r-- 1 manu manu      2568 Dec  5 09:41 options
+-rwxrwxr-x 1 manu manu  12419152 Dec  5 09:41 procnto-smp-instr.sym
+=== [2026-12-05 09:41:50] boot the Phoenix image (headless, its own MAC; the test VM keeps running)
+IP=192.168.122.136
+=== [2026-12-05 09:43:02] nothing copied, nothing started by hand: what did the image start at boot?
+-rwxr-xr-x  1 root root 179536 2026-12-05 09:41 /system/bin/phoenix-be
+-rwxr-xr-x  1 root root 105872 2026-12-05 09:41 /system/bin/phoenix-fe
+-rwxr-xr-x  1 root root  66888 2026-12-05 09:41 /system/bin/phoenix-stat
+
+/system/etc/phoenix:
+total 8
+-rw-r--r--  1 root root 4551 2026-12-05 09:41 phoenix.plms
+  286740 /system/sbin/plms -v -m 10 -s all /system/etc/phoenix/phoenix.plms 
+  303125 /system/bin/phoenix-stat -u0 -w 
+  303126 /system/bin/phoenix-be -u0 -c0 
+  303128 /system/bin/phoenix-fe -u0 
+total 0
+crw-rw----  1 root root 0,   1 2026-12-05 09:43 rx0
+crw-rw----  1 root root 0,   1 2026-12-05 09:43 tx0
+=== [2026-12-05 09:43:02] QPLMS log and driver logs
+==> /tmp/fe0.log <==
+phoenix-fe[303128] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+
+==> /tmp/be0.log <==
+phoenix-be[303126] gen 1: core reset and enabled
+phoenix-be[303126] gen 1: privilege dropped after set-up (no type change (Not supported): io ability denied and locked; took 0.030 ms): ThreadCtl(IO) now refused
+phoenix-be[303126] gen 1: serving, software v1 (recovery took 0.288 ms; started t=2877.406 ms, serving t=2877.694 ms)
+=== [2026-12-05 09:43:02] stock canctl on the boot-started stack, then kill -9 the back end and use it again
+Message queue size: 4096
+Wait queue size:    64
+Mode:               IO
+Bitrate:            0 Baud
+Bitrate prescaler:  0
+Sync jump width:    0
+Time segment 1:     0
+Time segment 2:     0
+mid = 0x123
+dat = boot1
+dat len = 6
+mid type = standard
+WRITE_CANMSG_EXT: OK
+killing back end pid 303126
+mid = 0x124
+dat = boot2
+dat len = 6
+mid type = standard
+WRITE_CANMSG_EXT: OK
+now:
+ 1564698 /system/bin/phoenix-be -u0 -c0 
+Transmitted frames:    2
+Received frames:       0
+Missing ACK:           0
+Total frame errors:    0
+Stuff errors:          0
+Form errors:           0
+Dominant bit recessiv: 0
+Recessiv bit dominant: 0
+Parity errors:         0
+CRC errors:            0
+RX FIFO overflow:      0
+RX queue overflow:     0
+Error warning state #: 0
+Error passive state #: 0
+Bus off state #:       0
+Bus idle state #:      0
+Power down #:          0
+Wake up #:             0
+RX interrupts #:       0
+TX interrupts #:       0
+phoenix-be[1564698] gen 2: core already enabled: recovering without reset (FIFO holds 0 frame(s))
+phoenix-be[1564698] gen 2: privilege dropped after set-up (no type change (Not supported): io ability denied and locked; took 0.030 ms): ThreadCtl(IO) now refused
+phoenix-be[1564698] gen 2: serving, software v1 (recovery took 0.203 ms; started t=74915.364 ms, serving t=74915.567 ms)
+=== [2026-12-05 09:43:03] RESULT boot-image: PASS (QPLMS started Phoenix at boot; /dev/can0 served; back end restarted after kill -9 and recovered without a controller reset)

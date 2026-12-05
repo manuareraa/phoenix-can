@@ -35,9 +35,9 @@ Also measured, each with a negative control that fails:
   takes longer to tear down the dead process.
 - **Hot standby** (optional, `config/phoenix-standby.plms`): because the state lives outside the
   process, a second back end waits, already set up, on a robust mutex in the shared memory and takes
-  over when the serving one dies, without a new process. Median kill → serving 12.0 → 4.4 ms and
-  15.1 → 0.9 ms in two runs against a plain restart in the same run, 0 lost; a better worst case
-  is not claimed.
+  over when the serving one dies, without a new process. Median kill → serving 0.9 to 5.4 ms
+  against 10.5 to 16.1 ms for a plain restart in the same run (six runs, 0 lost; one run was only
+  1.9 times faster and missed the test's "under half" check); a better worst case is not claimed.
 - **Do the tests catch real bugs?** An AI model read the recovery code and wrote 30 realistic bugs;
   the suite caught 22. Two of the misses showed real gaps in our tests, now closed: **26 of 30**
   caught ([ai/README.md](ai/README.md)). The AI tests the tests; it is not in the driver.

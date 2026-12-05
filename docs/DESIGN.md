@@ -601,9 +601,10 @@ down the dead process. Doing the device attach and the thread creation before wa
 done after the takeover, they took 0.4 to 19 ms because they compete with that teardown.
 
 Result (`scripts/standby.sh`, same traffic and kill times as the closed-loop test: setpoints every
-10 ms both ways, 40 SIGKILLs of the serving back end, 900 ms apart; two runs on 2026-12-05,
-`docs/results/standby-20261205-051847.log` and, inside the full battery,
-`docs/results/standby-20261205-052712.log`):
+10 ms both ways, 40 SIGKILLs of the serving back end, 900 ms apart; six runs on 2026-12-05, all
+in `docs/results/`: `standby-20261205-051847.log`, `-052712.log` (inside a full battery),
+`-093724.log` (inside the battery on the final code), then `-094342.log`, `-094520.log` and
+`-094701.log`, run on their own right after):
 
 | run (date-time) | kill → serving, median / max | kill → next frame (outage) rx, median / max | tx, median / max | frames |
 |---|---|---|---|---|
@@ -611,6 +612,20 @@ Result (`scripts/standby.sh`, same traffic and kill times as the closed-loop tes
 | hot standby (`phoenix-standby.plms`), 05:18 | **4.42** / 23.26 ms | 9.62 / 23.52 ms | **5.55** / 23.08 ms | 3900 of 3900 each way, 0 lost / dup / corrupt; 39 of 40 kills taken over |
 | plain restart, 05:27 (battery) | 15.09 / 23.67 ms | 15.23 / 23.93 ms | 15.33 / 23.87 ms | 3900 of 3900 each way, 0 lost / dup / corrupt |
 | hot standby, 05:27 (battery) | **0.92** / 11.14 ms | 9.96 / 13.71 ms | **1.19** / 10.83 ms | 3900 of 3900 each way, 0 lost / dup / corrupt; 40 of 40 kills taken over |
+| plain restart, 09:37 (battery) | 10.46 / 27.73 ms | 10.50 / 28.22 ms | 10.46 / 27.98 ms | 3900 of 3900 each way, 0 lost / dup / corrupt |
+| hot standby, 09:37 (battery) | **5.39** / 27.95 ms | 10.38 / 28.07 ms | **5.78** / 28.09 ms | 3900 of 3900 each way, 0 lost / dup / corrupt; 40 of 40 kills taken over; **missed the test's "under half" check** (1.9 times faster, not 2) |
+| plain restart, 09:43 | 16.05 / 31.52 ms | 16.20 / 31.85 ms | 15.89 / 31.74 ms | 3900 of 3900 each way, 0 lost / dup / corrupt |
+| hot standby, 09:43 | **1.65** / 16.30 ms | 9.43 / 16.47 ms | **7.58** / 19.09 ms | 3900 of 3900 each way, 0 lost / dup / corrupt; 40 of 40 kills taken over |
+| plain restart, 09:45 | 15.67 / 19.70 ms | 15.89 / 19.96 ms | 14.79 / 19.86 ms | 3900 of 3900 each way, 0 lost / dup / corrupt |
+| hot standby, 09:45 | **4.57** / 16.76 ms | 10.12 / 16.94 ms | **6.27** / 16.68 ms | 3900 of 3900 each way, 0 lost / dup / corrupt; 40 of 40 kills taken over |
+| plain restart, 09:47 | 11.87 / 16.40 ms | 12.06 / 16.53 ms | 12.03 / 16.58 ms | 3900 of 3900 each way, 0 lost / dup / corrupt |
+| hot standby, 09:47 | **1.00** / 10.49 ms | 9.50 / 15.62 ms | **1.16** / 12.81 ms | 3900 of 3900 each way, 0 lost / dup / corrupt; 39 of 40 kills taken over |
+
+Across the six runs the standby's median kill → serving was 0.9 to 5.4 ms against 10.5 to 16.1 ms
+for a plain restart in the same run: always faster, but by 1.9 to 16 times, not by a fixed amount.
+`scripts/standby.sh` checks "under half", and the 09:37 run inside the battery on the final code
+missed it (5.39 against 10.46 ms). The check was left as it is; the run is reported, not re-run
+away.
 
 These are the harness's own timestamps (kill call to `be_ready_ns`) at 100 setpoints a second,
 with the virtual CPUs mostly idle. The kernel trace at the same rate gives the same plain-restart
@@ -623,9 +638,9 @@ Killing the waiting standby 10 times left the same back end serving (same genera
 and QPLMS brought the standby back each time. Earlier experiment runs gave standby medians of
 2.15 and 5.16 ms against plain medians of 13 and 14 ms.
 
-What is not claimed: **a better worst case.** In the battery run the standby's worst was 11 ms
-against 24 ms plain, but in the first run it was 23 ms against 19 ms, and earlier experiment runs
-reached 29 ms. On this target the slowest takeovers are the ones where the kernel's teardown of the dead
+What is not claimed: **a better worst case.** In the 05:27 battery run the standby's worst was 11 ms
+against 24 ms plain, but in the first run it was 23 ms against 19 ms, in the 09:37 run 28 ms against
+28 ms, and earlier experiment runs reached 29 ms. On this target the slowest takeovers are the ones where the kernel's teardown of the dead
 process delays the standby, and a standby cannot avoid that. The RX outage median improves less
 than TX, because a received frame also has to wait for the next 10 ms send slot of the peer.
 
@@ -896,8 +911,8 @@ suite on the VM. Full details, every mutant and every log: [ai/README.md](../ai/
   in flight, so its send order holds; the raw test tools that queue several buffers at once rely
   on the core's buffer priority.
 - A shorter worst-case outage from the [hot standby](#hot-standby-taking-over-without-a-new-process):
-  it cuts the median kill-to-serving time (12 → 4.4 ms and 15 → 0.9 ms in the two runs above), but
-  its worst case beat plain restart in one run and lost in the other; on QEMU the slowest takeovers
+  it cuts the median kill-to-serving time (0.9 to 5.4 ms against 10.5 to 16.1 ms in the six runs
+  above), but its worst case was better in some runs and no better in others; on QEMU the slowest takeovers
   wait on the kernel's teardown of the dead process.
 - That a restart outage is shorter with Phoenix than with a restarted one-process driver: both
   are 10 to 25 ms on this target (`scripts/closed-loop.sh`, report only). Phoenix's difference is
