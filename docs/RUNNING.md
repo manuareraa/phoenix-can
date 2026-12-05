@@ -83,6 +83,7 @@ the failed checks. `scripts/all-tests.sh` runs them all into one log. Results an
 | `secpol.sh` | least privilege under a QNX security policy, refusals seen by `secpolmonitor` |
 | `live-update.sh` | swap in a new back-end binary under load; refuse an incompatible one |
 | `trace.sh` | kernel event trace of kill -> serving, idle and with CPU hogs; `FIFO=1` adds a run with `phoenix-be -P 20` (SCHED_FIFO, `mlockall`) |
+| `sja1000.sh` | the second controller (SJA1000, QEMU `kvaser_pci`): crash points, random kills in a widened section, and two negative controls ([SJA1000.md](SJA1000.md)) |
 | `phoenix-demo.sh` | the one-command demo |
 | `boot-image.sh` | a fresh QNX 8.0 image made with the SDP's `mkqnximage`: QPLMS starts Phoenix from the image's own boot, nothing copied or started by hand; then `kill -9` of the back end and stock `canctl` again (see below) |
 | `mutate.sh <mutants.json>` | mutation testing: AI-written realistic bugs in the recovery code, each built and run through the suite; which ones the tests catch ([ai/README.md](../ai/README.md)) |

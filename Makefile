@@ -7,7 +7,7 @@ CFLAGS  = -Vgcc_nto$(ARCH) -Wall -Wextra -O2 -g -Iinclude $(if $(filter 1,$(FAUL
 OUT    ?= build/$(ARCH)
 HW      = src/ctucan_hw.c include/ctucan_hw.h include/ctucan_regs.h
 
-all: $(OUT)/phoenix-fe $(OUT)/phoenix-be $(OUT)/ctucan-mono $(OUT)/phoenix-sup $(OUT)/phoenix-ham $(OUT)/phoenix-harness $(OUT)/phoenix-fuzz $(OUT)/ctucan-probe $(OUT)/ctucan-loopback $(OUT)/ctucan-diag $(OUT)/ctucan-stress $(OUT)/ctucan-rxptr $(OUT)/phx-hog $(OUT)/phoenix-stat $(OUT)/ctucan-wedge $(OUT)/rs-be $(OUT)/rs-client
+all: $(OUT)/phoenix-fe $(OUT)/phoenix-be $(OUT)/phoenix-be-sja $(OUT)/ctucan-mono $(OUT)/phoenix-sup $(OUT)/phoenix-ham $(OUT)/phoenix-harness $(OUT)/phoenix-fuzz $(OUT)/ctucan-probe $(OUT)/ctucan-loopback $(OUT)/ctucan-diag $(OUT)/ctucan-stress $(OUT)/ctucan-rxptr $(OUT)/phx-hog $(OUT)/phoenix-stat $(OUT)/ctucan-wedge $(OUT)/rs-be $(OUT)/rs-client
 
 $(OUT)/ctucan-probe: tools/ctucan-probe.c
 	@mkdir -p $(OUT)
@@ -43,6 +43,12 @@ $(OUT)/phoenix-fe: tools/phoenix-fe.c $(PH)
 $(OUT)/phoenix-be: tools/phoenix-be.c $(PH)
 	@mkdir -p $(OUT)
 	$(CC) $(CFLAGS) -o $@ tools/phoenix-be.c src/phoenix_be.c src/phoenix_shm.c src/ctucan_hw.c -lpci -lsecpol -Bstatic -lplms -Bdynamic
+
+# Second controller: SJA1000 (QEMU kvaser_pci), same shared memory and front end. See docs/SJA1000.md.
+SJA     = src/phoenix_be_sja.c src/sja1000_hw.c include/sja1000.h
+$(OUT)/phoenix-be-sja: tools/phoenix-be-sja.c $(SJA) $(PH)
+	@mkdir -p $(OUT)
+	$(CC) $(CFLAGS) -o $@ tools/phoenix-be-sja.c src/phoenix_be_sja.c src/sja1000_hw.c src/phoenix_shm.c -lpci -Bstatic -lplms -Bdynamic
 
 $(OUT)/ctucan-mono: tools/ctucan-mono.c $(PH)
 	@mkdir -p $(OUT)
