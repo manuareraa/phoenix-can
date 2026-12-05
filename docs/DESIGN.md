@@ -72,14 +72,16 @@ only half true, so it was split.
 
 What the front end reads from the back-end part is still treated as untrusted: an `rx_head` more
 than one ring ahead of `rx_tail`, or an RX slot whose sequence number is not the expected one, is
-refused (nothing is consumed), counted in `fe_ring_errors` (in `phoenix-stat`'s HEALTH line) and
+refused (nothing is consumed), counted in `fe_ring_errors` (in `phoenix-stat`'s HEALTH line; it counts RX passes, about one per 20 ms, for as long as the bad value stands) and
 logged once per back-end generation; TX keeps working. A frame length above 64 is clamped on the way
 to the client. `scripts/corrupt.sh` writes such values with `tools/phoenix-scribble.c` and checks
 the front end stays up.
 
 The one value the front end used to write in the back end's state, "an operator cleared the alarm",
 is now a request counter in its own part (`alarm_clear_req`, +1 per clear); the back end acts on it
-and stores the value it acted on (`alarm_clear_done`).
+and stores the value it acted on (`alarm_clear_done`). No clear is lost or acted on twice. One narrow race is left [I: from review, not seen]: if the
+back end clears an old alarm and raises a new one between the operator's read of `alarm=1` and the
+increment, the new alarm is cleared by the request meant for the old one.
 
 `ph_shm_attach`: no objects, or a front-end part of size 0 (a create that died halfway), is created
 fresh (the front-end part is made last, so a back end that finds it finds the other two); objects of
@@ -829,7 +831,9 @@ not told anything.
 
 Test, under one run of 20000 CAN FD 64 B frames each way at 2500/s: a build with layout version
 99 is refused and the same back-end pid keeps running; a build with the same version but a
-different size (`-DPH_TEST_PAD=64`) is refused too (rc 3, same pid); then v1 → v2 and v2 → v1
+different layout (`-DPH_TEST_PAD=64`) is refused too (rc 3, same pid). Since the parts are
+page-rounded (layout v9), 64 bytes no longer change `sizeof`: the header's `fields_sig`, where the
+fields end before the padding, is what refuses it [V: the 5 Dec run without it accepted this build]; then v1 → v2 and v2 → v1
 (rollback) under load. Result (battery run 2026-12-04 15:32 UTC, `docs/results/live-update-20261204-153212.log`): both bad
 builds refused with the same pid still serving; v2 then v1 started and served (recovery 1.64 ms
 and 2.32 ms); 20000 of 20000 frames delivered each way, 0 lost, 0 duplicated, 0 corrupt,

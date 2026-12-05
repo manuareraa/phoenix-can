@@ -22,9 +22,10 @@ Real hardware: none yet. Everything here runs on QEMU's `ctucan_pci` model; see 
 ## Build
 ```
 source ~/qnx800/qnxsdp-env.sh
-make            # all programs -> build/x86_64/
+make            # all programs -> build/x86_64/ (with the test-only fault hooks)
+make release    # same programs without the fault hooks -> build/x86_64-release/
 ```
-`make` builds the Phoenix driver (`phoenix-fe`, `phoenix-be`), the supervisors (`phoenix-sup`, `phoenix-ham`, which links the SDP's `libham` statically; QPLMS itself is the SDP's `plms`, and `phoenix-be` links `libplms` statically and `libsecpol`), the test programs (`phoenix-harness`, `phoenix-fuzz`, `ctucan-mono`) and the bring-up tools (`ctucan-probe`, `-loopback`, `-stress`, `-diag`, `-rxptr`). `make EXTRA=-DPH_MUTANT_NO_RECOVERY` builds the negative-control back end. Only x86_64 is supported (see [the RX trick](DESIGN.md#rx-exactly-once-on-other-cpus)).
+`make` builds the Phoenix driver (`phoenix-fe`, `phoenix-be`), the supervisors (`phoenix-sup`, `phoenix-ham`, which links the SDP's `libham` statically; QPLMS itself is the SDP's `plms`, and `phoenix-be` links `libplms` statically and `libsecpol`), the test programs (`phoenix-harness`, `phoenix-fuzz`, `ctucan-mono`) and the bring-up tools (`ctucan-probe`, `-loopback`, `-stress`, `-diag`, `-rxptr`). `make EXTRA=-DPH_MUTANT_NO_RECOVERY` builds the negative-control back end. The default build compiles in test-only fault hooks (`PHOENIX_CRASH`, `PHOENIX_HANG`, `PHOENIX_POISON_ID`) that the test scripts need; `make release` (`FAULT=0`) leaves them out and is the build to deploy. `phoenix-scribble` (test only) writes bad values into the back-end part of the shared memory for `scripts/corrupt.sh`. Only x86_64 is supported (see [the RX trick](DESIGN.md#rx-exactly-once-on-other-cpus)).
 
 ## Quick start: run Phoenix
 One command, using stock QNX tools only (this is also the demo in the video):

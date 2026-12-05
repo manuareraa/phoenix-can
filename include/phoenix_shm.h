@@ -48,7 +48,9 @@ struct ph_shm {
     /* ======== front-end part (/phoenix-canN, offset 0) ======== */
     uint32_t magic, version;
     uint32_t layout_size;            /* sizeof(struct ph_shm) of the build that made it */
-    uint32_t hdr_reserved;           /* was be_sw_version before layout v9; now in the back-end part */
+    uint32_t fields_sig;             /* PH_FIELDS_SIG of the build that made it: where the fields end,
+                                        before page padding (layout_size alone misses a small change
+                                        that the page rounding absorbs) */
 
     /* Front-end state, kept here so a restarted front end has it. q is the one receive queue
      * of the RX mailbox (dev-can style); each entry keeps its rx-ring seq, so a front end that
@@ -58,8 +60,10 @@ struct ph_shm {
     _Atomic uint64_t q_head, q_tail, q_overflows;
     uint32_t         mbox_mid[2];    /* SET/GET_MID per mailbox [tx, rx] */
     _Atomic uint32_t alarm_clear_req;   /* +1 when an operator clears the alarm; the back end acts on it */
-    _Atomic uint64_t c_fe_ring_errors;  /* times the front end found the RX ring indices or a slot
-                                           impossible (a back end corrupting memory) and refused them */
+    _Atomic uint64_t c_fe_ring_errors;  /* front-end RX passes (about one per 20 ms) that found the RX
+                                           ring indices or a slot impossible (a back end corrupting
+                                           memory) and refused them: it grows for as long as the bad
+                                           value stands, so it counts passes, not events */
     _Atomic uint64_t rx_tail;        /* RX ring: the front end consumes up to here */
     _Atomic uint64_t tx_head;        /* TX ring: the front end produces up to here */
     struct ph_slot   tx[PH_RING];    /* TX ring slots (front end writes, back end reads) */
@@ -143,7 +147,12 @@ struct ph_shm {
 #ifdef PH_TEST_PAD
     uint8_t          test_pad[PH_TEST_PAD];  /* test builds only: same layout version, different size (live-update.sh) */
 #endif
+    uint8_t          be_fields_end_[];       /* marker: where the back-end fields end (PH_FIELDS_SIG) */
 };
+/* Where the front-end and back-end fields end, before the page padding, in one word. A build that
+ * adds or grows a field changes it even when sizeof(struct ph_shm) stays the same. */
+#define PH_FIELDS_SIG ((uint32_t)(offsetof(struct ph_shm, q) + sizeof(((struct ph_shm *)0)->q)) * 31u + \
+                       (uint32_t)offsetof(struct ph_shm, be_fields_end_))
 
 static inline uint64_t ph_now_ns(void)
 {
@@ -178,9 +187,6 @@ static inline struct timespec ph_deadline(uint64_t ns)
 static inline void ph_shm_init(struct ph_shm *s)
 {
     memset(s, 0, sizeof(*s));
-    s->magic = PH_MAGIC;
-    s->version = PH_VERSION;
-    s->layout_size = (uint32_t)sizeof(*s);
     sem_init(&s->rx_sem, 1, 0);
     sem_init(&s->tx_sem, 1, 0);
     pthread_mutexattr_t ma;
@@ -189,6 +195,12 @@ static inline void ph_shm_init(struct ph_shm *s)
     pthread_mutexattr_setrobust(&ma, PTHREAD_MUTEX_ROBUST);
     pthread_mutex_init(&s->be_lock, &ma);
     pthread_mutexattr_destroy(&ma);
+    /* The header last, magic after the rest: a back end that attaches while this runs is refused
+     * (wrong magic) instead of using a semaphore or mutex that is not initialised yet. */
+    s->version = PH_VERSION;
+    s->layout_size = (uint32_t)sizeof(*s);
+    s->fields_sig = PH_FIELDS_SIG;
+    __atomic_store_n(&s->magic, PH_MAGIC, __ATOMIC_RELEASE);
 }
 
 /* Front end: its part read-write, the back end's part read-only. Back end: the reverse.

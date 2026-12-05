@@ -22,7 +22,9 @@
  * semantics, but it does rest on how the QNX kernel delivers a kill to a thread on another CPU,
  * which QNX does not document [I: tested on x86_64, one 4-vCPU KVM guest].
  *
- * Kept deliberately smaller than phoenix_be.c: no crash-loop guard, escalation ladder or hot standby.
+ * Kept deliberately smaller than phoenix_be.c: no crash-loop guard or escalation ladder. It does take
+ * the serving lock (acquire()), so a second copy waits instead of driving the chip too, but nothing
+ * here tests it as a hot standby.
  * SPDX-License-Identifier: Apache-2.0
  */
 #include <stdio.h>
@@ -178,22 +180,54 @@ static void rx_drain(struct sbe *b)
 }
 
 /* ---- TX ---- */
-static void tx_wait_free(struct sbe *b)
+/* Wait for SR.TBS (TX buffer free). limit_ns 0 waits for ever (the TX thread: only TX waits, RX
+ * goes on). Returns 1 free, 0 timed out, -1 the controller is in reset mode: a bus-off put it there
+ * by itself, and TBS/TCS say nothing about the frame then. MOD is read before SR, and the caller
+ * reads MOD again after SR, so a bus-off between the two reads is still seen. */
+static int tx_wait_free(struct sbe *b, uint64_t limit_ns)
 {
-    for (int i = 0; !(sja_rd(&b->dev, SJA_SR) & SJA_SR_TBS); i++) {
+    uint64_t t0 = ph_now_ns();
+    for (int i = 0; ; i++) {
+        if (sja_rd(&b->dev, SJA_MOD) & SJA_MOD_RM) return -1;
+        if (sja_rd(&b->dev, SJA_SR) & SJA_SR_TBS) return 1;
         atomic_fetch_add_explicit(&b->tx_alive, 1, memory_order_relaxed);
+        if (limit_ns && ph_now_ns() - t0 > limit_ns) return 0;
         if (i > 100) usleep(100);
     }
 }
 
+/* Bus-off: the SJA1000 went to reset mode by itself. Leave reset mode; the chip then waits for
+ * 128 x 11 recessive bits before it takes part in the bus again. The TX buffer is not written while
+ * in reset mode (its addresses are the acceptance filter then). Sleeps 1 ms, so a bus that stays
+ * bad costs a little CPU, not a spinning thread. [I: not tested; QEMU's bus never goes bus-off] */
+static void tx_bus_off(struct sbe *b)
+{
+    static uint64_t last_log_ns;
+    uint64_t now = ph_now_ns();
+    if (now - last_log_ns > 1000000000ull) {
+        logf_(b, "controller in reset mode (bus-off?): leaving reset mode; the frame in flight, if any, is sent again");
+        last_log_ns = now;
+    }
+    sja_wr(&b->dev, SJA_MOD, sja_rd(&b->dev, SJA_MOD) & ~SJA_MOD_RM);
+    nanosleep(&(struct timespec){ 0, 1000000 }, NULL);
+}
+
 /* The journal says TR was given for frame seq: tx_journal = seq + 1 (0: nothing in flight). Wait
- * for the TX buffer, then decide from TCS. Returns 1 if the frame was sent and is now done, 0 if it
- * must be sent again. */
-static int tx_confirm(struct sbe *b, uint64_t seq)
+ * for the TX buffer (at most limit_ns, 0 = no limit), then decide from TCS. Returns 1 if the frame
+ * was sent and is now done, 0 if it must be sent again, -1 if the wait timed out (still in flight;
+ * the journal is left as it is). */
+static int tx_confirm(struct sbe *b, uint64_t seq, uint64_t limit_ns)
 {
     struct ph_shm *s = b->s;
-    tx_wait_free(b);
-    if (!(sja_rd(&b->dev, SJA_SR) & SJA_SR_TCS)) {     /* aborted or lost: not on the bus */
+    int w = tx_wait_free(b, limit_ns);
+    if (w == 0) return -1;
+    uint8_t sr = sja_rd(&b->dev, SJA_SR);
+    if (w < 0 || (sja_rd(&b->dev, SJA_MOD) & SJA_MOD_RM)) {   /* bus-off: not completed */
+        atomic_store_explicit(&s->tx_journal, 0, memory_order_release);
+        tx_bus_off(b);
+        return 0;
+    }
+    if (!(sr & SJA_SR_TCS)) {               /* aborted or lost: not on the bus */
         atomic_store_explicit(&s->tx_journal, 0, memory_order_release);
         return 0;
     }
@@ -203,14 +237,29 @@ static int tx_confirm(struct sbe *b, uint64_t seq)
     return 1;
 }
 
-/* At start, before any reset: finish a frame a dead back end gave TR for. */
+/* At start, before any reset, in the main thread: settle a frame a dead back end gave TR for. The
+ * wait is bounded: on a bus where nobody ACKs, the chip retries the frame for ever and TBS never
+ * comes back, and the main thread must go on to serve RX and beat the heartbeat. After 20 ms ask
+ * the chip to abort (CMR.AT cancels the frame unless it is on the wire right now; TCS then says
+ * which), and wait 20 ms more. */
 static void tx_recover(struct sbe *b)
 {
     struct ph_shm *s = b->s;
     uint64_t done = atomic_load(&s->tx_done), j = atomic_load(&s->tx_journal);
     if (j != done + 1) { atomic_store(&s->tx_journal, 0); return; }   /* nothing in flight, or already done */
-    if (tx_confirm(b, done)) { atomic_fetch_add(&s->c_tx_recovered_tok, 1); logf_(b, "TX seq %llu was sent before the last back end died: marked done", (unsigned long long)done); }
-    else { atomic_fetch_add(&s->c_tx_resent, 1); logf_(b, "TX seq %llu was not completed: it will be sent again", (unsigned long long)done); }
+    int r = tx_confirm(b, done, 20000000);
+    if (r < 0) {
+        sja_wr(&b->dev, SJA_CMR, SJA_CMR_AT);
+        r = tx_confirm(b, done, 20000000);
+    }
+    if (r > 0) { atomic_fetch_add(&s->c_tx_recovered_tok, 1); logf_(b, "TX seq %llu was sent before the last back end died: marked done", (unsigned long long)done); }
+    else if (r == 0) { atomic_fetch_add(&s->c_tx_resent, 1); logf_(b, "TX seq %llu was not completed: it will be sent again", (unsigned long long)done); }
+    else {
+        atomic_store(&s->tx_journal, 0);
+        atomic_fetch_add(&s->c_tx_resent, 1);
+        logf_(b, "TX seq %llu: TX buffer still busy 40 ms after an abort request: it will be sent again "
+              "(a duplicate if the chip still completes the old one)", (unsigned long long)done);
+    }
 }
 
 static void tx_one(struct sbe *b, uint64_t seq, const struct ctu_frame *f)
@@ -223,7 +272,7 @@ static void tx_one(struct sbe *b, uint64_t seq, const struct ctu_frame *f)
         atomic_store_explicit(&s->tx_done, seq + 1, memory_order_release);
         return;
     }
-    tx_wait_free(b);                        /* normally free already: each frame is confirmed below */
+    while (tx_wait_free(b, 0) < 0) tx_bus_off(b);   /* normally free already: each frame is confirmed below */
     sja_fill(&b->dev, f);
     cp(CP_TX_AFTER_FILL);                   /* a kill here: nothing sent, the next back end refills */
     SEC_BEGIN();
@@ -235,8 +284,8 @@ static void tx_one(struct sbe *b, uint64_t seq, const struct ctu_frame *f)
     atomic_store_explicit(&s->tx_journal, seq + 1, memory_order_release);     /* journal */
     SEC_END();
     cp(CP_TX_AFTER_SEND);                   /* a kill here: the next back end confirms from TCS */
-    if (tx_confirm(b, seq)) atomic_fetch_add(&s->c_tx, 1);
-    else { atomic_fetch_add(&s->c_tx_resent, 1); logf_(b, "TX seq %llu not completed (TCS clear): sending it again", (unsigned long long)seq); }
+    if (tx_confirm(b, seq, 0) > 0) atomic_fetch_add(&s->c_tx, 1);
+    else { atomic_fetch_add(&s->c_tx_resent, 1); logf_(b, "TX seq %llu not completed (TCS clear or bus-off): sending it again", (unsigned long long)seq); }
 }
 
 static void *tx_thread(void *arg)

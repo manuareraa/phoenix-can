@@ -66,6 +66,9 @@ Q=$(vm "sudo secpol -Q")
 check "a policy is in force ($Q)" "echo '$Q' | grep -q 'policy id:' && ! echo '$Q' | grep -q 'policy id:0\$'"
 
 step "2a) DENIAL: the back-end binary under the front end's type must not reach the hardware"
+# A fresh /phoenix-can0* from this build first: the back end attaches the shared memory before it asks
+# for I/O privilege, and objects left by an older build are (rightly) refused before that point.
+vm "cd /tmp; sudo slay -f phoenix-fe phoenix-be >/dev/null 2>&1; sudo sh -c 'on -T phx_fe_t ./phoenix-fe -c -u0 >/dev/null 2>&1 & sleep 1'; sudo slay -f phoenix-fe >/dev/null 2>&1; ls /dev/shmem | grep phoenix-can0 | tr '\\n' ' '; echo"
 OUT=$(vm "cd /tmp; sudo sh -c 'on -T phx_fe_t ./phoenix-be -u0 -c0; echo rc=\$?'")
 echo "$OUT"; monwait 'phx_fe_t lacks ability IO'
 M=$(mon | grep 'phoenix-be' | grep 'phx_fe_t' | grep -E 'lacks|error' | head -3); echo "secpolmonitor: $M"

@@ -89,9 +89,9 @@ struct ph_shm *ph_shm_create(unsigned unit)
     return s;
 }
 
-/* The first 16 bytes of the front-end part (magic, version, layout_size, a reserved word) are at the
+/* The first 16 bytes of the front-end part (magic, version, layout_size, fields_sig) are at the
  * same place in every layout version, so they can be read before trusting the rest. */
-struct ph_hdr { uint32_t magic, version, layout_size, reserved; };
+struct ph_hdr { uint32_t magic, version, layout_size, fields_sig; };
 
 static int check_fds(const int fd[P_N], unsigned unit, int verbose)
 {
@@ -103,12 +103,12 @@ static int check_fds(const int fd[P_N], unsigned unit, int verbose)
     if (pread(fd[P_FE], &h, sizeof(h), 0) != (ssize_t)sizeof(h)) { fprintf(stderr, "phoenix: %s: too small or unreadable\n", name); return -2; }
     int sizes_ok = 1;
     for (int p = 0; p < P_N; p++) if (st[p].st_size != (off_t)part_len(p)) sizes_ok = 0;
-    if (h.magic != PH_MAGIC || h.version != PH_VERSION || h.layout_size != sizeof(struct ph_shm) || !sizes_ok) {
-        char m[320];   /* one write, so it cannot interleave with stdout on a shared terminal */
-        snprintf(m, sizeof(m), "phoenix: %s is incompatible: it has magic 0x%08x layout v%u size %u (parts %lld+%lld+%lld bytes); "
-                 "this build needs 0x%08x v%u size %zu (parts %zu+%zu+%zu)\n", name, h.magic, h.version, h.layout_size,
+    if (h.magic != PH_MAGIC || h.version != PH_VERSION || h.layout_size != sizeof(struct ph_shm) || h.fields_sig != PH_FIELDS_SIG || !sizes_ok) {
+        char m[400];   /* one write, so it cannot interleave with stdout on a shared terminal */
+        snprintf(m, sizeof(m), "phoenix: %s is incompatible: it has magic 0x%08x layout v%u size %u fields 0x%08x (parts %lld+%lld+%lld bytes); "
+                 "this build needs 0x%08x v%u size %zu fields 0x%08x (parts %zu+%zu+%zu)\n", name, h.magic, h.version, h.layout_size, h.fields_sig,
                  (long long)st[P_FE].st_size, (long long)st[P_SYNC].st_size, (long long)st[P_BE].st_size,
-                 PH_MAGIC, PH_VERSION, sizeof(struct ph_shm), part_len(P_FE), part_len(P_SYNC), part_len(P_BE));
+                 PH_MAGIC, PH_VERSION, sizeof(struct ph_shm), (unsigned)PH_FIELDS_SIG, part_len(P_FE), part_len(P_SYNC), part_len(P_BE));
         fflush(stdout); fputs(m, stderr);
         return -2;
     }

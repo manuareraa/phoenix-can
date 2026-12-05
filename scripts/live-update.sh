@@ -5,7 +5,7 @@
 #   v1   the normal build                         (software v1, layout v$PH_VERSION)
 #   v2   the same code built with -DPH_BE_SW_VERSION=2 (stands in for a bug-fix release)
 #   bad  a build with a different shared-memory layout (-DPH_VERSION=99): an update that must be refused
-#   bad2 a build with the same layout version but a different size (-DPH_TEST_PAD=64): also refused
+#   bad2 a build with the same layout version but a different size (-DPH_TEST_PAD=64: smaller than the page rounding, so sizeof stays the same and only the fields signature catches it): also refused
 # Limit (documented): a same-size field reorder without a PH_VERSION bump is not detectable this way;
 # the rule is that any layout change bumps PH_VERSION.
 # Update procedure (phoenix-update on the VM, below): run the new binary with -C (it checks the live

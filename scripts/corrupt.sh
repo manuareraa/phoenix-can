@@ -5,7 +5,9 @@
 # (/phoenix-can0.be): an rx_head 2^40 ahead of rx_tail, a slot with the wrong sequence number, and
 # a slot with len=255. Then it undoes them and starts the back ends again.
 #   Pass: the front end stays up (same pid), counts the refusals (fe_ring_errors), accepts a TX write
-#   meanwhile, delivers the len=255 slot clamped (no crash), and serves RX again after the undo.
+#   meanwhile, delivers the len=255 slot clamped to 64 bytes (no crash), and serves RX again after
+#   the undo. fe_ring_errors grows on every RX pass while a bad value stands (passes, not events), so
+#   the wrong-seq check samples it twice after the scribble, once rx_head is sane again.
 # Logs every step to logs/corrupt-<time>.log.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; mkdir -p "$ROOT/logs"
@@ -49,14 +51,16 @@ check "a TX write on unit 0 is still accepted while RX is refused" 'vm "sudo /tm
 
 step "scribble a slot with the wrong sequence number"
 vm "sudo /tmp/phoenix-scribble -u0 seq"; sleep 0.3
-E2=$(field "$(health)" fe_ring_errors)
+E2=$(field "$(health)" fe_ring_errors); sleep 0.3; E3=$(field "$(health)" fe_ring_errors)
 R=$(readu0 2); echo "read: [$R]"
-check "wrong-seq slot refused and counted (fe_ring_errors $E1 -> $E2), nothing delivered" '[ "${E2:-0}" -gt "${E1:-0}" ] && ! echo "$R" | grep -q ZZZ'
+# rx_head is tail+1 now (sane), so only the bad seq can make the counter keep growing.
+check "wrong-seq slot refused and counted (fe_ring_errors $E2 -> $E3 in 0.3 s with rx_head sane), nothing delivered" '[ "${E3:-0}" -gt "${E2:-0}" ] && ! echo "$R" | grep -q ZZZ'
 check "front end still up, same pid" '[ "$(fepid)" = "$PID0" ]'
 
 step "scribble a slot with len=255 (buffer is 64 bytes)"
 vm "sudo /tmp/phoenix-scribble -u0 len"; sleep 0.3
 R=$(readu0 2); echo "read: [$R]"
+check "len=255 slot delivered with dat len 64 (clamped), the slot's data intact" 'echo "$R" | grep -q "dat len = 64" && echo "$R" | grep -q ZZZZ'
 check "front end still up after delivering it, same pid" '[ "$(fepid)" = "$PID0" ]'
 vm "grep -c 'refused' /tmp/fe0.log | sed 's/^/front-end refusal log lines (once per back-end generation): /'; grep refused /tmp/fe0.log | head -3"
 

@@ -107,6 +107,16 @@ int main(int argc, char **argv)
         if (rc == EALREADY) { printf("phoenix-stat: no alarm latched\n"); return 0; }
         if (rc != EOK) { fprintf(stderr, "phoenix-stat: clear: %s\n", strerror(rc)); return 1; }
         printf("phoenix-stat: alarm cleared; the back end restarts and resets the controller\n");
+        /* The clear is a request the back end acts on (alarm_clear_req -> alarm_clear_done), so the
+         * alarm reads 1 for a moment more. Wait for it to drop before starting "health" again, or the
+         * watcher (-w) sees the old alarm and puts the component straight back in FAULT. */
+        int waited = 0;
+        for (; waited < 3000; waited += 10) {
+            if (get(fd, &h) == EOK && !h.alarm) break;
+            usleep(10000);
+        }
+        if (waited >= 3000) { fprintf(stderr, "phoenix-stat: the alarm still reads latched 3 s after the clear; \"health\" not started\n"); return 1; }
+        printf("phoenix-stat: the back end dropped the alarm after %d ms\n", waited);
         return rearm();
     }
     int rc = get(fd, &h);
