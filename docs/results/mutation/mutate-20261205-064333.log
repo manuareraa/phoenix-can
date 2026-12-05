@@ -1,10 +1,10 @@
 
-=== [2026-12-05 06:43:33] log ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/logs/mutate-20261205-064333.log  mutants ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/ai/mutants-20261205-115618.json  ids: 30  suite: canctl-test fe-stall fe-crash poison crashpoints hang fuzz wedge standby compare live-update  per-test timeout 400s  work /tmp/phoenix-mutants-20261205-064333
+=== [2026-12-05 06:43:33] log <repo>/logs/mutate-20261205-064333.log  mutants <repo>/ai/mutants-20261205-115618.json  ids: 30  suite: canctl-test fe-stall fe-crash poison crashpoints hang fuzz wedge standby compare live-update  per-test timeout 400s  work /tmp/phoenix-mutants-20261205-064333
 
 === [2026-12-05 06:43:33] mutant M01
 M01 applied to src/phoenix_be.c [rx-ring]: Ring-full test is off by one, so the producer overwrites the oldest unconsumed slot.
-diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M01/src/phoenix_be.c
---- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M01/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
 +++ /tmp/phoenix-mutants-20261205-064333/M01/src/phoenix_be.c	2026-12-05 06:43:33.923410912 +0000
 @@ -171,7 +171,7 @@
      struct ph_shm *s = b->s;
@@ -22,8 +22,8 @@ VERDICT M01 killed fe-stall
 
 === [2026-12-05 06:43:56] mutant M02
 M02 applied to src/phoenix_be.c [rx-ring]: Drain loop leaves the last pending frame in the FIFO.
-diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M02/src/phoenix_be.c
---- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M02/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
 +++ /tmp/phoenix-mutants-20261205-064333/M02/src/phoenix_be.c	2026-12-05 06:43:56.511707516 +0000
 @@ -270,7 +270,7 @@
          atomic_fetch_add(&s->c_overrun, 1);
@@ -40,8 +40,8 @@ VERDICT M02 killed canctl-test
 
 === [2026-12-05 06:44:07] mutant M03
 M03 applied to src/phoenix_be.c [rx-recovery]: Published-then-died check requires two published frames, so a frame already in the ring is resumed as unfinished.
-diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M03/src/phoenix_be.c
---- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M03/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
 +++ /tmp/phoenix-mutants-20261205-064333/M03/src/phoenix_be.c	2026-12-05 06:44:07.660313481 +0000
 @@ -287,7 +287,7 @@
  {
@@ -62,8 +62,8 @@ VERDICT M03 killed crashpoints
 
 === [2026-12-05 06:46:20] mutant M04
 M04 applied to src/phoenix_be.c [rx-recovery]: '||' instead of '&&': any non-drop cut read is abandoned as if nothing was read.
-diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M04/src/phoenix_be.c
---- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M04/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
 +++ /tmp/phoenix-mutants-20261205-064333/M04/src/phoenix_be.c	2026-12-05 06:46:20.152636954 +0000
 @@ -297,7 +297,7 @@
      unsigned consumed = moved / unit;
@@ -83,8 +83,8 @@ VERDICT M04 killed poison
 
 === [2026-12-05 06:47:23] mutant M05
 M05 applied to src/phoenix_be.c [rx-recovery]: Resumed read computes the frame word count one short.
-diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M05/src/phoenix_be.c
---- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M05/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
 +++ /tmp/phoenix-mutants-20261205-064333/M05/src/phoenix_be.c	2026-12-05 06:47:23.871917332 +0000
 @@ -226,7 +226,7 @@
      struct ph_shm *s = b->s;
@@ -105,8 +105,8 @@ VERDICT M05 killed crashpoints
 
 === [2026-12-05 06:49:34] mutant M06
 M06 applied to src/phoenix_be.c [tx-journal]: Journal omits the +1, so buffer 0 encodes as 'none'.
-diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M06/src/phoenix_be.c
---- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M06/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
 +++ /tmp/phoenix-mutants-20261205-064333/M06/src/phoenix_be.c	2026-12-05 06:49:34.440780466 +0000
 @@ -380,7 +380,7 @@
          if (st != CTU_TXS_ETY) ctu_wr(b->core, CTU_TX_COMMAND, CTU_TXC_TXCE | CTU_TXC_TXB(TXBUF));
@@ -127,8 +127,8 @@ VERDICT M06 killed crashpoints
 
 === [2026-12-05 06:51:47] mutant M07
 M07 applied to src/phoenix_fe.c [tx-journal]: TX ring full check is off by one: the slot of the unsent frame is overwritten.
-diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c /tmp/phoenix-mutants-20261205-064333/M07/src/phoenix_fe.c
---- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c	2026-12-05 03:14:41.548250024 +0000
+diff -ru <repo>/src/phoenix_fe.c /tmp/phoenix-mutants-20261205-064333/M07/src/phoenix_fe.c
+--- <repo>/src/phoenix_fe.c	2026-12-05 03:14:41.548250024 +0000
 +++ /tmp/phoenix-mutants-20261205-064333/M07/src/phoenix_fe.c	2026-12-05 06:51:47.205351859 +0000
 @@ -173,7 +173,7 @@
  {
@@ -152,8 +152,8 @@ VERDICT M07 killed wedge
 
 === [2026-12-05 06:56:34] mutant M08
 M08 applied to src/phoenix_be.c [tx-recovery]: Stale-journal check uses '>' so an old journal entry (seq < done) counts as in flight.
-diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M08/src/phoenix_be.c
---- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M08/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
 +++ /tmp/phoenix-mutants-20261205-064333/M08/src/phoenix_be.c	2026-12-05 06:56:34.874715466 +0000
 @@ -398,7 +398,7 @@
      struct ph_shm *s = b->s;
@@ -170,8 +170,8 @@ VERDICT M08 killed canctl-test
 
 === [2026-12-05 06:56:47] mutant M09
 M09 applied to src/phoenix_be.c [tx-recovery]: Recovery counts the frame as sent but does not advance tx_done.
-diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M09/src/phoenix_be.c
---- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M09/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
 +++ /tmp/phoenix-mutants-20261205-064333/M09/src/phoenix_be.c	2026-12-05 06:56:47.401806510 +0000
 @@ -401,7 +401,7 @@
      if ((j & 0xF) == 0 || (j >> 4) != done) return;        /* nothing in flight */
@@ -192,8 +192,8 @@ VERDICT M09 killed crashpoints
 
 === [2026-12-05 06:59:02] mutant M10
 M10 applied to src/phoenix_be.c [tx-recovery]: Escalation reset trusts the buffer state without checking that the journal says a frame is in flight.
-diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M10/src/phoenix_be.c
---- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M10/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
 +++ /tmp/phoenix-mutants-20261205-064333/M10/src/phoenix_be.c	2026-12-05 06:59:03.051366547 +0000
 @@ -626,7 +626,7 @@
      ctu_enable(b->core, true);
@@ -220,8 +220,8 @@ VERDICT M10 survived -
 
 === [2026-12-05 07:06:43] mutant M11
 M11 applied to src/phoenix_be.c [barrier]: Staging is marked finished before the frame is committed to the ring.
-diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M11/src/phoenix_be.c
---- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M11/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
 +++ /tmp/phoenix-mutants-20261205-064333/M11/src/phoenix_be.c	2026-12-05 07:06:43.923835717 +0000
 @@ -181,6 +181,7 @@
          usleep(200);
@@ -241,8 +241,8 @@ VERDICT M11 killed crashpoints
 
 === [2026-12-05 07:08:57] mutant M12
 M12 applied to src/phoenix_fe.c [barrier]: TX slot is published to the back end before its content is written.
-diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c /tmp/phoenix-mutants-20261205-064333/M12/src/phoenix_fe.c
---- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c	2026-12-05 03:14:41.548250024 +0000
+diff -ru <repo>/src/phoenix_fe.c /tmp/phoenix-mutants-20261205-064333/M12/src/phoenix_fe.c
+--- <repo>/src/phoenix_fe.c	2026-12-05 03:14:41.548250024 +0000
 +++ /tmp/phoenix-mutants-20261205-064333/M12/src/phoenix_fe.c	2026-12-05 07:08:57.123237358 +0000
 @@ -176,8 +176,8 @@
      if (head - atomic_load_explicit(&s->tx_done, memory_order_acquire) >= PH_RING) return EAGAIN;
@@ -270,8 +270,8 @@ VERDICT M12 survived -
 
 === [2026-12-05 07:16:30] mutant M13
 M13 applied to src/phoenix_fe.c [barrier]: The ring slot is released before the frame is queued for clients.
-diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c /tmp/phoenix-mutants-20261205-064333/M13/src/phoenix_fe.c
---- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c	2026-12-05 03:14:41.548250024 +0000
+diff -ru <repo>/src/phoenix_fe.c /tmp/phoenix-mutants-20261205-064333/M13/src/phoenix_fe.c
+--- <repo>/src/phoenix_fe.c	2026-12-05 03:14:41.548250024 +0000
 +++ /tmp/phoenix-mutants-20261205-064333/M13/src/phoenix_fe.c	2026-12-05 07:16:30.201587127 +0000
 @@ -141,8 +141,8 @@
          struct ph_slot *q = &s->q[qh % PH_FEQ];
@@ -299,8 +299,8 @@ VERDICT M13 killed live-update
 
 === [2026-12-05 07:24:22] mutant M14
 M14 applied to src/phoenix_be.c [heartbeat]: The back end stops beating while it waits on a full RX ring.
-diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M14/src/phoenix_be.c
---- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M14/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
 +++ /tmp/phoenix-mutants-20261205-064333/M14/src/phoenix_be.c	2026-12-05 07:24:22.312610941 +0000
 @@ -177,7 +177,6 @@
           * not a hung back end, so keep beating: without this, a front end stalled for over 200 ms
@@ -317,8 +317,8 @@ VERDICT M14 killed fe-stall
 
 === [2026-12-05 07:24:50] mutant M15
 M15 applied to src/phoenix_be.c [heartbeat]: TX-progress check never fires, so beats continue while the TX thread is stuck.
-diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M15/src/phoenix_be.c
---- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M15/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
 +++ /tmp/phoenix-mutants-20261205-064333/M15/src/phoenix_be.c	2026-12-05 07:24:50.195674746 +0000
 @@ -594,7 +594,7 @@
      uint64_t now = ph_now_ns();
@@ -340,8 +340,8 @@ VERDICT M15 killed hang
 
 === [2026-12-05 07:28:01] mutant M16
 M16 applied to src/phoenix_be.c [heartbeat]: Beat interval slips from 20 ms to 2 s.
-diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M16/src/phoenix_be.c
---- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M16/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
 +++ /tmp/phoenix-mutants-20261205-064333/M16/src/phoenix_be.c	2026-12-05 07:28:01.291289662 +0000
 @@ -592,7 +592,7 @@
  {
@@ -359,8 +359,8 @@ VERDICT M16 killed fe-stall
 
 === [2026-12-05 07:28:27] mutant M17
 M17 applied to src/phoenix_be.c [guard]: TX threshold is off by one compared with RX.
-diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M17/src/phoenix_be.c
---- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M17/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
 +++ /tmp/phoenix-mutants-20261205-064333/M17/src/phoenix_be.c	2026-12-05 07:28:27.422418000 +0000
 @@ -559,7 +559,7 @@
      if (!s->rx_streak || !s->tx_streak) s->last_drop = 0;     /* not both stuck: no alternation */
@@ -384,8 +384,8 @@ VERDICT M17 killed wedge
 
 === [2026-12-05 07:33:25] mutant M18
 M18 applied to src/phoenix_be.c [guard]: Hardware-stall verdict is ignored, so a frame stuck behind a wedged controller counts as poison.
-diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M18/src/phoenix_be.c
---- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M18/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
 +++ /tmp/phoenix-mutants-20261205-064333/M18/src/phoenix_be.c	2026-12-05 07:33:25.955108937 +0000
 @@ -550,7 +550,7 @@
      int rx_work = atomic_load(&s->rx_touch_gen) == prev && (atomic_load(&s->st_active) || ctu_rx_pending(b->core) > 0);
@@ -412,8 +412,8 @@ VERDICT M18 killed live-update
 
 === [2026-12-05 07:41:26] mutant M19
 M19 applied to src/phoenix_be.c [guard]: The TX drop is counted but tx_done is not advanced.
-diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M19/src/phoenix_be.c
---- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M19/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
 +++ /tmp/phoenix-mutants-20261205-064333/M19/src/phoenix_be.c	2026-12-05 07:41:26.503299690 +0000
 @@ -537,7 +537,7 @@
      }
@@ -433,8 +433,8 @@ VERDICT M19 killed poison
 
 === [2026-12-05 07:42:40] mutant M20
 M20 applied to src/phoenix_be.c [ladder]: Reset threshold is off by one.
-diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M20/src/phoenix_be.c
---- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M20/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
 +++ /tmp/phoenix-mutants-20261205-064333/M20/src/phoenix_be.c	2026-12-05 07:42:40.129474508 +0000
 @@ -675,7 +675,7 @@
      s->stall_starts = hw_stalled ? s->stall_starts + 1 : 0;
@@ -461,8 +461,8 @@ VERDICT M20 killed live-update
 
 === [2026-12-05 07:50:33] mutant M21
 M21 applied to src/phoenix_be.c [ladder]: Alarm threshold is off by one: one more reset than configured before the alarm.
-diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M21/src/phoenix_be.c
---- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M21/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
 +++ /tmp/phoenix-mutants-20261205-064333/M21/src/phoenix_be.c	2026-12-05 07:50:33.878514652 +0000
 @@ -681,7 +681,7 @@
          s->esc_win_start_ns = now;
@@ -486,8 +486,8 @@ VERDICT M21 killed wedge
 
 === [2026-12-05 07:55:31] mutant M22
 M22 applied to src/phoenix_be.c [ladder]: Stall stamp is compared with the current generation instead of the predecessor's.
-diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M22/src/phoenix_be.c
---- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M22/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
 +++ /tmp/phoenix-mutants-20261205-064333/M22/src/phoenix_be.c	2026-12-05 07:55:31.321842131 +0000
 @@ -798,7 +798,7 @@
      } else {
@@ -511,8 +511,8 @@ VERDICT M22 killed wedge
 
 === [2026-12-05 08:00:30] mutant M23
 M23 applied to src/phoenix_be.c [standby]: Standby takes over a dead holder's lock without marking the mutex consistent.
-diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M23/src/phoenix_be.c
---- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M23/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
 +++ /tmp/phoenix-mutants-20261205-064333/M23/src/phoenix_be.c	2026-12-05 08:00:30.547896189 +0000
 @@ -725,7 +725,7 @@
          to.tv_nsec += 20000000; if (to.tv_nsec >= 1000000000) { to.tv_sec++; to.tv_nsec -= 1000000000; }
@@ -537,8 +537,8 @@ VERDICT M23 killed standby
 
 === [2026-12-05 08:07:05] mutant M24
 M24 applied to src/phoenix_be.c [standby]: Takeover returns 0, so a standby that took over is not reported as a takeover.
-diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M24/src/phoenix_be.c
---- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
+diff -ru <repo>/src/phoenix_be.c /tmp/phoenix-mutants-20261205-064333/M24/src/phoenix_be.c
+--- <repo>/src/phoenix_be.c	2026-12-05 05:20:56.936400382 +0000
 +++ /tmp/phoenix-mutants-20261205-064333/M24/src/phoenix_be.c	2026-12-05 08:07:05.099809845 +0000
 @@ -725,7 +725,7 @@
          to.tv_nsec += 20000000; if (to.tv_nsec >= 1000000000) { to.tv_sec++; to.tv_nsec -= 1000000000; }
@@ -563,8 +563,8 @@ VERDICT M24 killed standby
 
 === [2026-12-05 08:13:38] mutant M25
 M25 applied to include/phoenix_shm.h [standby]: The serving lock is not robust.
-diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/include/phoenix_shm.h /tmp/phoenix-mutants-20261205-064333/M25/include/phoenix_shm.h
---- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/include/phoenix_shm.h	2026-12-05 05:20:56.936171155 +0000
+diff -ru <repo>/include/phoenix_shm.h /tmp/phoenix-mutants-20261205-064333/M25/include/phoenix_shm.h
+--- <repo>/include/phoenix_shm.h	2026-12-05 05:20:56.936171155 +0000
 +++ /tmp/phoenix-mutants-20261205-064333/M25/include/phoenix_shm.h	2026-12-05 08:13:38.265304145 +0000
 @@ -131,7 +131,7 @@
      pthread_mutexattr_t ma;
@@ -581,8 +581,8 @@ VERDICT M25 killed canctl-test
 
 === [2026-12-05 08:13:49] mutant M26
 M26 applied to src/phoenix_fe.c [frontend]: Frame is committed as delivered before the reply is sent.
-diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c /tmp/phoenix-mutants-20261205-064333/M26/src/phoenix_fe.c
---- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c	2026-12-05 03:14:41.548250024 +0000
+diff -ru <repo>/src/phoenix_fe.c /tmp/phoenix-mutants-20261205-064333/M26/src/phoenix_fe.c
+--- <repo>/src/phoenix_fe.c	2026-12-05 03:14:41.548250024 +0000
 +++ /tmp/phoenix-mutants-20261205-064333/M26/src/phoenix_fe.c	2026-12-05 08:13:49.652252938 +0000
 @@ -122,8 +122,8 @@
      if (t == atomic_load_explicit(&s->q_head, memory_order_relaxed)) return 0;
@@ -610,8 +610,8 @@ VERDICT M26 survived -
 
 === [2026-12-05 08:21:22] mutant M27
 M27 applied to src/phoenix_fe.c [frontend]: Restart skips only up to the last queued frame, not past it.
-diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c /tmp/phoenix-mutants-20261205-064333/M27/src/phoenix_fe.c
---- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c	2026-12-05 03:14:41.548250024 +0000
+diff -ru <repo>/src/phoenix_fe.c /tmp/phoenix-mutants-20261205-064333/M27/src/phoenix_fe.c
+--- <repo>/src/phoenix_fe.c	2026-12-05 03:14:41.548250024 +0000
 +++ /tmp/phoenix-mutants-20261205-064333/M27/src/phoenix_fe.c	2026-12-05 08:21:22.473393960 +0000
 @@ -321,7 +321,7 @@
       * the frame is already in q; skip it in the ring so it is not queued twice. */
@@ -638,8 +638,8 @@ VERDICT M27 survived -
 
 === [2026-12-05 08:28:54] mutant M28
 M28 applied to src/phoenix_fe.c [frontend]: A failed reply (client gone) stops delivery to all later waiters.
-diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c /tmp/phoenix-mutants-20261205-064333/M28/src/phoenix_fe.c
---- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_fe.c	2026-12-05 03:14:41.548250024 +0000
+diff -ru <repo>/src/phoenix_fe.c /tmp/phoenix-mutants-20261205-064333/M28/src/phoenix_fe.c
+--- <repo>/src/phoenix_fe.c	2026-12-05 03:14:41.548250024 +0000
 +++ /tmp/phoenix-mutants-20261205-064333/M28/src/phoenix_fe.c	2026-12-05 08:28:54.883475365 +0000
 @@ -147,7 +147,7 @@
  
@@ -666,8 +666,8 @@ VERDICT M28 survived -
 
 === [2026-12-05 08:36:27] mutant M29
 M29 applied to src/phoenix_shm.c [shm-layout]: Layout version is no longer checked.
-diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_shm.c /tmp/phoenix-mutants-20261205-064333/M29/src/phoenix_shm.c
---- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/src/phoenix_shm.c	2026-12-04 15:37:29.078802508 +0000
+diff -ru <repo>/src/phoenix_shm.c /tmp/phoenix-mutants-20261205-064333/M29/src/phoenix_shm.c
+--- <repo>/src/phoenix_shm.c	2026-12-04 15:37:29.078802508 +0000
 +++ /tmp/phoenix-mutants-20261205-064333/M29/src/phoenix_shm.c	2026-12-05 08:36:27.871556000 +0000
 @@ -36,7 +36,7 @@
      if (fstat(fd, &st) == -1 || pread(fd, &h, sizeof(h), 0) != (ssize_t)sizeof(h)) {
@@ -694,8 +694,8 @@ VERDICT M29 killed live-update
 
 === [2026-12-05 08:44:00] mutant M30
 M30 applied to include/phoenix_shm.h [shm-layout]: Staging area too small for the largest frame (4 header + 16 data words).
-diff -ru ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/include/phoenix_shm.h /tmp/phoenix-mutants-20261205-064333/M30/include/phoenix_shm.h
---- ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/include/phoenix_shm.h	2026-12-05 05:20:56.936171155 +0000
+diff -ru <repo>/include/phoenix_shm.h /tmp/phoenix-mutants-20261205-064333/M30/include/phoenix_shm.h
+--- <repo>/include/phoenix_shm.h	2026-12-05 05:20:56.936171155 +0000
 +++ /tmp/phoenix-mutants-20261205-064333/M30/include/phoenix_shm.h	2026-12-05 08:44:00.229131360 +0000
 @@ -22,7 +22,7 @@
  #endif
@@ -744,4 +744,4 @@ M28  survived  -            453      frontend     A failed reply (client gone) s
 M29  killed    live-update  453      shm-layout   Layout version is no longer checked.
 M30  killed    fe-stall     22       shm-layout   Staging area too small for the largest frame (4 header + 16 data words).
 
-=== [2026-12-05 08:44:22] RESULT mutate: 25 of 30 compiled mutants killed (0 by timeout), 5 survived, 0 stillborn  (tsv ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/panel-fixes/logs/mutate-20261205-064333.tsv)
+=== [2026-12-05 08:44:22] RESULT mutate: 25 of 30 compiled mutants killed (0 by timeout), 5 survived, 0 stillborn  (tsv <repo>/logs/mutate-20261205-064333.tsv)

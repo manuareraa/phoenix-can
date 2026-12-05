@@ -2,7 +2,7 @@
 # Run the kill -9 comparison on the QNX QEMU VM: none / restart / noreset / phoenix, same load and kill schedule.
 #   restart: the one-process driver ctucan-mono, restarted, resets the core at every start.
 #   noreset: the same driver with -n: restarted, keeps the enabled core as it is, but has no saved state.
-# Usage (on the workhorse): [SUP=plms|sup|ham] scripts/compare.sh [harness args...]   e.g. -n 10000 -r 2000 -k 8 -K 500
+# Usage (on the Linux build host, with VM_IP set): [SUP=plms|sup|ham] scripts/compare.sh [harness args...]   e.g. -n 10000 -r 2000 -k 8 -K 500
 #   SUP=plms (default): QNX's QPLMS restarts the driver (plms from the SDP; config/mono.plms for the
 #   baseline, config/phoenix.plms component "be" for Phoenix).  SUP=sup: our minimal phoenix-sup.
 #   SUP=ham: QNX HAM (deprecated in QNX 8.0; ham, hamctrl from the SDP, phoenix-ham attaches the driver).

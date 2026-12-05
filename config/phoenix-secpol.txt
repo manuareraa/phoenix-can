@@ -50,6 +50,8 @@ allow phx_be_t self:ability {
     mem_phys:0xfeb90000-0xfeb9ffff
     plms/comp_heartbeat            # beat QPLMS's watchdog (hang detection)
     settypeid:phx_be_run_t         # may switch itself to phx_be_run_t, and to nothing else
+    priority:1-63                  # only for phoenix-be -P: SCHED_FIFO at a fixed priority, set
+    mem_lock                       #   with mlockall at start, before the drop (scripts/trace.sh C)
 };
 # --- back end, serving phase ---------------------------------------------------------------------
 # After the set-up, phoenix-be calls secpol_transition_type(NULL, NULL, 0), which derives its new

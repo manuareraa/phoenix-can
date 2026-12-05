@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # devctl fuzzing of phoenix-fe, then a clean traffic run to show the stack still works exactly.
-# Usage (on the workhorse): [SEED=n] [ITERS=n] scripts/fuzz.sh     Logs to logs/fuzz-<time>.log.
+# Usage (on the Linux build host, with VM_IP set): [SEED=n] [ITERS=n] scripts/fuzz.sh     Logs to logs/fuzz-<time>.log.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; mkdir -p "$ROOT/logs"
 LOG="$ROOT/logs/fuzz-$(date +%Y%m%d-%H%M%S).log"; exec > >(tee -a "$LOG") 2>&1

@@ -18,7 +18,8 @@
 #              scheduler the restarted back end (priority 10) preempts them, so B should look like A.
 #   Both runs use the shipped least-privilege types when the policy is loaded (see below).
 #   C  fifo (FIFO=1 only): as B, but the back end runs SCHED_FIFO at priority 20 with its memory locked
-#              (phoenix-be -P 20). Untyped: phx_be_t has no "priority" or "mem_lock" ability.
+#              (phoenix-be -P 20). Typed like A and B when the policy is loaded: phx_be_t holds the
+#              "priority" and "mem_lock" abilities for this (granted 2026-12-05).
 # HONEST CAVEAT: this VM is QEMU. Timestamps are real kernel ClockCycles, but an emulated CPU shares the
 # host with other work; absolute numbers are QEMU numbers, not a hardware latency claim.
 # Logs every step to logs/trace-<time>.log; keeps the .kev files and the printed text in logs/.
@@ -49,8 +50,9 @@ scp -q -o BatchMode=yes "$ROOT"/build/x86_64/{phoenix-fe,phoenix-be,phoenix-harn
 sup_copy || { echo "FAIL: copy supervisor"; exit 1; }
 sed '/stype/d' "$ROOT/config/phoenix.plms" > "$ROOT/logs/phoenix-trace.plms"
 sed -e '/stype/d' -e 's/args = "-u0 -c0"/args = "-u0 -c0 -P 20"/' "$ROOT/config/phoenix.plms" > "$ROOT/logs/phoenix-fifo.plms"
-grep -q -- '-P 20' "$ROOT/logs/phoenix-fifo.plms" || { echo "FAIL: fifo config"; exit 1; }
-scp -q -o BatchMode=yes "$ROOT/logs/phoenix-trace.plms" "$ROOT/logs/phoenix-fifo.plms" "$V:/tmp/stage/" || { echo "FAIL: copy trace config"; exit 1; }
+sed -e 's/args = "-u0 -c0"/args = "-u0 -c0 -P 20"/' "$ROOT/config/phoenix.plms" > "$ROOT/logs/phoenix-fifo-typed.plms"
+grep -q -- '-P 20' "$ROOT/logs/phoenix-fifo.plms" && grep -q -- '-P 20' "$ROOT/logs/phoenix-fifo-typed.plms" || { echo "FAIL: fifo config"; exit 1; }
+scp -q -o BatchMode=yes "$ROOT/logs/phoenix-trace.plms" "$ROOT/logs/phoenix-fifo.plms" "$ROOT/logs/phoenix-fifo-typed.plms" "$V:/tmp/stage/" || { echo "FAIL: copy trace config"; exit 1; }
 vm "sudo slay -f -9 secpolmonitor tracelogger phx-hog >/dev/null 2>&1; true"   # the trace system is exclusive
 sup_stop
 vm "cd /tmp/stage && for f in *; do mv -f \$f /tmp/\$f; done"
@@ -118,7 +120,7 @@ run(){
         local L; L=$(grep -E "^RESULT $d " "$LOG.$name.harness")
         check "$name $d: 0 lost, 0 duplicated, 0 corrupt, 0 client errors ($L)" "echo '$L' | grep -qE 'sent=[1-9][0-9]* .*lost=0 duplicated=0 corrupt=0 client_errors=0 .* unknown=0( |\$)'"
     done
-    [ "$TYPED" = 1 ] && [ "$name" != fifo ] && check "$name: back end ran typed (phx_be_t, then phx_be_run_t) and front end as phx_fe_t" 'grep -qE "phx_be_(run_)?t .*phoenix-be" "$LOG.$name.types" && grep -q "phx_fe_t .*phoenix-fe" "$LOG.$name.types"'
+    [ "$TYPED" = 1 ] && check "$name: back end ran typed (phx_be_t, then phx_be_run_t) and front end as phx_fe_t" 'grep -qE "phx_be_(run_)?t .*phoenix-be" "$LOG.$name.types" && grep -q "phx_fe_t .*phoenix-fe" "$LOG.$name.types"'
     [ "$load" = 1 ] && check "$name: $NCPU CPU hogs were running during the run" '[ "$(tail -1 "$LOG.$name.hogs" | tr -d " \r")" -ge "$NCPU" ]'
 }
 
@@ -132,7 +134,7 @@ echo "config: $CFG (typed=$TYPED)"
 run idle   $CFG 0
 run loaded $CFG 1
 if [ "${FIFO:-0}" = 1 ]; then
-    run fifo /tmp/phoenix-fifo.plms 1
+    if [ "$TYPED" = 1 ]; then run fifo /tmp/phoenix-fifo-typed.plms 1; else run fifo /tmp/phoenix-fifo.plms 1; fi
     NF=$(vm "grep -c 'SCHED_FIFO priority 20, memory locked' /tmp/be0.log" | tr -d ' \r')
     check "fifo: every back end ran SCHED_FIFO 20 with memory locked ($NF starts)" '[ "${NF:-0}" -ge "$K" ]'
 fi

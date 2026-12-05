@@ -1,4 +1,4 @@
-# Build on the workhorse after: source ~/qnx800/qnxsdp-env.sh
+# Build on the Linux build host after: source ~/qnx800/qnxsdp-env.sh
 CC      = qcc
 ARCH   ?= x86_64
 # FAULT=1 (default): compile in the test-only fault hooks (PHOENIX_CRASH/HANG/POISON_ID). FAULT=0: a build without them.
@@ -38,7 +38,7 @@ PH      = $(HW) src/phoenix_shm.c src/phoenix_be.c src/phoenix_fe.c include/phoe
 
 $(OUT)/phoenix-fe: tools/phoenix-fe.c $(PH)
 	@mkdir -p $(OUT)
-	$(CC) $(CFLAGS) -o $@ tools/phoenix-fe.c src/phoenix_fe.c src/phoenix_shm.c src/ctucan_hw.c -lpci
+	$(CC) $(CFLAGS) -o $@ tools/phoenix-fe.c src/phoenix_fe.c src/phoenix_shm.c
 
 $(OUT)/phoenix-be: tools/phoenix-be.c $(PH)
 	@mkdir -p $(OUT)

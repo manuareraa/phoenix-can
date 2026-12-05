@@ -6,7 +6,7 @@
 # What to expect, honestly:
 #   - RX: no frame lost; a crash between "reply sent" and "queue advanced" can repeat ONE frame.
 #   - TX: a write whose reply was lost is retried by the client, so it can be sent twice.
-# Usage (on the workhorse): scripts/fe-crash.sh [harness args...]   (default: -n 10000 -r 1000 -k 20 -K 400)
+# Usage (on the Linux build host, with VM_IP set): scripts/fe-crash.sh [harness args...]   (default: -n 10000 -r 1000 -k 20 -K 400)
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; mkdir -p "$ROOT/logs"
 LOG="$ROOT/logs/fe-crash-$(date +%Y%m%d-%H%M%S).log"

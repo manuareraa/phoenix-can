@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Random crash-point campaign: ROUNDS random (point, every-n) pairs, from a logged seed, each run
 # through scripts/crashpoints.sh with short traffic both ways. Re-run a campaign with SEED=<n>.
-# Usage (on the workhorse): [SEED=n] [ROUNDS=n] scripts/campaign.sh [harness args]
+# Usage (on the Linux build host, with VM_IP set): [SEED=n] [ROUNDS=n] scripts/campaign.sh [harness args]
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SEED="${SEED:-$(date +%s)}"; ROUNDS="${ROUNDS:-20}"

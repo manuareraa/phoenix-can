@@ -1,0 +1,287 @@
+{
+  "generated": "20261205-101452",
+  "model": "opus",
+  "source": "claude CLI",
+  "asked": 30,
+  "kept": 30,
+  "files": [
+    "src/phoenix_be.c",
+    "src/phoenix_fe.c",
+    "src/phoenix_shm.c",
+    "include/phoenix_shm.h",
+    "include/phoenix_be.h",
+    "include/phoenix_devctl.h"
+  ],
+  "mutants": [
+    {
+      "id": "M01",
+      "file": "src/phoenix_be.c",
+      "old": "    while (head - atomic_load_explicit(&s->rx_tail, memory_order_acquire) >= PH_RING) {",
+      "new": "    while (head - atomic_load_explicit(&s->rx_tail, memory_order_acquire) > PH_RING) {",
+      "area": "rx-ring",
+      "bug": "Off-by-one in the RX ring full check lets the producer write one slot past capacity, overwriting the oldest unconsumed slot.",
+      "expect": "With the front end stalled until the ring fills, one RX frame is overwritten and lost (or a newer frame duplicated) once the front end resumes."
+    },
+    {
+      "id": "M02",
+      "file": "src/phoenix_be.c",
+      "old": "    struct ph_slot *slot = &s->rx[head % PH_RING];",
+      "new": "    struct ph_slot *slot = &s->rx[(head + 1) % PH_RING];",
+      "area": "rx-ring",
+      "bug": "The producer writes the frame into the slot after head, not the slot at head, which the consumer reads.",
+      "expect": "Clients get stale or zeroed frames in place of the ones received, so the received sequence does not match what was sent."
+    },
+    {
+      "id": "M03",
+      "file": "src/phoenix_fe.c",
+      "old": "    for (; tail != head; tail++) {",
+      "new": "    for (; tail + 1 < head; tail++) {",
+      "area": "rx-ring",
+      "bug": "The front-end pump stops one entry short of rx_head, so the newest published frame stays in the ring until another frame arrives.",
+      "expect": "The last frame of a burst is never delivered to the client (reads time out or the count comes up one short)."
+    },
+    {
+      "id": "M04",
+      "file": "src/phoenix_be.c",
+      "old": "        read_words(b, consumed);",
+      "new": "        read_words(b, n);",
+      "area": "rx-recovery",
+      "bug": "When the popped word is already in staging but the count was not bumped, recovery resumes at the old count, so the next FIFO word overwrites the staged one.",
+      "expect": "After a kill at rx_after_pop, the resumed frame has corrupted or shifted data and the following frame is garbled."
+    },
+    {
+      "id": "M05",
+      "file": "src/phoenix_be.c",
+      "old": "    if (unit == 0) unit = 4;   /* first frame never got as far as learning it: QEMU value */",
+      "new": "    if (unit == 0) unit = 1;   /* first frame never got as far as learning it: QEMU value */",
+      "area": "rx-recovery",
+      "bug": "The fallback read-pointer unit is wrong (words, not bytes), so a kill during the very first frame miscounts the words consumed.",
+      "expect": "A kill at rx_after_pop/rx_after_count on the first frame after a reset makes recovery flush the FIFO and count frames lost, not resume the frame."
+    },
+    {
+      "id": "M06",
+      "file": "src/phoenix_be.c",
+      "old": "    unsigned total = from > 0 ? CTU_FF_RWCNT(s->st_words[0]) + 1u : 0;",
+      "new": "    unsigned total = from > 0 ? CTU_FF_RWCNT(s->st_words[0]) : 0;",
+      "area": "rx-recovery",
+      "bug": "A resumed read computes the frame length one word short, leaving the last word in the FIFO.",
+      "expect": "After a kill mid-frame (rx_after_count), the resumed frame loses its last data word and the next frame is decoded from a misaligned FIFO (corruption)."
+    },
+    {
+      "id": "M07",
+      "file": "src/phoenix_be.c",
+      "old": "    atomic_store_explicit(&s->rx_head, head + 1, memory_order_release);   /* commit point */",
+      "new": "    atomic_store_explicit(&s->rx_head, head + 1, memory_order_relaxed);   /* commit point */",
+      "area": "barrier",
+      "bug": "The RX commit uses a relaxed store, so the slot contents may become visible after the new rx_head.",
+      "expect": "Under load (or on a weakly ordered CPU or with compiler reordering), the front end can read a slot before it is written and deliver a stale or corrupt frame."
+    },
+    {
+      "id": "M08",
+      "file": "src/phoenix_fe.c",
+      "old": "    atomic_store_explicit(&s->tx_head, head + 1, memory_order_release);",
+      "new": "    atomic_store_explicit(&s->tx_head, head + 1, memory_order_relaxed);",
+      "area": "barrier",
+      "bug": "The front end publishes tx_head with a relaxed store, so the back end may see the new head before the slot's frame is written.",
+      "expect": "Under heavy TX load, the back end can send a stale or partly written frame, so the wrong payload shows up on the bus."
+    },
+    {
+      "id": "M09",
+      "file": "src/phoenix_be.c",
+      "old": "        atomic_store_explicit(&s->tx_journal, (seq << 4) | (TXBUF + 1), memory_order_release);\n        cp(CP_TX_AFTER_JOURNAL);\n        ctu_wr(b->core, CTU_TX_COMMAND, CTU_TXC_TXCR | CTU_TXC_TXB(TXBUF));",
+      "new": "        ctu_wr(b->core, CTU_TX_COMMAND, CTU_TXC_TXCR | CTU_TXC_TXB(TXBUF));\n        cp(CP_TX_AFTER_JOURNAL);\n        atomic_store_explicit(&s->tx_journal, (seq << 4) | (TXBUF + 1), memory_order_release);",
+      "area": "tx-journal",
+      "bug": "The journal is written after the transmit command, not before it, so a death in between leaves a sent frame unjournaled.",
+      "expect": "A kill at tx_after_journal makes the next back end think nothing was in flight and send the frame again (a duplicate on the bus)."
+    },
+    {
+      "id": "M10",
+      "file": "src/phoenix_be.c",
+      "old": "(seq << 4) | (TXBUF + 1), memory_order_release);",
+      "new": "(seq << 4) | TXBUF, memory_order_release);",
+      "area": "tx-journal",
+      "bug": "The journal stores the buffer index without the +1, so buffer 0 encodes as 'no frame in flight'.",
+      "expect": "After a kill at tx_after_send, recovery ignores the journal and resends the frame that already left (a duplicate)."
+    },
+    {
+      "id": "M11",
+      "file": "src/phoenix_be.c",
+      "old": "        tx_alive_hw(b, t0);\n        unsigned st = tx_state(b);",
+      "new": "        tx_alive_hw(b, t0);\n        atomic_store_explicit(&s->tx_journal, (seq << 4) | (TXBUF + 1), memory_order_release);\n        unsigned st = tx_state(b);",
+      "area": "tx-journal",
+      "bug": "The journal names the new frame before the buffer is cleared and refilled, while the buffer still shows the previous frame's TX_OK state.",
+      "expect": "A random kill between this journal write and the buffer clear makes recovery see TOK and mark an unsent frame done (a lost TX frame)."
+    },
+    {
+      "id": "M12",
+      "file": "src/phoenix_be.c",
+      "old": "    if ((j & 0xF) == 0 || (j >> 4) != done) return;",
+      "new": "    if ((j & 0xF) == 0 || (j >> 4) > done) return;",
+      "area": "tx-recovery",
+      "bug": "The in-flight test accepts a stale journal entry for an earlier, already completed seq.",
+      "expect": "After a kill while TX is idle or between frames, the buffer's old TOK state marks the next unsent frame done (lost frame), or pushes tx_done past tx_head."
+    },
+    {
+      "id": "M13",
+      "file": "src/phoenix_be.c",
+      "old": "    if (st == CTU_TXS_TOK) {\n        atomic_store_explicit(&s->tx_done, done + 1, memory_order_release);",
+      "new": "    if (st == CTU_TXS_TOK) {\n        atomic_store_explicit(&s->tx_done, done, memory_order_release);",
+      "area": "tx-recovery",
+      "bug": "Recovery finds the in-flight frame was sent but does not advance tx_done, so the TX thread sends it again.",
+      "expect": "A kill at tx_after_send gives a duplicate frame on the bus, even though c_tx_recovered_tok counts it as recovered."
+    },
+    {
+      "id": "M14",
+      "file": "src/phoenix_be.c",
+      "old": "        atomic_fetch_add(&s->c_tx_resent, 1);\n        logf_(b, \"TX seq %llu never left (buffer state %u): sending it again\", (unsigned long long)done, st);",
+      "new": "        atomic_store_explicit(&s->tx_done, done + 1, memory_order_release);\n        logf_(b, \"TX seq %llu never left (buffer state %u): sending it again\", (unsigned long long)done, st);",
+      "area": "tx-recovery",
+      "bug": "A frame that never left is marked done, not resent.",
+      "expect": "A kill at tx_after_fill or tx_after_journal loses that TX frame: it never shows up on the bus."
+    },
+    {
+      "id": "M15",
+      "file": "src/phoenix_be.c",
+      "old": "        hb_beat(b);\n        usleep(200);",
+      "new": "        usleep(200);",
+      "area": "heartbeat",
+      "bug": "The back end stops beating while it waits on a full RX ring (front-end back-pressure).",
+      "expect": "During a front-end stall of over 200 ms with RX traffic, QPLMS kills and restarts a healthy back end (fe-stall test sees an extra generation)."
+    },
+    {
+      "id": "M16",
+      "file": "src/phoenix_be.c",
+      "old": "    hb_last_tx = tx;\n    hb_last_ns = now;",
+      "new": "    hb_last_ns = now;",
+      "area": "heartbeat",
+      "bug": "The last TX progress value is never saved, so the 'TX thread has not moved' check always passes after the first frame.",
+      "expect": "A hang of the TX thread outside a hardware wait still gets heartbeats, so QPLMS never restarts the back end (hang test times out)."
+    },
+    {
+      "id": "M17",
+      "file": "src/phoenix_be.c",
+      "old": "        atomic_fetch_add_explicit(&b->tx_alive, 1, memory_order_relaxed);\n        usleep(10000);",
+      "new": "        usleep(10000);",
+      "area": "heartbeat",
+      "bug": "The parked TX thread no longer reports progress, so heartbeats stop while the alarm is latched.",
+      "expect": "After the alarm rung, QPLMS keeps restarting the back end in a loop and does not stay parked and serving RX."
+    },
+    {
+      "id": "M18",
+      "file": "src/phoenix_be.c",
+      "old": "    s->rx_streak = (rx_work && rx_same) ? s->rx_streak + 1 : 0;",
+      "new": "    s->rx_streak = (rx_work || rx_same) ? s->rx_streak + 1 : 0;",
+      "area": "guard",
+      "bug": "The RX stuck streak counts a start where either condition holds, not only one with work pending and nothing moved.",
+      "expect": "Repeated plain kills with an idle or progressing RX path trip the guard, which drops an innocent RX frame (c_poison_rx > 0, a lost frame)."
+    },
+    {
+      "id": "M19",
+      "file": "src/phoenix_be.c",
+      "old": "if (s->last_drop == 1) rx_due = 0; else tx_due = 0;",
+      "new": "if (s->last_drop == 2) rx_due = 0; else tx_due = 0;",
+      "area": "guard",
+      "bug": "The alternation test is inverted, so when both directions are stuck the guard keeps dropping RX and never moves to TX.",
+      "expect": "With poison frames in both directions, a second RX frame is dropped while the TX crash loop goes on (more than one innocent drop, TX stays stuck)."
+    },
+    {
+      "id": "M20",
+      "file": "src/phoenix_be.c",
+      "old": "int tx_work = !hw_stalled && atomic_load(&s->tx_touch_gen) == prev",
+      "new": "int tx_work = atomic_load(&s->tx_touch_gen) == prev",
+      "area": "guard",
+      "bug": "The guard counts a back end that died stalled on the controller as killed by its TX frame.",
+      "expect": "In the wedged-controller test, the in-flight TX frame is dropped as poison (c_poison_tx > 0, a lost frame) before the ladder resets the controller."
+    },
+    {
+      "id": "M21",
+      "file": "src/phoenix_be.c",
+      "old": "if (o->esc_n <= 0 || s->stall_starts < (uint32_t)o->esc_n) return;",
+      "new": "if (o->esc_n <= 0 || s->stall_starts <= (uint32_t)o->esc_n) return;",
+      "area": "ladder",
+      "bug": "Off-by-one in the ladder: the controller reset happens one stalled start later than configured.",
+      "expect": "The wedge test sees one extra hardware-stall restart before the first escalation reset (c_esc_resets is late, or missing within the time limit)."
+    },
+    {
+      "id": "M22",
+      "file": "src/phoenix_be.c",
+      "old": "if (o->alarm_m > 0 && s->esc_win_count >= (uint32_t)o->alarm_m)",
+      "new": "if (o->alarm_m > 0 && s->esc_win_count > (uint32_t)o->alarm_m)",
+      "area": "ladder",
+      "bug": "Off-by-one in the alarm rung: one extra controller reset is allowed in the window before the alarm.",
+      "expect": "A persistently wedged controller gets alarm_m+1 resets before the alarm latches (c_esc_resets one too high)."
+    },
+    {
+      "id": "M23",
+      "file": "src/phoenix_be.c",
+      "old": "now - s->esc_win_start_ns > (uint64_t)o->esc_win_s * 1000000000ull",
+      "new": "now - s->esc_win_start_ns < (uint64_t)o->esc_win_s * 1000000000ull",
+      "area": "ladder",
+      "bug": "The window-expiry test is inverted, so the reset count is zeroed at every escalation inside the window.",
+      "expect": "A controller that stays wedged is reset forever and the alarm never latches (missed escalation to rung 3)."
+    },
+    {
+      "id": "M24",
+      "file": "src/phoenix_be.c",
+      "old": "if (e == EOWNERDEAD) { pthread_mutex_consistent(&s->be_lock); return waited; }",
+      "new": "if (e == EOWNERDEAD) return waited;",
+      "area": "standby",
+      "bug": "The standby takes over a lock whose holder died but never marks the robust mutex consistent.",
+      "expect": "After the next back-end death, the lock is ENOTRECOVERABLE and no back end can serve again (the second kill or takeover test fails)."
+    },
+    {
+      "id": "M25",
+      "file": "src/phoenix_be.c",
+      "old": "if (hb_hdl && fsp_plms_WatchdogHeartbeat(hb_hdl) != FSP_PLMS_STATUS_EOK) atomic_fetch_add(&s->c_hb_fail, 1);",
+      "new": "if (!waited && hb_hdl && fsp_plms_WatchdogHeartbeat(hb_hdl) != FSP_PLMS_STATUS_EOK) atomic_fetch_add(&s->c_hb_fail, 1);",
+      "area": "standby",
+      "bug": "The waiting standby never beats, because waited is already set when the beat condition is checked.",
+      "expect": "Under QPLMS, a hot standby is killed by the watchdog about 200 ms after it starts waiting, so no standby is there to take over."
+    },
+    {
+      "id": "M26",
+      "file": "src/phoenix_fe.c",
+      "old": "        uint64_t next = s->q[(qh - 1) % PH_FEQ].seq + 1;",
+      "new": "        uint64_t next = s->q[(qh - 1) % PH_FEQ].seq;",
+      "area": "frontend",
+      "bug": "A restarted front end moves rx_tail to the seq of the last queued frame, not past it.",
+      "expect": "After a front-end kill at fe_rx_after_queue, that frame is queued twice and the client gets a duplicate."
+    },
+    {
+      "id": "M27",
+      "file": "src/phoenix_fe.c",
+      "old": "    if (reply_msg(rcvid, &m) == -1) return -1;\n    fcp(FCP_RX_AFTER_REPLY);\n    atomic_store_explicit(&s->q_tail, t + 1, memory_order_release);",
+      "new": "    atomic_store_explicit(&s->q_tail, t + 1, memory_order_release);\n    fcp(FCP_RX_AFTER_REPLY);\n    if (reply_msg(rcvid, &m) == -1) return -1;",
+      "area": "frontend",
+      "bug": "deliver commits the queue tail before replying to the client, so a death or failed reply in between loses the frame.",
+      "expect": "A front-end kill at fe_rx_after_reply, or a client that goes away, loses one RX frame for good."
+    },
+    {
+      "id": "M28",
+      "file": "src/phoenix_fe.c",
+      "old": "        atomic_store_explicit(&s->q_head, qh + 1, memory_order_release);   /* queued */\n        fcp(FCP_RX_AFTER_QUEUE);\n        atomic_store_explicit(&s->rx_tail, tail + 1, memory_order_release);",
+      "new": "        atomic_store_explicit(&s->rx_tail, tail + 1, memory_order_release);\n        fcp(FCP_RX_AFTER_QUEUE);\n        atomic_store_explicit(&s->q_head, qh + 1, memory_order_release);   /* queued */",
+      "area": "frontend",
+      "bug": "The pump releases the ring slot before the frame is committed to the client queue.",
+      "expect": "A front-end kill at fe_rx_after_queue loses the frame: it is out of the ring but never made it into the queue."
+    },
+    {
+      "id": "M29",
+      "file": "include/phoenix_shm.h",
+      "old": "    pthread_mutexattr_setrobust(&ma, PTHREAD_MUTEX_ROBUST);",
+      "new": "    pthread_mutexattr_setrobust(&ma, PTHREAD_MUTEX_STALLED);",
+      "area": "shm-layout",
+      "bug": "The serving lock is not created robust, so a dead holder's lock is never handed over with EOWNERDEAD.",
+      "expect": "After the serving back end is killed, the hot standby (and every restarted back end) waits forever on the lock and RX/TX service never resumes."
+    },
+    {
+      "id": "M30",
+      "file": "src/phoenix_shm.c",
+      "old": "    if (fstat(fd, &st) == 0 && st.st_size == 0) { close(fd); return ph_shm_create(unit); }",
+      "new": "    if (fstat(fd, &st) == 0 && st.st_size != 0) { close(fd); return ph_shm_create(unit); }",
+      "area": "shm-layout",
+      "bug": "The 'create died before ftruncate' test is inverted, so every front-end restart wipes an existing, valid shared-memory object.",
+      "expect": "After a front-end restart, queued client frames and back-end state are gone (lost frames), and the running back end is left on an unlinked object."
+    }
+  ]
+}

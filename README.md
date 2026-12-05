@@ -1,22 +1,32 @@
 # Phoenix CAN
 
 A CAN FD driver for **QNX 8.0** whose back end survives its own crashes and hangs with nothing lost
-or duplicated for its clients, and recovers from a stuck controller by resetting it. Tested on QEMU 8.2.2's CTU CAN FD model (no real
-silicon yet).
+or duplicated for its clients, and recovers from a stuck controller by resetting it.
 
-**What's new compared with QPLMS or HAM alone:** they restart a crashed driver. Phoenix makes that
-restart invisible: clients keep their file descriptors, and every frame in the controller's FIFO or in
+**Category fit (Low-level, QNX Driver Development Kit):** Phoenix implements the DDK's CAN client
+contract (`<sys/can_dcmd.h>` devctls on `/dev/canN/rx0` and `tx0`), so the SDP's stock `canctl`
+works unchanged. It replaces only the resource-manager half of the DDK's `libcan`, because that half
+runs in the same process as the hardware code and dies with it
+([why](docs/RUNNING.md#how-phoenix-fits-the-qnx-driver-development-kit)).
+
+**What's new compared with QPLMS or HAM alone:** they restart a crashed driver. HAM's client
+recovery library (`ha_attach`, `ha_ReConnectAttach`) lets each client reconnect and rebuild its own
+state, with client code. Phoenix works on the driver side and makes the restart invisible to
+unchanged clients: they keep their file descriptors, and every frame in the controller's FIFO or in
 flight is delivered exactly once. When a restart can't fix a fault (a wedged controller), it moves up
 to a controller reset and then raises an alarm through QPLMS.
 
-| kill -9 under load, QNX QPLMS restarts the driver (CAN FD 64 B, 20000 frames each way at 2500/s, 40 kills scheduled: 36 landed on each baseline, 37 on Phoenix) | RX lost | TX lost | client errors | RX E2E faults | RX on time ≤ 10 ms |
+| kill -9 under load, QPLMS restarts the driver | RX lost | TX lost | client errors | RX E2E faults | RX on time ≤ 10 ms |
 |---|---|---|---|---|---|
 | one-process driver, resets the controller at start (what drivers do) | 651 | 36 | 36 RX / 24 TX | 36 | 96.7% |
 | one-process driver, **keeps** the controller as it is | 281 | 37 | 36 RX / 24 TX | 513 (499 of them garbage frames that fail the integrity check) | 98.6% |
 | **Phoenix** | **0** | **0** | **0** | **0** | **100%** |
 
-One run, `docs/results/compare-20261204-160010.log`. Other runs, HAM and our own supervisor give the
-same picture: [DESIGN.md › Results](docs/DESIGN.md#results-qemu-822-vm-scriptscomparesh-2026-12-04).
+One run, `docs/results/compare-20261204-160010.log`: CAN FD 64-byte frames, 20000 each way at
+2500/s, 40 kills scheduled (36 landed on each baseline, 37 on Phoenix). Five more runs on the final
+code (`compare-20261205-101835.log` to `-102310.log`, 34 or 35 kills landed in each): restart-at-start lost
+603–639 RX frames, keep-as-is lost 153–879 with 348–1248 garbage frames, Phoenix 0 every time.
+Other runs, HAM and our own supervisor give the same picture: [DESIGN.md › Results](docs/DESIGN.md#results-qemu-822-vm-scriptscomparesh-2026-12-04).
 
 Also measured, each with a negative control that fails:
 - **1173 kills at 7 exact crash windows** in the RX and TX paths, plus 836 at random points:
@@ -30,14 +40,15 @@ Also measured, each with a negative control that fails:
   health component FAULT, RX keeps flowing, and an operator clear brings TX back.
 - **Least privilege** (QNX security policy): the front end has no hardware access at all, and the back
   end drops its own after set-up. **Live update** of the back end under load, 0 lost.
-  **Kernel trace:** kill → serving in 2.3–11.6 ms (120 kills at 500 frames/s). With idle CPUs at
+  **Kernel trace:** kill → serving in 2.3–13.7 ms (160 kills at 500 frames/s); the same with the
+  back end at SCHED_FIFO 20 and memory locked, under the policy (3.1–4.1 ms). With idle CPUs at
   100 frames/s it is slower (median 11.5 ms, worst 42.7 ms), and the trace shows why: the kernel
   takes longer to tear down the dead process.
 - **Hot standby** (optional, `config/phoenix-standby.plms`): because the state lives outside the
   process, a second back end waits, already set up, on a robust mutex in the shared memory and takes
   over when the serving one dies, without a new process. Median kill → serving 0.9 to 5.4 ms
-  against 10.5 to 16.1 ms for a plain restart in the same run (six runs, 0 lost; one run was only
-  1.9 times faster and missed the test's "under half" check); a better worst case is not claimed.
+  against 10.5 to 17.4 ms for a plain restart in the same run (seven runs, 0 lost; 1.9 to 16 times
+  faster); a better worst case is not claimed.
 - **Do the tests catch real bugs?** An AI model read the recovery code and wrote 30 realistic bugs;
   the suite caught 22. Two of the misses showed real gaps in our tests, now closed: **26 of 30**
   caught ([ai/README.md](ai/README.md)). The AI tests the tests; it is not in the driver.
@@ -62,7 +73,7 @@ Set-up and test list: [docs/RUNNING.md](docs/RUNNING.md).
 drop) that runs without hardware. [docs/CODELAB.md](docs/CODELAB.md) walks through it step by step,
 with Phoenix as the worked example. `scripts/template.sh` kills it at every crash window on QNX 8.0.
 
-**Not claimed:** real-bus timing; bus-off; a front-end crash being invisible (clients see it);
+**Not claimed:** anything on real silicon (every number here is from QEMU 8.2.2's CTU CAN FD model); real-bus timing; bus-off; a front-end crash being invisible (clients see it);
 exactly-once RX off x86; RX frames sent while the controller is being reset (the reset rung accepts
 that loss, and E2E flags it); any safety certification ([what that would need](docs/SAFETY.md)). Restartable drivers are an old idea (MINIX 3,
 Nooks). What Phoenix adds is keeping the controller's own state across the restart on QNX, measured

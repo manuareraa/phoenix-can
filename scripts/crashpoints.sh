@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Crash-point tests: make phoenix-be SIGKILL itself at each exact crash window (PHOENIX_CRASH),
 # over and over while traffic flows both ways, and check that clients lose nothing.
-# Usage (on the workhorse): [POINTS="p:n ..."] [MUTANT=1] scripts/crashpoints.sh [harness args...]
+# Usage (on the Linux build host, with VM_IP set): [POINTS="p:n ..."] [MUTANT=1] scripts/crashpoints.sh [harness args...]
 #   default args: -n 6000 -r 1500 -k 0.  MUTANT=1 runs the same tests against a back end built with
 #   recovery compiled out (-DPH_MUTANT_NO_RECOVERY); those runs should show loss/duplicates.
 # Each line of the summary: the point, how often it fired, the backend recovery counters, RX/TX results.

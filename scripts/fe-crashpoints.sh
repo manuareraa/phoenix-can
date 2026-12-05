@@ -10,7 +10,7 @@
 #                      repeated frame per crash (reply first, commit second, by design)
 # TX: a client resends a write whose reply died with the front end, so TX may repeat at most one
 # frame per crash, never lose one. Clients see each crash (open fd breaks) and reopen.
-# Usage (on the workhorse): [POINTS="p:n ..."] scripts/fe-crashpoints.sh [harness args...]
+# Usage (on the Linux build host, with VM_IP set): [POINTS="p:n ..."] scripts/fe-crashpoints.sh [harness args...]
 #   default args: -n 6000 -r 1000 -k 0
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; mkdir -p "$ROOT/logs"

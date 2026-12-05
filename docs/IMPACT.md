@@ -67,7 +67,9 @@ because we found none. What is claimed and what is not is listed at the end.
   possible hazard; detection plus reaction must fit inside it. There is no universal value: it
   comes from each item's hazard analysis. Published illustrations use about 0.5 s for steering. <https://www.jtekt.co.jp/e/engineering-journal/assets/1017/1017e_07.pdf>,
   <https://saemobilus.sae.org/content/2019-01-0110>
-- [I] Phoenix's back end serves again 1.6–6.2 ms after a kill, with no frame lost or doubled.
+- [I] Phoenix's back end serves again 2.3–11.6 ms after a kill in the kernel trace (120 kills at
+  500 frames/s; at 100 frames/s with idle CPUs the median is 11.5 ms and the worst 42.7 ms), with no
+  frame lost or doubled.
   That leaves room inside sub-second budgets, but each item must be analysed; this is no
   certification and no ASIL claim.
 - [I] Process isolation is the memory part of "freedom from interference" between parts of

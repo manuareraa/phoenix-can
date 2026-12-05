@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Time** | about 75 minutes |
+| **Time** | about 65 minutes for steps 0 to 8; the appendix (privilege drop, needs your own target) adds 5 |
 | **Level** | intermediate: you write C and know what a process and shared memory are. No CAN or driver experience needed |
 | **You build** | a back end that a crash at any instruction cannot make lose or repeat a request, restarted by QPLMS |
 | **Tested on** | QNX SDP 8.0, QEMU x86_64 target, Ubuntu 24.04 host (December 2026) |
@@ -27,7 +27,7 @@ on a small, hardware-free template, break it on purpose, fix it, and prove the p
   any x86_64 QNX 8.0 target will do; on aarch64 build with `ARCH=aarch64le` and copy from `build/aarch64le`.)
 - This repository, cloned on the host.
 
-You do **not** need to change the target's security policy for steps 0 to 7. Step 8 does, and is optional.
+You do **not** need to change the target's security policy for steps 0 to 8. The appendix does, and is optional.
 
 ## The pieces
 
@@ -244,22 +244,7 @@ touches it (Phoenix: [poison frames](DESIGN.md#poison-frames-the-crash-loop-guar
 **Try it:** move the `hb_beat()` call into a thread that beats every 20 ms whatever the loop does,
 and run step 7 again. The hangs are no longer caught and the client times out. Put it back.
 
-## Step 8 (optional, needs your own target). Drop privilege after set-up (5 min)
-
-Set-up may need hardware abilities (I/O privity, an interrupt, a physical memory range); serving
-needs none. Under a QNX security policy a typed process cannot give up abilities its type grants, so
-the back end switches to a derived type: `secpol_transition_type(NULL, NULL, 0)` moves `rs_be_t` to
-`rs_be_run_t` ([`rs-secpol.txt`](../template/rs-secpol.txt)), then checks that `ThreadCtl(_NTO_TCTL_IO)`
-now fails **and** that it worked before the switch. With no policy it denies and locks the io ability
-instead; that is what you saw in steps 0 to 7 (`no type change ... io ability denied and locked`).
-
-[`scripts/template.sh`](../scripts/template.sh) runs the full test (8 cases, 6000 requests each,
-including random outside kills and a refused incompatible object) under the template's own policy.
-**It replaces the target's security policy while it runs** and pushes Phoenix's policy back at the
-end, so only run it on a target you own. Expect `PASS 7: all ... back-end starts switched to
-rs_be_run_t ... and found I/O privity refused`.
-
-## Step 9. Clean up, and what you covered (2 min)
+## Step 8. Clean up, and what you covered (2 min)
 
 ```bash
 ssh $VM_USER@$VM_IP "${SUDO-sudo} slay -f plms rs-be rs-be-ex; ${SUDO-sudo} rm -f /dev/shmem/rs-state0 /dev/shmem/rs-dev0 /tmp/rs-*"
@@ -282,3 +267,20 @@ per slot (Phoenix journals `(seq << 4) | (buf + 1)` per TX buffer). (b) Make the
   while no back end was running), an [escalation ladder](DESIGN.md#escalation-ladder-when-a-restart-is-not-enough)
   for a device that is genuinely stuck, and live update.
 - How the pattern feeds a safety argument, and what it does not claim: [SAFETY.md](SAFETY.md).
+
+---
+
+## Appendix (optional, needs your own target). Drop privilege after set-up (5 min)
+
+Set-up may need hardware abilities (I/O privity, an interrupt, a physical memory range); serving
+needs none. Under a QNX security policy a typed process cannot give up abilities its type grants, so
+the back end switches to a derived type: `secpol_transition_type(NULL, NULL, 0)` moves `rs_be_t` to
+`rs_be_run_t` ([`rs-secpol.txt`](../template/rs-secpol.txt)), then checks that `ThreadCtl(_NTO_TCTL_IO)`
+now fails **and** that it worked before the switch. With no policy it denies and locks the io ability
+instead; that is what you saw in steps 0 to 7 (`no type change ... io ability denied and locked`).
+
+[`scripts/template.sh`](../scripts/template.sh) runs the full test (8 cases, 6000 requests each,
+including random outside kills and a refused incompatible object) under the template's own policy.
+**It replaces the target's security policy while it runs** and pushes Phoenix's policy back at the
+end, so only run it on a target you own. Expect `PASS 7: all ... back-end starts switched to
+rs_be_run_t ... and found I/O privity refused`.
