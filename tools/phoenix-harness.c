@@ -2,7 +2,7 @@
  * phoenix-harness: kill -9 the driver's hardware process under load and count what clients see.
  *
  *   sudo phoenix-harness -m phoenix|mono [-u unit] [-n frames] [-r rate_hz] [-k kills]
- *                        [-K kill_every_ms] [-W warmup_ms] [-f] [-T be|fe] [-E max_delta] [-D ontime_ms]
+ *                        [-K kill_every_ms] [-W warmup_ms] [-f] [-T be|fe] [-E max_delta] [-D ontime_ms] [-R reopen_us]
  *   -T fe: kill the front end (phoenix-fe) instead of the back end; needs a supervisor for it.
  *
  * The driver stack must already be running on core 0 (scripts/compare.sh starts it).
@@ -11,6 +11,11 @@
  *     that the client should receive, and collects "TX test" frames (id 0x200) the client sent;
  *   - an ordinary client of /dev/canN/rx0 and tx0 using the standard CAN devctls. Like any
  *     client of a conventional driver, on an error it reopens and retries the same frame;
+ *     The reopen is immediate: on any devctl error the client closes the fd and calls open() again;
+ *     while the path does not exist yet it retries every -R microseconds (default 500; -R 0 = a
+ *     tight loop with no pause, the fastest reopen a client can do). The write that failed is
+ *     re-sent after the reopen. A TX frame the driver accepted and then lost in flight raises no
+ *     error, so no client-side retry can recover it: only driver-side state helps there.
  *   - the killer: SIGKILL to the hardware process every K ms (phoenix: phoenix-be's pid from
  *     shared memory; mono: the ctucan-mono process).
  * Every frame carries its sequence number, so loss, duplication and corruption are exact.
@@ -75,6 +80,7 @@ static struct {
     unsigned   rx_unknown, tx_unknown;    /* frames with an ID nobody sent: garbage made by the driver */
     uint32_t  *rx_order, *tx_order; unsigned rx_norder, tx_norder, order_cap;   /* seqs in arrival order */
     unsigned   e2e_max_delta, ontime_ms;
+    unsigned   reopen_us;                 /* -R: pause between reopen attempts after a client error (0 = spin, no pause) */
 } H;
 
 static void order_add(uint32_t *v, unsigned *n, uint32_t seq) { if (*n < H.order_cap) v[(*n)++] = seq; }
@@ -156,7 +162,7 @@ static int open_retry(const char *path, unsigned *errors)
         if (fd != -1) return fd;
         if (H.stop) return -1;
         (void)errors;
-        usleep(500);
+        if (H.reopen_us) usleep(H.reopen_us);   /* -R 0: no pause at all, the fastest reopen loop a client can have */
     }
 }
 
@@ -461,9 +467,9 @@ static void actuator(const char *dir, const uint32_t *count, const uint64_t *fir
 int main(int argc, char **argv)
 {
     H.unit = 0; H.n = 20000; H.rate = 2000; H.kills = 10; H.kill_every_ms = 800; H.warmup_ms = 1000;
-    H.e2e_max_delta = 2; H.ontime_ms = 10;
+    H.e2e_max_delta = 2; H.ontime_ms = 10; H.reopen_us = 500;
     int opt; const char *mode = NULL;
-    while ((opt = getopt(argc, argv, "m:u:n:r:k:K:W:fT:E:D:")) != -1) {
+    while ((opt = getopt(argc, argv, "m:u:n:r:k:K:W:fT:E:D:R:")) != -1) {
         switch (opt) {
         case 'm': mode = optarg; break;
         case 'u': H.unit = (unsigned)strtoul(optarg, NULL, 0); break;
@@ -474,13 +480,14 @@ int main(int argc, char **argv)
         case 'W': H.warmup_ms = (unsigned)strtoul(optarg, NULL, 0); break;
         case 'f': H.fd64 = 1; break;
         case 'E': H.e2e_max_delta = (unsigned)strtoul(optarg, NULL, 0); break;
+        case 'R': H.reopen_us = (unsigned)strtoul(optarg, NULL, 0); break;
         case 'D': H.ontime_ms = (unsigned)strtoul(optarg, NULL, 0); break;
         case 'T': H.kill_fe = strcmp(optarg, "fe") == 0; if (!H.kill_fe && strcmp(optarg, "be")) mode = NULL, optind = argc; break;
         default: mode = NULL; optind = argc; break;
         }
     }
     if (!mode || (strcmp(mode, "phoenix") && strcmp(mode, "mono")) || H.n == 0 || H.rate == 0) {
-        fprintf(stderr, "usage: %s -m phoenix|mono [-u unit] [-n frames] [-r rate_hz] [-k kills] [-K ms] [-W ms] [-f] [-T be|fe] [-E max_delta] [-D ontime_ms]\n", argv[0]);
+        fprintf(stderr, "usage: %s -m phoenix|mono [-u unit] [-n frames] [-r rate_hz] [-k kills] [-K ms] [-W ms] [-f] [-T be|fe] [-E max_delta] [-D ontime_ms] [-R reopen_us]\n", argv[0]);
         return 2;
     }
     H.mono = strcmp(mode, "mono") == 0;
@@ -511,8 +518,8 @@ int main(int argc, char **argv)
     ctu_enable(peer, true);
     ctu_wr(peer, CTU_COMMAND, CTU_CMD_CDO);
 
-    printf("phoenix-harness: mode %s, %u frames each way at %u/s (%s), %u kills every %u ms after %u ms\n",
-           mode, H.n, H.rate, H.fd64 ? "FD 64 bytes" : "classic 8 bytes", H.kills, H.kill_every_ms, H.warmup_ms);
+    printf("phoenix-harness: mode %s, %u frames each way at %u/s (%s), %u kills every %u ms after %u ms, client reopen pause %u us\n",
+           mode, H.n, H.rate, H.fd64 ? "FD 64 bytes" : "classic 8 bytes", H.kills, H.kill_every_ms, H.warmup_ms, H.reopen_us);
 
     pthread_t tp, trx, ttx, tk;
     pthread_create(&trx, NULL, client_rx_thread, NULL);
