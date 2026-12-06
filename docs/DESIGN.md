@@ -52,7 +52,7 @@ HAM (or any supervisor) can restart it after a crash, but the restart is visible
 
 ## Shared memory
 
-Three objects per unit (layout version 9), created by the front end (`phoenix-fe -c`) and reused
+Three objects per unit (layout version 10), created by the front end (`phoenix-fe -c`) and reused
 when a front end restarts (plain `phoenix-fe`):
 
 | Object | Holds | Front end maps it | Back end maps it |
@@ -184,7 +184,7 @@ than the FIFO lasts, the controller's overrun flag is counted as `hw_receive_ove
 
 ### RX exactly once on other CPUs
 
-The `MOVS` trick is **x86 only**, and the build targets x86_64 only. Tags: [V] checked, [I]
+The `MOVS` trick is **x86 only**. The build also targets aarch64le (`make ARCH=aarch64le`, [AARCH64.md](AARCH64.md)); there RX is at most once across a kill in one window (counted, never duplicated). Tags: [V] checked, [I]
 our inference, [?] not checked.
 
 - [I] Arm (AArch64) has no instruction that reads one memory location and writes another as a
@@ -1001,12 +1001,12 @@ suite on the VM. Full details, every mutant and every log: [ai/README.md](../ai/
   gap. Two reruns did not show it again. [I] It is most likely the same kind of scheduling
   stall, but that is not proven.
 - A front-end crash invisible to clients (see [Front-end restart](#front-end-restart)).
-- Bus-level faults (bus-off, error passive) beyond counting them.
+- Bus-off and error-passive handling on a real bus. Detection, counting and ERCRST recovery are implemented (see Fault confinement and bus-off, below) but tested only with a fake fault source.
 - That keeping the controller's state is always right. A controller fault that stalls TX is
   handled by the [escalation ladder](#escalation-ladder-when-a-restart-is-not-enough) (restart,
   then reset, then alarm), and a frame that crashes every back end by the
   [crash-loop guard](#poison-frames-the-crash-loop-guard). A bad controller state that crashes
-  every new back end with no TX stall and no frame involved is not detected; neither is bus-off.
+  every new back end with no TX stall and no frame involved is not detected.
 - Exactly-once RX on CPUs other than x86 (see [above](#rx-exactly-once-on-other-cpus)).
 - Live upgrades across a shared-memory layout change. A binary built for another layout is
   refused (see [Live back-end update](#live-back-end-update)); such an upgrade needs a clean
@@ -1039,8 +1039,8 @@ by a run or a read of the datasheet (CTU CAN FD IP core datasheet v2.7), [I] inf
 
 **What QEMU 8.2.2's CTU model does (probed on the VM with `ctucan-reg`)** [V]: BTR and BTR_FD read back 0 after a write;
 FAULT_STATE, EWL/ERP, REC/TEC and the error counters stay 0, `MODE.TSTM` plus `CTR_PRES` change nothing, so no bus-off
-can be forced; the RX timestamp is non-zero and advances at 80 MHz (frames 2 s apart gave deltas of 2.17 s when read
-as 80 MHz ticks). Everything below that touches timing or fault registers is therefore tested up to the register
+can be forced; the RX timestamp is non-zero and advances; at roughly 80 MHz [I] (frames 2 s apart gave deltas of 2.17 s when read
+as 80 MHz ticks, so the clock rate is an assumption). Everything below that touches timing or fault registers is therefore tested up to the register
 write and with a fake, not against a controller that behaves like the silicon.
 
 ### Bit timing (`include/ctucan_timing.h`, `src/ctucan_timing.c`)
@@ -1129,7 +1129,7 @@ write and with a fake, not against a controller that behaves like the silicon.
 
 - No test of any of this on a real CTU core or a real bus. Timing registers are only proved to be written with the words
   the host test checks; QEMU ignores them.
-- Layout version 9 mentions elsewhere in this file (the "Three objects per unit" paragraph near the top, the hot-standby
+- Layout version 9 mentions elsewhere in this file (the hot-standby
   numbers and the live-update layout paragraph) describe the layout at the time of those runs; the layout is now **v10**
-  (flagged here, not edited).
+  (kept as records of those runs; the "Three objects per unit" paragraph now says v10).
 - `phoenix-be -b/-d/-k` on a unit does not change a running controller; changing the rate means a start that resets it.

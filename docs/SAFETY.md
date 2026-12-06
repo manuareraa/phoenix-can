@@ -66,7 +66,7 @@ measures recovery in that mode. The security policy grants the set-up type `phx_
 | poison frame (crashes every back end that handles it) | crash-loop guard: back ends keep dying in the same direction with no progress past a snapshot (`-p`, default 3) | drop that one frame, log it | the frames before and after it delivered |
 | front end crashes | QPLMS / supervisor | restart; shared memory, queued frames and mailbox IDs kept | RX 0 lost / 0 dup, TX 0 lost / 1 dup; every client sees one error and must reopen |
 
-**Not covered:** bus-off and error-passive handling; a back end that keeps beating while doing the
+**Not covered:** bus-off and error-passive handling on a real bus (implemented, tested only with a fake fault source); a back end that keeps beating while doing the
 wrong thing (the heartbeat proves progress, not correctness); exactly-once RX off x86; frames sent on
 the bus while the controller is being reset (the reset rung accepts that loss, and E2E flags it);
 faults in QPLMS, procnto or the hypervisor; real-silicon timing. The full list of limits is in
@@ -118,6 +118,6 @@ to have its own deadline monitoring and safe state.
 - a shared-memory fuzzer, plus a review of every field one side reads from the other;
 - evidence for the heartbeat monitor's diagnostic coverage (which stuck states it can and can't see);
 - CPU budgets (adaptive partitioning) for temporal isolation;
-- bus-off and error-state handling;
+- bus-off and error-state handling tested on a real bus (today only against a fake fault source);
 - an assumed ASIL, and a hazard analysis that sets the FTTIs and the thresholds (stall budget, reset counts), which
   today are untuned defaults.

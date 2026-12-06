@@ -8,7 +8,8 @@ swapped for a new binary under load, QPLMS starts a new one, and that new back e
 controller's own state **without resetting it**. Clients that use the supported devctls (stock
 `canctl` included) see no error, no lost frame and no duplicate, with no reconnect code. If a restart
 can't fix it, Phoenix resets the controller, then raises an alarm. Everything is measured on
-QEMU 8.2.2 (x86_64, CTU CAN FD and SJA1000 models); nothing has run on real silicon yet.
+QEMU 8.2.2: x86_64 with KVM (CTU CAN FD and SJA1000 models), plus an aarch64le port under TCG
+emulation ([AARCH64.md](docs/AARCH64.md)). Nothing has run on real silicon yet.
 
 | kill -9 under load, QPLMS restarts the driver | RX lost | TX lost | client errors | RX E2E faults | RX on time ≤ 10 ms |
 |---|---|---|---|---|---|
@@ -22,11 +23,27 @@ code (`compare-20261205-101835.log` to `-102310.log`, 34 or 35 kills landed in e
 603–639 RX frames, keep-as-is lost 153–879 with 348–1247 garbage frames, Phoenix 0 every time.
 Other runs, HAM and our own supervisor give the same picture: [DESIGN.md › Results](docs/DESIGN.md#results-qemu-822-vm-scriptscomparesh-2026-12-04).
 
+**Against the strongest conventional setups we could build**, 20 runs each (10000 frames each way at
+2000/s, 8 kills per run; code at 4b24c43, before the bus-off and RX-filter work;
+[details and limits](docs/results/baseline-20runs-20261206.md)):
+
+| setup (all QPLMS unless noted) | RX lost, median (range) | TX lost, median (range) | client errors per run | runs with 0 lost |
+|---|---|---|---|---|
+| restart, resets the controller | 107 (94–533) | 2 (1–8) | 16 | 0 of 20 |
+| restart, client reopens in a tight loop | 128 (112–149) | 3 (1–9) | 16 | 0 of 20 |
+| **keeps** the controller, no reset | 25 (0–426) | 3 (0–6) | 16 | 0 of 20 |
+| keeps the controller, tight reopen | 28 (0–89) | 2 (0–8) | 16 | 0 of 20 |
+| QNX HAM instead of QPLMS, tight reopen | 137 (124–156) | 2 (0–6) | 16 | 0 of 20 |
+| **Phoenix** | **0 (0–0)** | **0 (0–0)** | **0** | **20 of 20** |
+
+Outage time (kill to next frame) is about the same for every setup, 6.9–8.8 ms median: Phoenix wins on
+what happens to frames and clients during the outage, not on speed.
+
 ## For judges
 
 | Criterion | What to look at | Where it is shown |
 |---|---|---|
-| Technological implementation | A new back end resumes from the controller's own RX FIFO pointer and TX status; exactly-once TX (journal plus TX status) and RX; a restart → reset → alarm ladder | [DESIGN.md › Recovery](docs/DESIGN.md#recovery-without-resetting-the-controller); `scripts/crashpoints.sh` (1173 kills at 7 exact crash windows, 0 lost, with a negative control that loses frames); [FORMAL.md](docs/FORMAL.md) (TLA+ model, checked with TLC) |
+| Technological implementation | A new back end resumes from the controller's own RX FIFO pointer and TX status; exactly-once TX (journal plus TX status) and RX; a restart → reset → alarm ladder | [DESIGN.md › Recovery](docs/DESIGN.md#recovery-without-resetting-the-controller); `scripts/crashpoints.sh` (1173 kills at 7 exact crash windows, 0 lost, with a negative control that loses frames); [FORMAL.md](docs/FORMAL.md) (TLA+ model, checked with TLC); controller gaps closed: bus-off detection with ERCRST recovery, CTU bit timing, hardware RX timestamps, an RX ID filter (`scripts/driver-gaps.sh`, 37 checks; QEMU models no fault confinement or bit timing, so those parts are tested with a fake fault source and register read-back) |
 | Design (a product, not a demo) | Starts from a QNX boot image under QPLMS; stock `canctl` works unchanged; a least-privilege security policy; a release build without test hooks; two controllers behind one front end | `scripts/boot-image.sh`, `scripts/canctl-test.sh`, `scripts/secpol.sh`, `scripts/sja1000.sh`; 18 test suites in `scripts/all-tests.sh` |
 | Potential impact, and why a real-time OS | Live driver update and hang recovery with no client changes, for gateways, telematics units, bench and HIL rigs, diagnostics and flashing sessions; kill → serving in 2.3–13.7 ms in the kernel trace | [IMPACT.md](docs/IMPACT.md), [SAFETY.md](docs/SAFETY.md), `scripts/trace.sh` |
 | Innovation and AI | Driver state kept outside the driver process, plus resuming the controller instead of resetting it; AI mutation testing of the test suite (22/30 and 24/30 bugs caught on first contact) | [ai/README.md](ai/README.md) |
@@ -35,8 +52,8 @@ Other runs, HAM and our own supervisor give the same picture: [DESIGN.md › Res
 ## Build and run
 
 - **QNX version:** QNX SDP 8.0 (the free non-commercial licence works).
-- **Toolchain:** `qcc -Vgcc_ntox86_64` from the SDP, on Linux (tested on Ubuntu 24.04 under WSL2).
-- **Target:** the QNX 8.0 x86_64 QEMU image (`com.qnx.qnx800.quickstart.qemu`, built with `mkqnximage`) in QEMU 8.2.2 with KVM and `-object can-bus,id=cb0 -device ctucan_pci,canbus0=cb0,canbus1=cb0`.
+- **Toolchain:** `qcc -Vgcc_ntox86_64` from the SDP, on Linux (tested on Ubuntu 24.04 under WSL2); `make ARCH=aarch64le` builds with `-Vgcc_ntoaarch64le`.
+- **Target:** the QNX 8.0 x86_64 QEMU image (`com.qnx.qnx800.quickstart.qemu`, built with `mkqnximage`) in QEMU 8.2.2 with KVM and `-object can-bus,id=cb0 -device ctucan_pci,canbus0=cb0,canbus1=cb0`. Arm: a QNX 8.0 aarch64le guest on QEMU `virt` under TCG, set up by `scripts/vm-aarch64.sh` ([AARCH64.md](docs/AARCH64.md)).
 
 ```
 source ~/qnx800/qnxsdp-env.sh
@@ -69,9 +86,11 @@ the DDK's `libcan`, because that half runs in the same process as the hardware c
 ([why](docs/RUNNING.md#how-phoenix-fits-the-qnx-driver-development-kit)).
 
 **How it relates to the DDK CAN interface:** it is a subset, not the whole interface. The front end
-answers ten standard devctls (`READ_CANMSG_EXT`, `WRITE_CANMSG_EXT`, the raw RX/TX ones,
-`GET_MID`/`SET_MID`, `GET_INFO`, `GET_STATS`, `ERROR`) plus its own private ones, and has no
-`read()`/`write()`/`io_notify` handlers; `SET_MID` is stored but not used as an RX filter.
+answers twelve standard devctls (`READ_CANMSG_EXT`, `WRITE_CANMSG_EXT`, the raw RX/TX ones,
+`GET_MID`/`SET_MID`, `GET_MFILTER`/`SET_MFILTER`, `GET_INFO`, `GET_STATS`, `ERROR`) plus its own private
+ones, and has no `read()`/`write()`/`io_notify` handlers. `SET_MID` with `SET_MFILTER` is a software RX
+filter in the front end, one per unit: it is shared by every `rx0` client (so one client can narrow what
+the others see), and the IDE bit is not part of the mask.
 A client that needs more than that will not work unchanged.
 
 **Who it is for [I]:** the two strongest uses are live update of the driver under load and
@@ -146,7 +165,10 @@ per-mutant log are committed, so the run repeats with no AI access ([ai/README.m
 owns the controller and keeps all its state in shared memory. A new back end does **not** reset an
 enabled controller. It reads what the hardware kept: frames waiting in the RX FIFO, and the TX buffer
 state that says whether the in-flight frame left. Exactly-once RX relies on one x86 `MOVS` per FIFO
-word, so **it is x86 only** ([why](docs/DESIGN.md#rx-exactly-once-on-other-cpus)).
+word, so **it holds on x86 only** ([why](docs/DESIGN.md#rx-exactly-once-on-other-cpus)). The
+aarch64le build runs the demo, crash-point, standby and comparison tests under TCG, but there a kill
+in one RX window loses the frames being moved (counted, never duplicated: 17 of 17 such kills)
+([AARCH64.md](docs/AARCH64.md)).
 
 **Run it:** `VM_IP=<target> scripts/phoenix-demo.sh` kills the back end 4 times while stock `canctl`
 reads 30 frames in order, once each. `scripts/all-tests.sh` runs every test into one log.
@@ -157,7 +179,7 @@ Set-up and test list: [docs/RUNNING.md](docs/RUNNING.md).
 drop) that runs without hardware. [docs/CODELAB.md](docs/CODELAB.md) walks through it step by step,
 with Phoenix as the worked example. `scripts/template.sh` kills it at every crash window on QNX 8.0.
 
-**Not claimed:** anything on real silicon (every number here is from QEMU 8.2.2's CTU CAN FD model); real-bus timing; bus-off; a front-end crash being invisible (clients see it);
+**Not claimed:** anything on real silicon (every number here is from QEMU 8.2.2's CTU CAN FD model); real-bus timing; bus-off on a real bus (detection and ERCRST recovery are implemented, but tested only with a fake fault source, as QEMU models none); a front-end crash being invisible (clients see it);
 exactly-once RX off x86; RX frames sent while the controller is being reset (the reset rung accepts
 that loss, and E2E flags it); behaviour on a real bus when nobody ACKs a frame [I, not tested]: the
 controller retries that frame forever, the TX watchdog then restarts the back end in a loop, and the
@@ -176,5 +198,7 @@ tests, QNX evidence) · [CODELAB.md](docs/CODELAB.md) (make your own driver rest
 [IMPACT.md](docs/IMPACT.md) (why it matters, sources) ·
 [MCP2518FD.md](docs/MCP2518FD.md) (planned Raspberry Pi 5 back end, untested).
 
-Licence: Apache-2.0. Written from register facts read from QEMU's CTU CAN FD model; no code copied
-from its GPL headers.
+Licence: Apache-2.0. Written from register facts read from QEMU's CTU CAN FD model and the CTU CAN FD
+datasheet (v2.7); no code copied from QEMU's GPL headers. The QEMU `virt` startup in
+`platform/qemu-virt-aarch64/startup-main.c` is adapted from the Raspberry Pi 5 board startup in the QNX
+BSP source (Copyright BlackBerry Limited, Apache-2.0), with that notice kept and our changes stated.
