@@ -37,6 +37,8 @@ build(){
     step "mkqnximage build (aarch64le)"
     ( cd "$DST_IMG" && mkqnximage --noprompt --force --type=qemu --arch=aarch64le --hostname=phoenixa64 --macaddr="$MAC" \
         --ssh-ident="$KEY" --cpu="$CPU" --ram="$RAM" --build ) 2>&1 | noise | grep -v "^Warning: Host file" | tail -40
+    step "disk image into the IFS (no devb-virtio in the SDP for aarch64le)"
+    "$(dirname "$0")/../platform/qemu-virt-aarch64/mk-ifs-ext.sh" "$DST_IMG" && cp "$DST_IMG/output/ifs-ext.bin" "$DST_IMG/output/ifs.bin"
     ls -la "$DST_IMG/output/" | head -20
     [ -f "$DST_IMG/output/disk-qemu.vmdk" ] || [ -f "$DST_IMG/output/disk-qemu" ] || { echo "FAIL: no disk image"; exit 1; }
 }
