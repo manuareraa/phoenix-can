@@ -1,9 +1,12 @@
 # Shared settings for the scripts in this folder (sourced, not run). Override any of them in the environment.
 #   QNX_SDP  QNX SDP 8.0 install folder (holds qnxsdp-env.sh)      default: ~/qnx800
 #   VM_IP    address of the QNX 8.0 QEMU target                     default: asked from $VM_SH if set
+#   ARCH     x86_64 (default) | aarch64le: which build/<ARCH> and SDP target/qnx/<ARCH> to deploy
 #   VM_USER  login on the target (needs passwordless sudo)          default: qnxuser
 QNX_SDP="${QNX_SDP:-$HOME/qnx800}"
 VM_USER="${VM_USER:-qnxuser}"
+#   ARCH     target CPU: x86_64 (default) or aarch64le (QEMU "virt" guest from scripts/vm-aarch64.sh, use VM_USER=root)
+ARCH="${ARCH:-x86_64}"
 if [ -z "${VM_IP:-}" ] && [ -n "${VM_SH:-}" ] && [ -f "$VM_SH" ]; then
     VM_IP="$(bash "$VM_SH" ip 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+){3}' | head -1)"
 fi

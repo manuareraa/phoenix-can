@@ -30,7 +30,7 @@ step(){ echo; echo "=== [$(date '+%F %T')] $*"; }
 FAILS=0
 check(){ if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; FAILS=$((FAILS+1)); fi; }
 field(){ echo "$1" | grep -oE "(^| )$2=[0-9]+" | head -1 | cut -d= -f2; }
-SDP_SBIN="$QNX_SDP/target/qnx/x86_64/usr/sbin"; SDP_LIB="$QNX_SDP/target/qnx/x86_64/usr/lib"
+SDP_SBIN="$QNX_SDP/target/qnx/$ARCH/usr/sbin"; SDP_LIB="$QNX_SDP/target/qnx/$ARCH/usr/lib"
 rs_stop(){ vm "sudo slay -f -9 plms rs-be rs-client >/dev/null 2>&1; sleep 0.5; true"; }
 restore(){
     rs_stop
@@ -41,13 +41,13 @@ step "log $LOG  target $V  $N requests at $R/s per case"
 
 step "build and compile both policies"
 source "$QNX_SDP/qnxsdp-env.sh" >/dev/null || { echo "FAIL: SDP env"; exit 1; }
-make -C "$ROOT" "build/x86_64/rs-be" "build/x86_64/rs-client" >/dev/null || { echo "FAIL: build"; exit 1; }
+make -C "$ROOT" "build/$ARCH/rs-be" "build/$ARCH/rs-client" >/dev/null || { echo "FAIL: build"; exit 1; }
 secpolcompile -m -o "$ROOT/build/rs-secpol.bin" "$ROOT/template/rs-secpol.txt" || { echo "FAIL: secpolcompile template"; exit 1; }
 secpolcompile -m -o "$ROOT/build/phoenix-secpol.bin" "$ROOT/config/phoenix-secpol.txt" || { echo "FAIL: secpolcompile phoenix"; exit 1; }
 
 step "copy to the VM"
 vm "mkdir -p /tmp/stage"
-scp -q -o BatchMode=yes "$ROOT"/build/x86_64/{rs-be,rs-client} "$ROOT/template/rs.plms" "$ROOT"/build/{rs-secpol.bin,phoenix-secpol.bin} \
+scp -q -o BatchMode=yes "$ROOT"/build/$ARCH/{rs-be,rs-client} "$ROOT/template/rs.plms" "$ROOT"/build/{rs-secpol.bin,phoenix-secpol.bin} \
     "$SDP_SBIN/plms" "$SDP_LIB/libplms.so.1" "$V:/tmp/stage/" || { echo "FAIL: copy"; exit 1; }
 vm "sudo slay -f -9 plms phoenix-harness phoenix-sup phoenix-be phoenix-fe phoenix-stat rs-be rs-client >/dev/null 2>&1; sleep 0.5
     cd /tmp/stage && for f in *; do mv -f \$f /tmp/\$f; done"

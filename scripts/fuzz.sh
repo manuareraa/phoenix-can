@@ -11,7 +11,7 @@ SEED="${SEED:-$(date +%s)}"; ITERS="${ITERS:-20000}"
 step "log $LOG seed $SEED iterations $ITERS"
 source "$QNX_SDP/qnxsdp-env.sh" >/dev/null && make -C "$ROOT" >/dev/null || exit 1
 vm "mkdir -p /tmp/stage"
-scp -q "$ROOT"/build/x86_64/{phoenix-fe,phoenix-be,phoenix-sup,phoenix-harness,phoenix-fuzz} "$V:/tmp/stage/" && vm "cd /tmp/stage && for f in *; do mv -f \$f /tmp/\$f; done"
+scp -q "$ROOT"/build/$ARCH/{phoenix-fe,phoenix-be,phoenix-sup,phoenix-harness,phoenix-fuzz} "$V:/tmp/stage/" && vm "cd /tmp/stage && for f in *; do mv -f \$f /tmp/\$f; done"
 vm "sudo slay -f -9 phoenix-harness phoenix-sup phoenix-be phoenix-fe ctucan-mono >/dev/null 2>&1; true"; sleep 0.5
 step "start: phoenix-fe -c (no supervisor, so a crash is visible), back end under phoenix-sup"
 vm "cd /tmp; sudo sh -c './phoenix-fe -c -u0 >/tmp/fe.log 2>&1 &'; sleep 0.5; sudo sh -c './phoenix-sup -- /tmp/phoenix-be -u0 -c0 >/tmp/drv.log 2>&1 &'; sleep 1"

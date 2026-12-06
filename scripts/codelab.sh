@@ -29,13 +29,13 @@ say "codelab step $STEP on $V, back end: $BE ($([ $SOL = 1 ] && echo 'finished v
 
 say "build"
 source "$QNX_SDP/qnxsdp-env.sh" >/dev/null || { echo "FAIL: could not source $QNX_SDP/qnxsdp-env.sh"; exit 1; }
-make -C "$ROOT" "build/x86_64/$BE" build/x86_64/rs-client || { echo "FAIL: build (fix the compiler errors above)"; exit 1; }
+make -C "$ROOT" "build/$ARCH/$BE" build/$ARCH/rs-client || { echo "FAIL: build (fix the compiler errors above)"; exit 1; }
 
 say "copy to the target"
-FILES=("$ROOT/build/x86_64/$BE" "$ROOT/build/x86_64/rs-client")
+FILES=("$ROOT/build/$ARCH/$BE" "$ROOT/build/$ARCH/rs-client")
 if [ "$STEP" = 7 ]; then
     sed -e '/stype/d' -e "s#/tmp/rs-be\"#/tmp/$BE\"#" "$ROOT/template/rs.plms" > "$ROOT/build/codelab.plms"
-    FILES+=("$ROOT/build/codelab.plms" "$QNX_SDP/target/qnx/x86_64/usr/sbin/plms" "$QNX_SDP/target/qnx/x86_64/usr/lib/libplms.so.1")
+    FILES+=("$ROOT/build/codelab.plms" "$QNX_SDP/target/qnx/$ARCH/usr/sbin/plms" "$QNX_SDP/target/qnx/$ARCH/usr/lib/libplms.so.1")
 fi
 # Copy beside, then rename: QNX refuses to overwrite a program that is still running (a back end
 # left over from an earlier run would make a direct copy fail).

@@ -36,7 +36,7 @@ make -C "$ROOT" >/dev/null || { echo "FAIL: build"; exit 1; }
 . "$ROOT/scripts/sup-lib.sh"
 step "copy to the VM"
 vm "mkdir -p /tmp/stage"
-scp -q -o BatchMode=yes "$ROOT"/build/x86_64/{phoenix-fe,phoenix-be,phoenix-sup,phoenix-harness} "$V:/tmp/stage/" || { echo "FAIL: copy"; exit 1; }
+scp -q -o BatchMode=yes "$ROOT"/build/$ARCH/{phoenix-fe,phoenix-be,phoenix-sup,phoenix-harness} "$V:/tmp/stage/" || { echo "FAIL: copy"; exit 1; }
 sup_copy || { echo "FAIL: copy supervisor"; exit 1; }
 sup_stop
 vm "cd /tmp/stage && for f in *; do mv -f \$f /tmp/\$f; done"

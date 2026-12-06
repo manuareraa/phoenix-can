@@ -14,7 +14,7 @@ exec > >(tee -a "$LOG") 2>&1
 . "$ROOT/scripts/env.sh"
 ARGS="${*:--n 10000 -r 2000 -k 8 -K 500}"
 SUP="${SUP:-plms}"
-SDP_BIN="$QNX_SDP/target/qnx/x86_64/usr/sbin"; SDP_LIB="$QNX_SDP/target/qnx/x86_64/usr/lib"
+SDP_BIN="$QNX_SDP/target/qnx/$ARCH/usr/sbin"; SDP_LIB="$QNX_SDP/target/qnx/$ARCH/usr/lib"
 step(){ echo "=== [$(date '+%F %T')] $*"; }
 vm(){ ssh -o BatchMode=yes "$V" "$@"; }
 step "log: $LOG  vm: ${VM_IP:-?}  supervisor: $SUP  harness args: $ARGS"
@@ -22,7 +22,7 @@ step "build"; source "$QNX_SDP/qnxsdp-env.sh" >/dev/null && make -C "$ROOT" >/de
 stop_all(){ vm "cd /tmp; if [ -e /proc/ham/.info ]; then sudo ./phoenix-ham -d mono; sudo ./phoenix-ham -d mono-nr; sudo ./phoenix-ham -d phoenix-be; fi >/dev/null 2>&1; sudo slay -f -9 plms phoenix-harness phoenix-sup phoenix-be phoenix-fe ctucan-mono >/dev/null 2>&1; sleep 0.5; sudo rm -f /tmp/drv.log /tmp/be0.log; true"; }
 step "stop old copies, copy binaries"; stop_all
 vm "mkdir -p /tmp/stage" || exit 1   # copy beside, then rename: works even if an old copy is still running
-scp -q -o BatchMode=yes "$ROOT"/build/x86_64/{phoenix-fe,phoenix-be,phoenix-sup,phoenix-ham,phoenix-harness,ctucan-mono} "$SDP_BIN"/{ham,hamctrl,plms,plmsctrl} "$SDP_LIB/libplms.so.1" "$ROOT"/config/{phoenix,mono}.plms "$V:/tmp/stage/" || { echo "FAIL: copy"; exit 1; }
+scp -q -o BatchMode=yes "$ROOT"/build/$ARCH/{phoenix-fe,phoenix-be,phoenix-sup,phoenix-ham,phoenix-harness,ctucan-mono} "$SDP_BIN"/{ham,hamctrl,plms,plmsctrl} "$SDP_LIB/libplms.so.1" "$ROOT"/config/{phoenix,mono}.plms "$V:/tmp/stage/" || { echo "FAIL: copy"; exit 1; }
 vm "cd /tmp/stage && for f in *; do mv -f \$f /tmp/\$f; done" || { echo "FAIL: install"; exit 1; }
 
 if [ "$SUP" = ham ]; then

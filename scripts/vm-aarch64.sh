@@ -30,6 +30,15 @@ build(){
     mkdir -p "$DST_IMG/local/snippets"
     # PCI CAN cards on the "virt" machine's PCIe bus; both on one can-bus (as in docs/RUNNING.md)
     echo "-object can-bus,id=cb0 -device ctucan_pci,canbus0=cb0,canbus1=cb0 -device kvaser_pci,canbus=cb0" > "$DST_IMG/local/snippets/qemu_options.custom"
+    # the test scripts call "sudo ..." as VM_USER; the guest is used as root, so sudo is a shim
+    cat > "$DST_IMG/local/snippets/system_files.~90.phoenix" <<'SNIP'
+# Phoenix CAN (scripts/vm-aarch64.sh): "sudo" shim for the test scripts (they run as root here)
+[uid=0 gid=0 perms=0755] bin/sudo = {
+#!/bin/sh
+[ "$1" = "-n" ] && shift
+exec "$@"
+}
+SNIP
     # the SDP has no startup for QEMU virt (QSC pkg needs a myQNX login): use ours, see docs/AARCH64.md
     STARTUP="${STARTUP:-$HOME/qnx-qemuvirt-startup/startup-qemu-virt}"
     [ -f "$STARTUP" ] || { echo "FAIL: no startup-qemu-virt at $STARTUP"; exit 1; }

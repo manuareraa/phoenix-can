@@ -18,9 +18,9 @@ step(){ echo; echo "=== [$(date '+%F %T')] $*"; }
 step "log $LOG  target $V  supervisor $SUP"
 step "build with qcc (QNX SDP 8.0)"; source "$QNX_SDP/qnxsdp-env.sh" >/dev/null && make -C "$ROOT" >/dev/null || { echo "FAIL: build"; exit 1; }
 step "copy to the VM"
-SDP_T="$QNX_SDP/target/qnx/x86_64"
+SDP_T="$QNX_SDP/target/qnx/$ARCH"
 vm "mkdir -p /tmp/stage"
-scp -q -o BatchMode=yes "$ROOT"/build/x86_64/{phoenix-fe,phoenix-be,phoenix-sup,phoenix-ham} "$SDP_T"/bin/canctl "$SDP_T"/usr/sbin/{ham,hamctrl} "$V:/tmp/stage/" || { echo "FAIL: copy"; exit 1; }
+scp -q -o BatchMode=yes "$ROOT"/build/$ARCH/{phoenix-fe,phoenix-be,phoenix-sup,phoenix-ham} "$SDP_T"/bin/canctl "$SDP_T"/usr/sbin/{ham,hamctrl} "$V:/tmp/stage/" || { echo "FAIL: copy"; exit 1; }
 . "$ROOT/scripts/sup-lib.sh"
 sup_copy || { echo "FAIL: copy supervisor"; exit 1; }
 vm "cd /tmp/stage && for f in *; do mv -f \$f /tmp/\$f; done"

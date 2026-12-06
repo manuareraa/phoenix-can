@@ -32,7 +32,7 @@ stop_all(){ vm "cd /tmp; sudo slay -f -9 phoenix-harness phoenix-sup phoenix-be 
 step "stop old copies, copy binaries"; stop_all
 vm "mkdir -p /tmp/stage" || exit 1
 B="$ROOT/build"
-scp -q -o BatchMode=yes "$B"/x86_64/{phoenix-fe,phoenix-sup,phoenix-harness,phoenix-be-sja} "$V:/tmp/stage/" || { echo "FAIL: copy"; exit 1; }
+scp -q -o BatchMode=yes "$B"/$ARCH/{phoenix-fe,phoenix-sup,phoenix-harness,phoenix-be-sja} "$V:/tmp/stage/" || { echo "FAIL: copy"; exit 1; }
 for v in split win win-noirq; do scp -q -o BatchMode=yes "$B/sja-$v/phoenix-be-sja" "$V:/tmp/stage/phoenix-be-sja-$v" || { echo "FAIL: copy $v"; exit 1; }; done
 vm "cd /tmp/stage && for f in *; do mv -f \$f /tmp/\$f; done" || { echo "FAIL: install"; exit 1; }
 

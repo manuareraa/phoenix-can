@@ -22,5 +22,5 @@ b=b.replace('startup.sh=output/build/startup.sh','startup.sh=output/build/startu
 b=b.replace("[-autolink]\n","[-autolink]\n[perms=0444] disk.img=output/disk-qemu\nsbin/devb-loopback\n",1)
 open('output/build/ifs-ext.build','w').write(b)
 PY
-mkifs output/build/ifs-ext.build output/ifs-ext.bin 2>&1 | grep -v "^Warning: Host\|cannot find entry" | tail -5
+mkifs output/build/ifs-ext.build output/ifs-ext.bin 2>&1 | { grep -v "^Warning: Host\|cannot find entry" || true; } | tail -5
 ls -la output/ifs-ext.bin

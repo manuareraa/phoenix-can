@@ -38,7 +38,7 @@ make -C "$ROOT" >/dev/null || { echo "FAIL: build"; exit 1; }
 SUP=plms; . "$ROOT/scripts/sup-lib.sh"
 step "copy to the VM"
 vm "mkdir -p /tmp/stage"
-scp -q -o BatchMode=yes "$ROOT"/build/x86_64/{phoenix-fe,phoenix-be,phoenix-harness,phoenix-stat,ctucan-wedge} "$V:/tmp/stage/" || { echo "FAIL: copy"; exit 1; }
+scp -q -o BatchMode=yes "$ROOT"/build/$ARCH/{phoenix-fe,phoenix-be,phoenix-harness,phoenix-stat,ctucan-wedge} "$V:/tmp/stage/" || { echo "FAIL: copy"; exit 1; }
 sup_copy || { echo "FAIL: copy supervisor"; exit 1; }
 step "push the security policy (phx_ops_t: the only type with plms/control)"
 secpolcompile -m -o "$ROOT/build/phoenix-secpol.bin" "$ROOT/config/phoenix-secpol.txt" || { echo "FAIL: secpolcompile"; exit 1; }

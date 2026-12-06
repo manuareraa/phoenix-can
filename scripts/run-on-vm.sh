@@ -10,6 +10,6 @@ exec > >(tee -a "$LOG") 2>&1
 step(){ echo "=== [$(date '+%F %T')] $*"; }
 step "log: $LOG  vm: ${VM_IP:-?}"
 step "build"; source "$QNX_SDP/qnxsdp-env.sh" >/dev/null && make -C "$ROOT" || exit 1
-step "copy to VM"; scp -q -o BatchMode=yes "$ROOT/build/x86_64/$TOOL" "$V:/tmp/$TOOL" || exit 1
+step "copy to VM"; scp -q -o BatchMode=yes "$ROOT/build/$ARCH/$TOOL" "$V:/tmp/$TOOL" || exit 1
 step "run: sudo /tmp/$TOOL $*"; ssh -o BatchMode=yes "$V" "sudo /tmp/$TOOL $*"; rc=$?
 step "exit code $rc"; exit $rc
