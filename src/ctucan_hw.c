@@ -7,6 +7,7 @@
  */
 #include <stdio.h>
 #include <string.h>
+#include <errno.h>
 #include <sys/mman.h>
 #include <stdint.h>
 #include <sys/neutrino.h>
@@ -105,6 +106,38 @@ int ctu_reset(volatile uint8_t *core)
     return 0;
 }
 
+int ctu_timing_apply(volatile uint8_t *core, const struct ctu_timing *t)
+{
+    if (ctu_rd(core, CTU_MODE) & CTU_SET_ENA) return -EBUSY;
+    ctu_wr(core, CTU_BTR, t->btr);
+    ctu_wr(core, CTU_BTR_FD, t->btr_fd);
+    /* BTR is 31 bits wide with no reserved bits; BTR_FD has reserved bits 6, 12 and 18 that read 0 */
+    const uint32_t fd_mask = ~((1u << 6) | (1u << 12) | (1u << 18));
+    if (ctu_rd(core, CTU_BTR) != t->btr || (ctu_rd(core, CTU_BTR_FD) & fd_mask) != (t->btr_fd & fd_mask)) return -EIO;
+    return 0;
+}
+
+void ctu_timing_read(volatile uint8_t *core, uint32_t clk_hz, uint32_t *btr, uint32_t *btr_fd,
+                     uint32_t *nom_bps, uint32_t *data_bps)
+{
+    uint32_t a = ctu_rd(core, CTU_BTR), d = ctu_rd(core, CTU_BTR_FD);
+    struct ctu_bt n, dd;
+    ctu_btr_decode(a, &n); ctu_btr_fd_decode(d, &dd);
+    if (btr) *btr = a;
+    if (btr_fd) *btr_fd = d;
+    if (nom_bps) *nom_bps = ctu_bt_rate(clk_hz, &n);
+    if (data_bps) *data_bps = ctu_bt_rate(clk_hz, &dd);
+}
+
+void ctu_fault_read(volatile uint8_t *core, struct ctu_fault *f)
+{
+    uint32_t fs = ctu_rd(core, CTU_EWL_ERP_FS), rt = ctu_rd(core, CTU_REC_TEC), en = ctu_rd(core, CTU_ERR_NORM_FD);
+    f->state = (fs & CTU_FS_BOF) ? 2u : (fs & CTU_FS_ERP) ? 1u : 0u;
+    f->rec = rt & 0x1FFu; f->tec = (rt >> 16) & 0x1FFu;
+    f->err_norm = en & 0xFFFFu; f->err_fd = en >> 16;
+    f->ewl = (ctu_rd(core, CTU_STATUS) & CTU_ST_EWL) != 0;
+}
+
 void ctu_enable(volatile uint8_t *core, bool fd)
 {
     ctu_wr(core, CTU_MODE, (fd ? CTU_MODE_FDE : 0) | CTU_SET_ENA);
@@ -171,10 +204,11 @@ int ctu_recv(volatile uint8_t *core, struct ctu_frame *f)
     uint32_t ff = ctu_rd(core, CTU_RX_DATA);
     unsigned rw = CTU_FF_RWCNT(ff);          /* words still to read for this frame */
     uint32_t id = rw > 0 ? ctu_rd(core, CTU_RX_DATA) : 0;
-    if (rw > 1) (void)ctu_rd(core, CTU_RX_DATA);   /* timestamp low */
-    if (rw > 2) (void)ctu_rd(core, CTU_RX_DATA);   /* timestamp high */
+    uint32_t tl = rw > 1 ? ctu_rd(core, CTU_RX_DATA) : 0;   /* timestamp low */
+    uint32_t th = rw > 2 ? ctu_rd(core, CTU_RX_DATA) : 0;   /* timestamp high */
 
     memset(f, 0, sizeof(*f));
+    f->ts = ((uint64_t)th << 32) | tl;
     f->ide = (ff & CTU_FF_IDE) != 0;
     f->fdf = (ff & CTU_FF_FDF) != 0;
     f->brs = (ff & CTU_FF_BRS) != 0;

@@ -19,7 +19,7 @@
 
 #define PH_MAGIC     0x50484E58u     /* "PHNX" */
 #ifndef PH_VERSION
-#define PH_VERSION   9u              /* layout version: bump on any change to struct ph_shm */
+#define PH_VERSION   10u             /* layout version: bump on any change to struct ph_shm */
 #endif
 #define PH_RING      1024u           /* entries per ring, power of two */
 #define PH_FEQ       4096u           /* front-end client receive queue (frames), power of two */
@@ -59,6 +59,8 @@ struct ph_shm {
     _Atomic int32_t  fe_pid;
     _Atomic uint64_t q_head, q_tail, q_overflows;
     uint32_t         mbox_mid[2];    /* SET/GET_MID per mailbox [tx, rx] */
+    uint32_t         mbox_mfilter[2];/* SET/GET_MFILTER per mailbox: 1 bits are compared with mbox_mid, 0 = filtering off */
+    _Atomic uint64_t c_fe_filtered;  /* RX frames the mailbox filter consumed without queueing them */
     _Atomic uint32_t alarm_clear_req;   /* +1 when an operator clears the alarm; the back end acts on it */
     _Atomic uint64_t c_fe_ring_errors;  /* front-end RX passes (about one per 20 ms) that found the RX
                                            ring indices or a slot impossible (a back end corrupting
@@ -144,6 +146,18 @@ struct ph_shm {
     _Atomic uint32_t st_flush;               /* PH_FLUSH_NONE, PH_FLUSH_RRB or PH_FLUSH_RESET */
     _Atomic uint32_t st_flush_c1;            /* RX_FR_CTR, read before the pending count */
     _Atomic uint32_t st_flush_n;             /* frames known lost then: pending, plus the cut frame for RRB */
+    /* Controller facts the back end publishes for the front end's GET_INFO / GET_STATS / GET_FAULT. The
+     * front end reads them as untrusted. */
+    _Atomic uint32_t hw_clk_hz, hw_ts_hz;           /* core clock assumed; controller time-base rate (0 = none known) */
+    _Atomic uint32_t hw_btr, hw_btr_fd;             /* BTR and BTR_FD as read back from the core */
+    _Atomic uint32_t hw_nom_bps, hw_data_bps;       /* the rates those registers give at hw_clk_hz */
+    _Atomic uint32_t hw_brp, hw_sjw, hw_tseg1, hw_tseg2;   /* nominal: prescaler, SJW, PROP+PH1, PH2 (time quanta) */
+    _Atomic uint32_t hw_timing_ok;                  /* 1: the core holds the timing the options asked for */
+    /* Fault confinement (sampled about every 5 ms; docs/DESIGN.md "Controller gaps"). fc_state: 0 error-active,
+     * 1 error-passive, 2 bus-off, 3 integrating (just enabled or just told to reintegrate, not yet error-active). */
+    _Atomic uint32_t fc_state, fc_rec, fc_tec, fc_err_norm, fc_err_fd, fc_event_seq;
+    _Atomic uint64_t fc_event_ns;                   /* CLOCK_MONOTONIC of the last state change */
+    _Atomic uint64_t c_err_warning, c_err_passive, c_bus_off, c_bus_off_recovered;
 #ifdef PH_TEST_PAD
     uint8_t          test_pad[PH_TEST_PAD];  /* test builds only: same layout version, different size (live-update.sh) */
 #endif

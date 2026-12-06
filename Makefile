@@ -7,9 +7,9 @@ ARCH   ?= x86_64
 FAULT  ?= 1
 CFLAGS  = -Vgcc_nto$(ARCH) -Wall -Wextra -O2 -g -Iinclude $(if $(filter 1,$(FAULT)),-DPH_FAULT_HOOKS) $(EXTRA)
 OUT    ?= build/$(ARCH)
-HW      = src/ctucan_hw.c include/ctucan_hw.h include/ctucan_regs.h
+HW      = src/ctucan_hw.c src/ctucan_timing.c include/ctucan_hw.h include/ctucan_timing.h include/ctucan_regs.h
 
-all: $(OUT)/phoenix-fe $(OUT)/phoenix-be $(OUT)/phoenix-be-sja $(OUT)/ctucan-mono $(OUT)/phoenix-sup $(OUT)/phoenix-ham $(OUT)/phoenix-harness $(OUT)/phoenix-fuzz $(OUT)/phoenix-scribble $(OUT)/ctucan-probe $(OUT)/ctucan-loopback $(OUT)/ctucan-diag $(OUT)/ctucan-stress $(OUT)/ctucan-rxptr $(OUT)/phx-hog $(OUT)/phoenix-stat $(OUT)/ctucan-wedge $(OUT)/rs-be $(OUT)/rs-client
+all: $(OUT)/phoenix-fe $(OUT)/phoenix-be $(OUT)/phoenix-be-sja $(OUT)/ctucan-mono $(OUT)/phoenix-sup $(OUT)/phoenix-ham $(OUT)/phoenix-harness $(OUT)/phoenix-fuzz $(OUT)/phoenix-scribble $(OUT)/ctucan-probe $(OUT)/ctucan-loopback $(OUT)/ctucan-diag $(OUT)/ctucan-stress $(OUT)/ctucan-rxptr $(OUT)/phx-hog $(OUT)/phoenix-stat $(OUT)/ctucan-wedge $(OUT)/ctucan-reg $(OUT)/rs-be $(OUT)/rs-client
 
 $(OUT)/ctucan-probe: tools/ctucan-probe.c
 	@mkdir -p $(OUT)
@@ -17,7 +17,7 @@ $(OUT)/ctucan-probe: tools/ctucan-probe.c
 
 $(OUT)/ctucan-loopback: tools/ctucan-loopback.c $(HW)
 	@mkdir -p $(OUT)
-	$(CC) $(CFLAGS) -o $@ tools/ctucan-loopback.c src/ctucan_hw.c -lpci
+	$(CC) $(CFLAGS) -o $@ tools/ctucan-loopback.c src/ctucan_hw.c src/ctucan_timing.c -lpci
 
 clean:
 	rm -rf build
@@ -27,17 +27,21 @@ clean:
 release:
 	$(MAKE) FAULT=0 OUT=build/$(ARCH)-release all
 
+$(OUT)/ctucan-reg: tools/ctucan-reg.c $(HW)
+	@mkdir -p $(OUT)
+	$(CC) $(CFLAGS) -o $@ tools/ctucan-reg.c src/ctucan_hw.c src/ctucan_timing.c -lpci
+
 $(OUT)/ctucan-diag: tools/ctucan-diag.c $(HW)
 	@mkdir -p $(OUT)
-	$(CC) $(CFLAGS) -o $@ tools/ctucan-diag.c src/ctucan_hw.c -lpci
+	$(CC) $(CFLAGS) -o $@ tools/ctucan-diag.c src/ctucan_hw.c src/ctucan_timing.c -lpci
 
 $(OUT)/ctucan-stress: tools/ctucan-stress.c $(HW)
 	@mkdir -p $(OUT)
-	$(CC) $(CFLAGS) -o $@ tools/ctucan-stress.c src/ctucan_hw.c -lpci
+	$(CC) $(CFLAGS) -o $@ tools/ctucan-stress.c src/ctucan_hw.c src/ctucan_timing.c -lpci
 
 $(OUT)/ctucan-rxptr: tools/ctucan-rxptr.c $(HW)
 	@mkdir -p $(OUT)
-	$(CC) $(CFLAGS) -o $@ tools/ctucan-rxptr.c src/ctucan_hw.c -lpci
+	$(CC) $(CFLAGS) -o $@ tools/ctucan-rxptr.c src/ctucan_hw.c src/ctucan_timing.c -lpci
 
 PH      = $(HW) src/phoenix_shm.c src/phoenix_be.c src/phoenix_fe.c include/phoenix_shm.h include/phoenix_be.h include/phoenix_fe.h include/phoenix_devctl.h
 
@@ -47,7 +51,7 @@ $(OUT)/phoenix-fe: tools/phoenix-fe.c $(PH)
 
 $(OUT)/phoenix-be: tools/phoenix-be.c $(PH)
 	@mkdir -p $(OUT)
-	$(CC) $(CFLAGS) -o $@ tools/phoenix-be.c src/phoenix_be.c src/phoenix_shm.c src/ctucan_hw.c -lpci -lsecpol -Bstatic -lplms -Bdynamic
+	$(CC) $(CFLAGS) -o $@ tools/phoenix-be.c src/phoenix_be.c src/phoenix_shm.c src/ctucan_hw.c src/ctucan_timing.c -lpci -lsecpol -Bstatic -lplms -Bdynamic
 
 # Second controller: SJA1000 (QEMU kvaser_pci), same shared memory and front end. See docs/SJA1000.md.
 SJA     = src/phoenix_be_sja.c src/sja1000_hw.c include/sja1000.h
@@ -57,7 +61,7 @@ $(OUT)/phoenix-be-sja: tools/phoenix-be-sja.c $(SJA) $(PH)
 
 $(OUT)/ctucan-mono: tools/ctucan-mono.c $(PH)
 	@mkdir -p $(OUT)
-	$(CC) $(CFLAGS) -o $@ tools/ctucan-mono.c src/phoenix_fe.c src/phoenix_be.c src/phoenix_shm.c src/ctucan_hw.c -lpci -lsecpol -Bstatic -lplms -Bdynamic
+	$(CC) $(CFLAGS) -o $@ tools/ctucan-mono.c src/phoenix_fe.c src/phoenix_be.c src/phoenix_shm.c src/ctucan_hw.c src/ctucan_timing.c -lpci -lsecpol -Bstatic -lplms -Bdynamic
 
 $(OUT)/phoenix-sup: tools/phoenix-sup.c
 	@mkdir -p $(OUT)
@@ -65,7 +69,7 @@ $(OUT)/phoenix-sup: tools/phoenix-sup.c
 
 $(OUT)/phoenix-harness: tools/phoenix-harness.c $(PH)
 	@mkdir -p $(OUT)
-	$(CC) $(CFLAGS) -o $@ tools/phoenix-harness.c src/phoenix_shm.c src/ctucan_hw.c -lpci
+	$(CC) $(CFLAGS) -o $@ tools/phoenix-harness.c src/phoenix_shm.c src/ctucan_hw.c src/ctucan_timing.c -lpci
 
 $(OUT)/phoenix-ham: tools/phoenix-ham.c
 	@mkdir -p $(OUT)
@@ -90,7 +94,7 @@ $(OUT)/phoenix-stat: tools/phoenix-stat.c include/phoenix_devctl.h
 
 $(OUT)/ctucan-wedge: tools/ctucan-wedge.c $(HW)
 	@mkdir -p $(OUT)
-	$(CC) $(CFLAGS) -o $@ tools/ctucan-wedge.c src/ctucan_hw.c -lpci
+	$(CC) $(CFLAGS) -o $@ tools/ctucan-wedge.c src/ctucan_hw.c src/ctucan_timing.c -lpci
 
 # Restartable-driver template (template/, docs/CODELAB.md)
 RS      = template/rs_state.c template/rs_state.h template/rs_fakedev.h

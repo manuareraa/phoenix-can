@@ -32,6 +32,11 @@
 #define CTU_BTR_FD           0x28
 #define CTU_EWL_ERP_FS       0x2C   /* EWL [7:0], ERP [15:8], FAULT_STATE [18:16] */
 #define CTU_REC_TEC          0x30   /* REC [8:0], TEC [24:16] */
+#define CTU_ERR_NORM_FD      0x34   /* ERR_NORM [15:0], ERR_FD [31:16]: errors counted per bit-rate phase */
+#define CTU_CTR_PRES         0x38   /* write-only, test mode only: preset REC/TEC/ERR_* */
+#define CTU_FILTER_A_MASK    0x3C   /* then A_VAL 0x40, B_MASK 0x44, B_VAL 0x48, C_MASK 0x4C, C_VAL 0x50 */
+#define CTU_FILTER_A_VAL     0x40
+#define CTU_FILTER_CONTROL   0x5C   /* [15:0]; FILTER_STATUS in [31:16] */
 #define CTU_RX_MEM_INFO      0x60   /* size words [12:0], free words [28:16] */
 #define CTU_RX_POINTERS      0x64
 #define CTU_RX_STATUS        0x68   /* RXE b0, RXF b1, RXFRC [14:4], RTSOP b16 */
@@ -58,6 +63,17 @@
 #define CTU_SET_ENA          (1u << 22)
 #define CTU_SET_NISOFD       (1u << 23)
 #define CTU_SET_PEX          (1u << 24)
+
+/* FAULT_STATE in the EWL_ERP_FS word: bit 16 error-active, 17 error-passive, 18 bus-off */
+#define CTU_FS_ERA           (1u << 16)
+#define CTU_FS_ERP           (1u << 17)
+#define CTU_FS_BOF           (1u << 18)
+/* CTR_PRES (test mode, MODE.TSTM = 1) */
+#define CTU_CTRP_VAL(v)      ((v) & 0x1FFu)
+#define CTU_CTRP_PTX         (1u << 9)
+#define CTU_CTRP_PRX         (1u << 10)
+#define CTU_CTRP_ENORM       (1u << 11)
+#define CTU_CTRP_EFD         (1u << 12)
 
 /* STATUS */
 #define CTU_ST_RXNE          (1u << 0)

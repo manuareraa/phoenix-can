@@ -72,10 +72,10 @@ static int rearm(void)
 int main(int argc, char **argv)
 {
     unsigned unit = 0; int opt, mode = 0;
-    while ((opt = getopt(argc, argv, "u:ewcs")) != -1) {
+    while ((opt = getopt(argc, argv, "u:ewcsf")) != -1) {
         if (opt == 'u') unit = (unsigned)strtoul(optarg, NULL, 0);
-        else if (opt == 'e' || opt == 'w' || opt == 'c' || opt == 's') mode = opt;
-        else { fprintf(stderr, "usage: %s [-u unit] [-e | -w | -c | -s]\n", argv[0]); return 2; }
+        else if (opt == 'e' || opt == 'w' || opt == 'c' || opt == 's' || opt == 'f') mode = opt;
+        else { fprintf(stderr, "usage: %s [-u unit] [-e | -w | -c | -s | -f]\n", argv[0]); return 2; }
     }
     if (mode == 's') return rearm();
     char path[64];
@@ -102,6 +102,20 @@ int main(int argc, char **argv)
 
     int fd = open(path, O_RDONLY);
     if (fd < 0) { fprintf(stderr, "phoenix-stat: open %s: %s\n", path, strerror(errno)); return 1; }
+    if (mode == 'f') {    /* fault confinement and bit timing: one FAULT line, key=value like HEALTH */
+        struct phoenix_fault g;
+        memset(&g, 0, sizeof(g));
+        int r = devctl(fd, PHOENIX_DEVCTL_GET_FAULT, &g, sizeof(g), NULL);
+        if (r != EOK || g.version != PHOENIX_FAULT_VERSION) { fprintf(stderr, "phoenix-stat: GET_FAULT: %s\n", strerror(r ? r : EPROTO)); return 1; }
+        static const char *const fs[] = { "error-active", "error-passive", "bus-off", "integrating" };
+        printf("FAULT unit=%u state=%s rec=%u tec=%u err_norm=%u err_fd=%u event_seq=%u event_age_ms=%llu err_warning=%llu "
+               "err_passive=%llu bus_off=%llu bus_off_recovered=%llu clk_hz=%u nom_bps=%u data_bps=%u btr=0x%08x btr_fd=0x%08x "
+               "ts_hz=%u timing_ok=%u\n", unit, g.state < 4 ? fs[g.state] : "?", g.rec, g.tec, g.err_norm, g.err_fd, g.event_seq,
+               (unsigned long long)g.event_age_ms, (unsigned long long)g.err_warning, (unsigned long long)g.err_passive,
+               (unsigned long long)g.bus_off, (unsigned long long)g.bus_off_recovered, g.clk_hz, g.nom_bps, g.data_bps,
+               g.btr, g.btr_fd, g.ts_hz, g.timing_ok);
+        return 0;
+    }
     if (mode == 'c') {
         int rc = devctl(fd, PHOENIX_DEVCTL_CLEAR_ALARM, NULL, 0, NULL);
         if (rc == EALREADY) { printf("phoenix-stat: no alarm latched\n"); return 0; }

@@ -23,13 +23,17 @@ static void *be_thread(void *arg) { (void)arg; be_run(s, &o); exit(1); }
 int main(int argc, char **argv)
 {
     unsigned unit = 0; int opt;
-    while ((opt = getopt(argc, argv, "u:c:nq")) != -1) {
+    while ((opt = getopt(argc, argv, "u:c:nqb:d:k:T:")) != -1) {
         if (opt == 'u') unit = (unsigned)strtoul(optarg, NULL, 0);
         else if (opt == 'c') o.core = atoi(optarg);
         else if (opt == 'q') o.quiet = 1;
+        else if (opt == 'b' || opt == 'd' || opt == 'k' || opt == 'T') {
+            if (be_opt_timing(&o, opt, optarg) != 1) { fprintf(stderr, "ctucan-mono: bad value '%s' for -%c\n", optarg, opt); return 2; }
+        }
         else if (opt == 'n') { o.reset_always = 0; o.reuse_hw = 1; }
-        else { fprintf(stderr, "usage: %s [-u unit] [-c core] [-n] [-q]\n", argv[0]); return 2; }
+        else { fprintf(stderr, "usage: %s [-u unit] [-c core] [-n] [-q] [-b bps] [-d bps] [-k clock_hz] [-T hz]\n", argv[0]); return 2; }
     }
+    if (be_opts_check_timing(&o) != 0) return 2;
     s = aligned_alloc(PH_PAGE, sizeof(*s));   /* page-aligned like the shared parts; private: dies with the process, like any driver's state */
     if (!s) return 1;
     ph_shm_init(s);
