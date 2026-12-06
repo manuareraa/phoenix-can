@@ -1,24 +1,66 @@
 # Phoenix CAN
 
-A CAN FD driver for **QNX 8.0** whose hardware half (the back end) can be swapped for a new binary
-under load, or hang, or be killed, and its unchanged clients see no error, no lost frame and no
-duplicate, with no reconnect code in the client. That is measured on QEMU 8.2.2, x86_64, when the
-back end dies or hangs; nothing has run on real hardware yet. A stuck controller is reset, then an
-alarm is raised.
+**Kill the CAN driver under load, and the clients don't notice.**
 
-## First look in 10 minutes
+Phoenix is a CAN FD driver for **QNX 8.0**, split into a front end (the resource manager that clients
+open) and a back end (the half that owns the controller). When the back end is killed, hangs, or is
+swapped for a new binary under load, QPLMS starts a new one, and that new back end picks up the
+controller's own state **without resetting it**. Clients that use the supported devctls (stock
+`canctl` included) see no error, no lost frame and no duplicate, with no reconnect code. If a restart
+can't fix it, Phoenix resets the controller, then raises an alarm. Everything is measured on
+QEMU 8.2.2 (x86_64, CTU CAN FD and SJA1000 models); nothing has run on real silicon yet.
 
-1. The claim is the paragraph above; its limits are in "Not claimed" at the end of this page.
-2. The results table just below (every raw log, and which ones fail on purpose:
-   [docs/results/README.md](docs/results/README.md)).
-3. The architecture diagram: [docs/architecture.svg](docs/architecture.svg) (also further down).
-4. Three things to look at:
-   - how a new back end recovers without resetting the controller:
-     [DESIGN.md › Recovery](docs/DESIGN.md#recovery-without-resetting-the-controller);
-   - the TLA+ model of that recovery, checked with TLC for small sizes:
-     [docs/FORMAL.md](docs/FORMAL.md);
-   - AI mutation testing, which checks that the tests catch realistic bugs:
-     [ai/README.md](ai/README.md).
+| kill -9 under load, QPLMS restarts the driver | RX lost | TX lost | client errors | RX E2E faults | RX on time ≤ 10 ms |
+|---|---|---|---|---|---|
+| one-process driver, resets the controller at start (what drivers do) | 651 | 36 | 36 RX / 24 TX | 36 | 96.7% |
+| one-process driver, **keeps** the controller as it is | 281 | 37 | 36 RX / 24 TX | 513 (499 of them garbage frames that fail the integrity check) | 98.6% |
+| **Phoenix** | **0** | **0** | **0** | **0** | **100%** |
+
+One run, `docs/results/compare-20261204-160010.log`: CAN FD 64-byte frames, 20000 each way at
+2500/s, 40 kills scheduled (36 landed on each baseline, 37 on Phoenix). Five more runs on the final
+code (`compare-20261205-101835.log` to `-102310.log`, 34 or 35 kills landed in each): restart-at-start lost
+603–639 RX frames, keep-as-is lost 153–879 with 348–1247 garbage frames, Phoenix 0 every time.
+Other runs, HAM and our own supervisor give the same picture: [DESIGN.md › Results](docs/DESIGN.md#results-qemu-822-vm-scriptscomparesh-2026-12-04).
+
+## For judges
+
+| Criterion | What to look at | Where it is shown |
+|---|---|---|
+| Technological implementation | A new back end resumes from the controller's own RX FIFO pointer and TX status; exactly-once TX (journal plus TX status) and RX; a restart → reset → alarm ladder | [DESIGN.md › Recovery](docs/DESIGN.md#recovery-without-resetting-the-controller); `scripts/crashpoints.sh` (1173 kills at 7 exact crash windows, 0 lost, with a negative control that loses frames); [FORMAL.md](docs/FORMAL.md) (TLA+ model, checked with TLC) |
+| Design (a product, not a demo) | Starts from a QNX boot image under QPLMS; stock `canctl` works unchanged; a least-privilege security policy; a release build without test hooks; two controllers behind one front end | `scripts/boot-image.sh`, `scripts/canctl-test.sh`, `scripts/secpol.sh`, `scripts/sja1000.sh`; 18 test suites in `scripts/all-tests.sh` |
+| Potential impact, and why a real-time OS | Live driver update and hang recovery with no client changes, for gateways, telematics units, bench and HIL rigs, diagnostics and flashing sessions; kill → serving in 2.3–13.7 ms in the kernel trace | [IMPACT.md](docs/IMPACT.md), [SAFETY.md](docs/SAFETY.md), `scripts/trace.sh` |
+| Innovation and AI | Driver state kept outside the driver process, plus resuming the controller instead of resetting it; AI mutation testing of the test suite (22/30 and 24/30 bugs caught on first contact) | [ai/README.md](ai/README.md) |
+| Best use of QNX-specific technologies | Resource manager and message passing, QPLMS restart and heartbeat, security policy and privilege drop, robust shared mutexes (hot standby), kernel event trace, `mkqnximage` | the QNX evidence table below |
+
+## Build and run
+
+- **QNX version:** QNX SDP 8.0 (the free non-commercial licence works).
+- **Toolchain:** `qcc -Vgcc_ntox86_64` from the SDP, on Linux (tested on Ubuntu 24.04 under WSL2).
+- **Target:** the QNX 8.0 x86_64 QEMU image (`com.qnx.qnx800.quickstart.qemu`, built with `mkqnximage`) in QEMU 8.2.2 with KVM and `-object can-bus,id=cb0 -device ctucan_pci,canbus0=cb0,canbus1=cb0`.
+
+```
+source ~/qnx800/qnxsdp-env.sh
+make                                   # -> build/x86_64/ (with test hooks); make release for the deploy build
+VM_IP=<target> scripts/phoenix-demo.sh # kills the back end 4 times while stock canctl reads 30 frames, in order, once each
+VM_IP=<target> scripts/all-tests.sh    # every test suite, one log in logs/
+```
+Full set-up, every test script and the target image details: [docs/RUNNING.md](docs/RUNNING.md).
+
+## QNX evidence (short)
+
+| QNX feature | Code | Shown by |
+|---|---|---|
+| Resource manager at `/dev/canN/rx0`, `tx0`; stock `<sys/can_dcmd.h>` devctls | `src/phoenix_fe.c`: `io_devctl`, `fe_run` | `scripts/canctl-test.sh` (stock `canctl`) |
+| Message passing: blocked readers answered later with `MsgReply`, `io_unblock` | `src/phoenix_fe.c`: `reply_msg`, `deliver`, `io_unblock` | `scripts/crashpoints.sh` |
+| QPLMS restart, heartbeat watchdog, FAULT state | `config/phoenix.plms`; `src/phoenix_be.c`: `hb_init`, `hb_beat` | `scripts/crashpoints.sh`, `scripts/hang.sh`, `scripts/wedge.sh` |
+| Security policy and privilege drop (`secpol_transition_type`) | `config/phoenix-secpol.txt`; `src/phoenix_be.c`: `be_drop_priv` | `scripts/secpol.sh` |
+| Robust process-shared mutex (`EOWNERDEAD`) for hot standby | `src/phoenix_be.c`: `be_acquire` | `scripts/standby.sh` |
+| Kernel event trace (`trace_logf`, `tracelogger`) | `src/phoenix_be.c`, `tools/phoenix-harness.c` | `scripts/trace.sh` |
+| PCI server and MMIO (`pci_device_*`, `mmap_device_memory`) | `src/ctucan_hw.c`: `ctu_open_flags` | `scripts/run-on-vm.sh ctucan-probe` |
+
+All 17 rows: [RUNNING.md › QNX evidence](docs/RUNNING.md#qnx-evidence-feature-code-the-test-that-shows-it).
+
+## Details
 
 **Category fit (Low-level, QNX Driver Development Kit):** Phoenix keeps the DDK's CAN device paths
 (`/dev/canN/rx0` and `tx0`) and answers the subset of the `<sys/can_dcmd.h>` devctls that stock
@@ -44,18 +86,6 @@ state, with client code. Phoenix works on the driver side and makes the restart 
 unchanged clients: they keep their file descriptors, and every frame in the controller's FIFO or in
 flight is delivered exactly once. When a restart can't fix a fault (a wedged controller), it moves up
 to a controller reset and then raises an alarm through QPLMS.
-
-| kill -9 under load, QPLMS restarts the driver | RX lost | TX lost | client errors | RX E2E faults | RX on time ≤ 10 ms |
-|---|---|---|---|---|---|
-| one-process driver, resets the controller at start (what drivers do) | 651 | 36 | 36 RX / 24 TX | 36 | 96.7% |
-| one-process driver, **keeps** the controller as it is | 281 | 37 | 36 RX / 24 TX | 513 (499 of them garbage frames that fail the integrity check) | 98.6% |
-| **Phoenix** | **0** | **0** | **0** | **0** | **100%** |
-
-One run, `docs/results/compare-20261204-160010.log`: CAN FD 64-byte frames, 20000 each way at
-2500/s, 40 kills scheduled (36 landed on each baseline, 37 on Phoenix). Five more runs on the final
-code (`compare-20261205-101835.log` to `-102310.log`, 34 or 35 kills landed in each): restart-at-start lost
-603–639 RX frames, keep-as-is lost 153–879 with 348–1247 garbage frames, Phoenix 0 every time.
-Other runs, HAM and our own supervisor give the same picture: [DESIGN.md › Results](docs/DESIGN.md#results-qemu-822-vm-scriptscomparesh-2026-12-04).
 
 Also measured, each with a negative control that fails:
 - **1173 kills at 7 exact crash windows** in the RX and TX paths, plus 836 at random points:
