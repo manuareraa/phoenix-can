@@ -450,9 +450,11 @@ static unsigned tx_state(struct be *b) { return CTU_TXS_STATE(ctu_rd(b->core, CT
 /* The TX thread counts as alive for the watchdog when it makes progress (a frame done, or an idle
  * pass), and while it waits on the controller for one frame, but only for PH_TX_HW_BUDGET_NS per
  * frame. A wait longer than that (a wedged controller, a loop that never ends) stops the beats, so
- * QPLMS restarts the back end, which re-reads the controller state. Note: on a real bus with no
- * other node to ACK, a frame never leaves, so this would restart the back end about once a second;
- * bus faults are outside what Phoenix handles today (docs/DESIGN.md, Not claimed). */
+ * QPLMS restarts the back end, which re-reads the controller state. While the core is bus-off or
+ * integrating the clock is held at "now" (tx_one and tx_wait), so a bus-off outage is not a stall.
+ * Note: on a real bus with no other node to ACK, a frame never leaves while the node stays
+ * error-active/passive, so this would restart the back end about once a second (docs/DESIGN.md,
+ * Not claimed). */
 #define PH_TX_HW_BUDGET_NS 1000000000ull
 static void tx_alive_hw(struct be *b, uint64_t t0)
 {
@@ -473,12 +475,14 @@ static void tx_alive_hw(struct be *b, uint64_t t0)
 }
 
 /* Wait until the buffer leaves READY/TRANSMITTING. QEMU finishes inside the TX_COMMAND write. */
-static unsigned tx_wait(struct be *b, uint64_t t0)
+static unsigned tx_wait(struct be *b, uint64_t *t0)
 {
     unsigned st;
     for (int i = 0; ; i++) {
         st = tx_state(b);
-        tx_alive_hw(b, t0);
+        uint32_t fcs = atomic_load_explicit(&b->s->fc_state, memory_order_relaxed);
+        if (fcs == 2 || fcs == 3) *t0 = ph_now_ns();      /* off the bus: not a stall (see tx_alive_hw) */
+        tx_alive_hw(b, *t0);
         if (st != CTU_TXS_RDY && st != CTU_TXS_TRAN && st != CTU_TXS_ABTP) return st;
         if (i > 100) usleep(100);
     }
@@ -503,7 +507,7 @@ static void tx_one(struct be *b, uint64_t seq, const struct ctu_frame *f)
         atomic_store_explicit(&s->tx_journal, (seq << 4) | (TXBUF + 1), memory_order_release);
         cp(CP_TX_AFTER_JOURNAL);
         ctu_wr(b->core, CTU_TX_COMMAND, CTU_TXC_TXCR | CTU_TXC_TXB(TXBUF));
-        st = tx_wait(b, t0);
+        st = tx_wait(b, &t0);
         if (st == CTU_TXS_TOK) { cp(CP_TX_AFTER_SEND); break; }
         atomic_fetch_add(&s->c_tx_errors, 1);              /* ERR/ABT: try again */
         usleep(1000);
@@ -519,7 +523,8 @@ static void tx_recover(struct be *b)
     uint64_t j = atomic_load_explicit(&s->tx_journal, memory_order_acquire);
     uint64_t done = atomic_load(&s->tx_done);
     if ((j & 0xF) == 0 || (j >> 4) != done) return;        /* nothing in flight */
-    unsigned st = tx_wait(b, ph_now_ns());
+    uint64_t t0 = ph_now_ns();
+    unsigned st = tx_wait(b, &t0);
     if (st == CTU_TXS_TOK) {
         atomic_store_explicit(&s->tx_done, done + 1, memory_order_release);
         atomic_fetch_add(&s->c_tx, 1);
@@ -758,7 +763,13 @@ static void esc_reset(struct be *b, const char *why)
     if (lost) atomic_fetch_add(&s->c_esc_rx_lost, lost);
     atomic_store(&s->st_flush, PH_FLUSH_NONE);
     if (rst != 0) { logf_(b, "escalation: core reset failed (%u RX frame(s) counted lost)", lost); return; }
+    /* The reset put BTR/BTR_FD back to their defaults: write the bit timing again while ENA is 0, as
+     * be_run does, or the node would come back at the wrong bit rate. be_run publishes hw_* after this. */
+    int tr = ctu_timing_apply(b->core, &b->tm);
+    if (tr != 0 && tr != -ENOTSUP) logf_(b, "escalation: bit timing not accepted after the reset: %s", strerror(-tr));
+    atomic_store(&s->hw_btr_set, b->tm.btr); atomic_store(&s->hw_btr_fd_set, b->tm.btr_fd);
     ctu_enable(b->core, true);
+    atomic_store(&s->fc_state, 3);                     /* FC_INTEGRATING: bus-off reads until the core has integrated */
     atomic_store(&s->st_active, 0);
     atomic_store(&s->st_drop, 0);
     if (inflight && st == CTU_TXS_TOK) {               /* it left before the wedge: not resent */
@@ -825,7 +836,7 @@ static void esc_ladder(struct be *b, int hw_stalled)
 /* ---- Fault confinement (docs/DESIGN.md "Controller gaps") ----
  * Sampled from the main loop about every 5 ms (no new interrupt sources: the RX path keeps its timing).
  * States as the core reports them: error-active, error-passive, bus-off. A core that has just been enabled
- * reads bus-off until it has seen 129 x 11 recessive bits, so that is "integrating" (3), not a fault.
+ * reads bus-off until it has integrated (11 recessive bits), so that is "integrating" (3), not a fault.
  * A real bus-off (error-active or -passive before) is counted, and the core is told to reintegrate at once
  * (COMMAND.ERCRST): the datasheet's own recovery, done by the hardware after 129 x 11 recessive bits. It
  * keeps the FIFO, the TX buffers and every counter, so no frame is lost to the recovery itself. ERCRST is
@@ -853,7 +864,6 @@ static void fault_poll(struct be *b, int force)
     if (cur == FC_BUSOFF && prev == FC_INTEGRATING) cur = FC_INTEGRATING;
     if (new_off) ctu_fault_ercrst(b->core);   /* before the store: see above */
     if (cur == prev) return;
-    if (new_off && prev == FC_BUSOFF) return;                    /* a restarted back end repeated ERCRST only */
     if (cur == FC_PASSIVE) atomic_fetch_add(&s->c_err_passive, 1);
     if (new_off) atomic_fetch_add(&s->c_bus_off, 1);
     if ((cur == FC_ACTIVE || cur == FC_PASSIVE) && prev == FC_BUSOFF) atomic_fetch_add(&s->c_bus_off_recovered, 1);
@@ -974,7 +984,7 @@ int be_run(struct ph_shm *s, const struct be_opts *o)
         else if (tr != 0) { fprintf(stderr, "phoenix-be: bit timing not accepted by the core: %s\n", strerror(-tr)); return 1; }
         atomic_store(&s->hw_btr_set, b.tm.btr); atomic_store(&s->hw_btr_fd_set, b.tm.btr_fd);   /* what this reset wrote; survives a back-end restart */
         ctu_enable(b.core, true);
-        atomic_store(&s->fc_state, FC_INTEGRATING);      /* bus-off until 129 x 11 recessive bits have been seen */
+        atomic_store(&s->fc_state, FC_INTEGRATING);      /* bus-off until the core has integrated (11 recessive bits) */
         rx_flush_finish(&b, 1);                          /* a flush or reset the last back end died in */
         atomic_store(&s->st_active, 0);
         atomic_store(&s->tx_journal, 0);

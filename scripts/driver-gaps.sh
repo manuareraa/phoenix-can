@@ -31,7 +31,7 @@ B250=$(echo "$W250" | grep -o 'BTR=0x[0-9a-f]*' | cut -d= -f2); F250=$(echo "$W2
 
 step "copy binaries"
 vm "sudo slay -f -9 phoenix-harness phoenix-sup phoenix-be phoenix-be-fakefault phoenix-fe ctucan-mono >/dev/null 2>&1; mkdir -p /tmp/stage; sudo rm -f /tmp/ph-fake-fault*; true"
-scp -q "$ROOT"/build/x86_64/{phoenix-fe,phoenix-be,phoenix-be-fakefault,phoenix-sup,phoenix-stat,ctucan-reg,ctucan-mono} "$QNX_SDP"/target/qnx/x86_64/bin/canctl "$V:/tmp/stage/" && vm "cd /tmp/stage && for f in *; do mv -f \$f /tmp/\$f; done" || { echo "FAIL: copy"; exit 1; }
+scp -q "$ROOT"/build/$ARCH/{phoenix-fe,phoenix-be,phoenix-be-fakefault,phoenix-sup,phoenix-stat,ctucan-reg,ctucan-mono} "$QNX_SDP"/target/qnx/$ARCH/bin/canctl "$V:/tmp/stage/" && vm "cd /tmp/stage && for f in *; do mv -f \$f /tmp/\$f; done" || { echo "FAIL: copy"; exit 1; }
 startfe(){ vm "cd /tmp; sudo sh -c './phoenix-fe $1 >>/tmp/fe$2.log 2>&1 &'; sleep 0.6"; }
 stackup(){   # $1 = unit-0 back end command line (after phoenix-sup --)
     vm "sudo slay -f -9 phoenix-sup phoenix-be phoenix-be-fakefault phoenix-fe >/dev/null 2>&1; sudo rm -f /tmp/fe0.log /tmp/fe1.log /tmp/be0.log /tmp/be1.log; cd /tmp

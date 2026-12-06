@@ -9,7 +9,7 @@ CFLAGS  = -Vgcc_nto$(ARCH) -Wall -Wextra -O2 -g -Iinclude $(if $(filter 1,$(FAUL
 OUT    ?= build/$(ARCH)
 HW      = src/ctucan_hw.c src/ctucan_timing.c include/ctucan_hw.h include/ctucan_timing.h include/ctucan_regs.h
 
-all: $(OUT)/phoenix-fe $(OUT)/phoenix-be $(OUT)/phoenix-be-sja $(OUT)/ctucan-mono $(OUT)/phoenix-sup $(OUT)/phoenix-ham $(OUT)/phoenix-harness $(OUT)/phoenix-fuzz $(OUT)/phoenix-scribble $(OUT)/ctucan-probe $(OUT)/ctucan-loopback $(OUT)/ctucan-diag $(OUT)/ctucan-stress $(OUT)/ctucan-rxptr $(OUT)/phx-hog $(OUT)/phoenix-stat $(OUT)/ctucan-wedge $(OUT)/ctucan-reg $(OUT)/phoenix-be-fakefault $(OUT)/rs-be $(OUT)/rs-client
+all: $(OUT)/phoenix-fe $(OUT)/phoenix-be $(OUT)/phoenix-be-sja $(OUT)/ctucan-mono $(OUT)/phoenix-sup $(OUT)/phoenix-ham $(OUT)/phoenix-harness $(OUT)/phoenix-fuzz $(OUT)/phoenix-scribble $(OUT)/ctucan-probe $(OUT)/ctucan-loopback $(OUT)/ctucan-diag $(OUT)/ctucan-stress $(OUT)/ctucan-rxptr $(OUT)/phx-hog $(OUT)/phoenix-stat $(OUT)/ctucan-wedge $(OUT)/ctucan-reg $(if $(filter 1,$(FAULT)),$(OUT)/phoenix-be-fakefault) $(OUT)/rs-be $(OUT)/rs-client
 
 $(OUT)/ctucan-probe: tools/ctucan-probe.c
 	@mkdir -p $(OUT)

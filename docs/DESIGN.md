@@ -1083,9 +1083,15 @@ write and with a fake, not against a controller that behaves like the silicon.
   loses no queued frame [datasheet V, behaviour on silicon I]. It is requested once per bus-off, not repeatedly. A restarted
   back end that finds bus-off again repeats ERCRST once and does not count a second bus-off. After enabling a core the
   state is "integrating" until the core reports error-active; that is not counted as a bus-off.
-- While the state is bus-off or integrating the TX thread refreshes its stall timer: a frame that cannot go out because
-  the node is off the bus is not a hung controller, so it must not trigger the escalation ladder [I, not tested: needs a
-  controller that holds a frame].
+- While the state is bus-off or integrating the TX thread refreshes its stall timer, both before a frame is loaded and
+  inside the wait for it to leave (`tx_one`, `tx_wait`): a frame that cannot go out because the node is off the bus is
+  not a hung controller, so it must not trigger the escalation ladder [I, not tested: QEMU sends every frame at once, so
+  no controller here holds one].
+- An escalation reset (`esc_reset`) writes the bit timing again before re-enabling the core, as a normal start does, and
+  sets the state to integrating; the reset returns BTR/BTR_FD to their defaults [datasheet I; QEMU reads them as 0].
+- Known gaps: no transmitter delay compensation (TDC/SSP) is set up, which real transceivers need at data rates of
+  2 Mbit/s and above; the RX filter is one per unit, so any `rx0` client can narrow what the others see, and the IDE bit
+  is not in the mask; the RX timestamp rate is assumed to be the core clock unless `-T` says otherwise.
 - **Tested against a fake** (`make` builds `phoenix-be-fakefault`, `-DPH_FAKE_FAULT`): the fault state is read from
   `/tmp/ph-fake-fault` and every ERCRST appends a line to `/tmp/ph-fake-fault.ercrst`; the test edits the file the way a
   controller would change state. `scripts/driver-gaps.sh` D1-D4 [V]: error-warning counted once, error-passive counted once
