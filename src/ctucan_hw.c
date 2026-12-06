@@ -161,9 +161,9 @@ void ctu_fault_read(volatile uint8_t *core, struct ctu_fault *f)
 {
 #ifdef PH_FAKE_FAULT
     (void)core;
-    FILE *fp = fopen(FAKE_FILE, "r"); unsigned st = 0, rec = 0, tec = 0, en = 0, ef = 0, ewl = 0;
-    if (fp) { if (fscanf(fp, "%u %u %u %u %u %u", &st, &rec, &tec, &en, &ef, &ewl) != 6) st = 0; fclose(fp); }
-    f->state = st > 2 ? 0 : st; f->rec = rec; f->tec = tec; f->err_norm = en; f->err_fd = ef; f->ewl = ewl != 0;
+    FILE *fp = fopen(FAKE_FILE, "r"); unsigned st = 0, rec = 0, tec = 0, enn = 0, ef = 0, ewl = 0;
+    if (fp) { if (fscanf(fp, "%u %u %u %u %u %u", &st, &rec, &tec, &enn, &ef, &ewl) != 6) st = 0; fclose(fp); }
+    f->state = st > 2 ? 0 : st; f->rec = rec; f->tec = tec; f->err_norm = enn; f->err_fd = ef; f->ewl = ewl != 0;
     return;
 #endif
     uint32_t fs = ctu_rd(core, CTU_EWL_ERP_FS), rt = ctu_rd(core, CTU_REC_TEC), en = ctu_rd(core, CTU_ERR_NORM_FD);

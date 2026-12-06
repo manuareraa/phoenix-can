@@ -46,8 +46,14 @@ static void check_bad(uint32_t clk, uint32_t nb, uint32_t db, int want)
     CHECK(r == want, "clk %u %u/%u: got %d, wanted %d", clk, nb, db, r, want);
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    if (argc == 4) {    /* ctu-timing-test <clk_hz> <nominal_bps> <data_bps>: print the words, for scripts/driver-gaps.sh */
+        struct ctu_timing q; int r = ctu_timing_calc((uint32_t)strtoul(argv[1], 0, 0), (uint32_t)strtoul(argv[2], 0, 0), (uint32_t)strtoul(argv[3], 0, 0), 0, 0, &q);
+        if (r) { printf("refused %d\n", r); return 3; }
+        printf("BTR=0x%08x BTR_FD=0x%08x\n", q.btr, q.btr_fd);
+        return 0;
+    }
     /* the datasheet's own example: 100 MHz, 500k/2M (its example gives BRP 4/1 and 29,10,10 segments) */
     check_ok(100000000u, 500000u, 2000000u);
     /* the default: 80 MHz */
