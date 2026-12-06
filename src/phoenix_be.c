@@ -141,6 +141,12 @@ static void cp_init(void)
     fprintf(stderr, "phoenix-be: unknown crash/hang point '%s' (ignored)\n", e);
 }
 
+#if defined(__aarch64__)
+#define PH_CPU_RELAX() __asm__ volatile("yield")
+#else
+#define PH_CPU_RELAX() __asm__ volatile("pause")
+#endif
+
 static inline void cp(int point)
 {
     if (__builtin_expect(cp_point == point, 0) && atomic_fetch_sub(&cp_left, 1) == 1) {
@@ -148,7 +154,7 @@ static inline void cp(int point)
             trace_logf(PH_TRACE_BE_HANG, "phx be hang pid %d at %s", getpid(), cp_names[point]);
             fprintf(stderr, "phoenix-be[%d]: TEST hanging at %s (t=%.3f ms)\n", getpid(), cp_names[point],
                     (double)ph_now_ns() / 1e6);
-            for (;;) __asm__ volatile("pause");   /* busy forever, like a livelocked driver */
+            for (;;) PH_CPU_RELAX();              /* busy forever, like a livelocked driver */
         }
         kill(getpid(), SIGKILL);     /* same as an outside kill -9, at an exact place */
         for (;;) pause();            /* kill() can return before the process is torn down: stop this

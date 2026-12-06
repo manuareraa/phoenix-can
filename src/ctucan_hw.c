@@ -28,13 +28,86 @@ uint8_t ctu_len_to_dlc(uint8_t len)
 uint32_t ctu_rd(volatile uint8_t *core, unsigned off) { return *(volatile uint32_t *)(core + off); }
 void ctu_wr(volatile uint8_t *core, unsigned off, uint32_t v) { *(volatile uint32_t *)(core + off) = v; }
 
+#ifdef PH_PCI_DIRECT
+/*
+ * aarch64 (QEMU "virt") without pci-server: the SDP ships no pci_hw module for a generic ECAM host, so
+ * pci-server cannot start there. This path finds the CTU CAN FD card through the ECAM window, gives
+ * its BARs fixed addresses in the host's 32-bit MMIO window (nothing else assigns them: no firmware),
+ * switches memory decoding and bus mastering on, and derives the interrupt from the virt board's
+ * INTx wiring (SPI 3 + (slot + pin - 1) mod 4; GIC interrupt id = 32 + SPI). It stands in for libpci
+ * only for this QEMU board and is not a PCI stack [I: the numbers come from QEMU's virt DT, dumped
+ * with -machine virt,dumpdtb]. The x86 build does not use it.
+ */
+#include <fcntl.h>
+#include <unistd.h>
+#include <sys/file.h>
+#define PH_ECAM_BASE   0x4010000000ull   /* virt high ECAM */
+#define PH_MMIO_BASE   0x10000000ull     /* virt 32-bit PCI MMIO window 0x10000000..0x3efeffff */
+static uint32_t cfg_rd32(volatile uint8_t *c, unsigned off) { return *(volatile uint32_t *)(c + off); }
+static void     cfg_wr32(volatile uint8_t *c, unsigned off, uint32_t v) { *(volatile uint32_t *)(c + off) = v; }
+static int ctu_open_direct(struct ctu_dev *d)
+{
+    volatile uint8_t *ecam = mmap_device_memory(NULL, 0x100000, PROT_READ | PROT_WRITE | PROT_NOCACHE, 0, PH_ECAM_BASE);
+    if (ecam == MAP_FAILED) { perror("ctu: mmap ECAM"); return -1; }
+    int dev = -1;
+    for (int i = 0; i < 32; i++)
+        if (cfg_rd32(ecam + ((unsigned)i << 15), 0) == (((uint32_t)CTU_PCI_DID << 16) | CTU_PCI_VID)) { dev = i; break; }
+    if (dev < 0) { fprintf(stderr, "ctu: device %04x:%04x not found (ECAM scan)\n", CTU_PCI_VID, CTU_PCI_DID); goto fail; }
+    volatile uint8_t *cfg = ecam + ((unsigned)dev << 15);
+    int lk = open("/dev/shmem/.ph-pci.lock", O_CREAT | O_RDWR, 0600);
+    if (lk >= 0) flock(lk, LOCK_EX);
+    if ((cfg_rd32(cfg, 0x04) & 2u) == 0) {      /* memory decoding off: not set up yet */
+        for (unsigned bar = 0; bar < 6; bar++) {
+            unsigned off = 0x10 + 4 * bar;
+            uint32_t old = cfg_rd32(cfg, off);
+            if (old & 1u) continue;             /* I/O BAR: not used on this board */
+            cfg_wr32(cfg, off, 0xffffffffu);
+            uint32_t m = cfg_rd32(cfg, off) & ~0xfu;
+            int is64 = ((old & 6u) == 4u);
+            if (m == 0) { cfg_wr32(cfg, off, 0); if (is64) bar++; continue; }
+            uint32_t size = ~m + 1u;            /* 32-bit sizing; BARs here are small */
+            uint64_t addr = PH_MMIO_BASE + (uint64_t)dev * 0x1000000ull + (uint64_t)bar * 0x400000ull;
+            if (size > 0x400000u) { fprintf(stderr, "ctu: BAR%u too large (0x%x)\n", bar, size); }
+            cfg_wr32(cfg, off, (uint32_t)addr);
+            if (is64) { cfg_wr32(cfg, off + 4, 0); bar++; }
+        }
+        cfg_wr32(cfg, 0x04, (cfg_rd32(cfg, 0x04) & 0xffffu) | 0x6u);   /* MEM + bus master */
+    }
+    if (lk >= 0) { flock(lk, LOCK_UN); close(lk); }
+    uint32_t b1 = cfg_rd32(cfg, 0x10 + 4 * CTU_CORE_BAR) & ~0xfu;
+    unsigned pin = (cfg_rd32(cfg, 0x3c) >> 8) & 0xffu;
+    d->irq = pin ? (int)(32 + 3 + ((unsigned)dev + pin - 1) % 4) : -1;
+    d->bar1_size = (uint64_t)CTU_MAX_CORES * CTU_CORE_STRIDE;
+    d->bar1_phys = b1;
+    void *p = mmap_device_memory(NULL, d->bar1_size, PROT_READ | PROT_WRITE | PROT_NOCACHE, 0, b1);
+    munmap_device_memory((void *)ecam, 0x100000);
+    ecam = MAP_FAILED;
+    if (p == MAP_FAILED) { perror("ctu: mmap BAR1"); return -1; }
+    d->bar1 = p;
+    for (unsigned c = 0; c < CTU_MAX_CORES && (c + 1) * CTU_CORE_STRIDE <= d->bar1_size; c++) {
+        volatile uint8_t *core = d->bar1 + c * CTU_CORE_STRIDE;
+        if ((ctu_rd(core, CTU_DEVICE_ID) & 0xFFFF) != CTU_ID_MAGIC) break;
+        d->core[d->ncores++] = core;
+    }
+    if (d->ncores > 0) return 0;
+    fprintf(stderr, "ctu: no CTU CAN FD core answered in BAR1\n");
+    ctu_close(d);
+    return -1;
+fail:
+    if (ecam != MAP_FAILED) munmap_device_memory((void *)ecam, 0x100000);
+    return -1;
+}
+#endif
 int ctu_open(struct ctu_dev *d) { return ctu_open_flags(d, pci_attachFlags_e_OWNER); }
 
 int ctu_open_flags(struct ctu_dev *d, int attach_flags)
 {
     memset(d, 0, sizeof(*d));
     d->irq = -1;
-
+#ifdef PH_PCI_DIRECT
+    (void)attach_flags;
+    return ctu_open_direct(d);
+#endif
     pci_bdf_t bdf = pci_device_find(0, CTU_PCI_VID, CTU_PCI_DID, PCI_CCODE_ANY);
     if (bdf == PCI_BDF_NONE) { fprintf(stderr, "ctu: device %04x:%04x not found\n", CTU_PCI_VID, CTU_PCI_DID); return -1; }
 

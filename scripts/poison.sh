@@ -22,7 +22,7 @@ step(){ echo; echo "=== [$(date '+%F %T')] $*"; }
 step "log $LOG  target $V"
 step "build"; source "$QNX_SDP/qnxsdp-env.sh" >/dev/null && make -C "$ROOT" >/dev/null || { echo "FAIL: build"; exit 1; }
 vm "mkdir -p /tmp/stage"
-scp -q -o BatchMode=yes "$ROOT"/build/x86_64/{phoenix-fe,phoenix-be,phoenix-sup} "$QNX_SDP"/target/qnx/x86_64/bin/canctl "$V:/tmp/stage/" || { echo "FAIL: copy"; exit 1; }
+scp -q -o BatchMode=yes "$ROOT"/build/$ARCH/{phoenix-fe,phoenix-be,phoenix-sup} "$QNX_SDP"/target/qnx/$ARCH/bin/canctl "$V:/tmp/stage/" || { echo "FAIL: copy"; exit 1; }
 vm "cd /tmp/stage && for f in *; do mv -f \$f /tmp/\$f; done"
 stop_all(){ vm "sudo slay -f -9 phoenix-sup phoenix-be phoenix-fe >/dev/null 2>&1; true"; sleep 0.5; }
 # start <guard n> <sup max restarts> [extra env]: unit 0 poisoned, unit 1 normal

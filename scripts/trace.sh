@@ -46,7 +46,7 @@ command -v traceprinter >/dev/null || { echo "FAIL: traceprinter not found in th
 . "$ROOT/scripts/sup-lib.sh"
 step "copy to the VM"
 vm "mkdir -p /tmp/stage"
-scp -q -o BatchMode=yes "$ROOT"/build/x86_64/{phoenix-fe,phoenix-be,phoenix-harness,phx-hog} "$V:/tmp/stage/" || { echo "FAIL: copy"; exit 1; }
+scp -q -o BatchMode=yes "$ROOT"/build/$ARCH/{phoenix-fe,phoenix-be,phoenix-harness,phx-hog} "$V:/tmp/stage/" || { echo "FAIL: copy"; exit 1; }
 sup_copy || { echo "FAIL: copy supervisor"; exit 1; }
 sed '/stype/d' "$ROOT/config/phoenix.plms" > "$ROOT/logs/phoenix-trace.plms"
 sed -e '/stype/d' -e 's/args = "-u0 -c0"/args = "-u0 -c0 -P 20"/' "$ROOT/config/phoenix.plms" > "$ROOT/logs/phoenix-fifo.plms"

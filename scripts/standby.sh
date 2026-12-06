@@ -22,7 +22,7 @@ LOG="$ROOT/logs/standby-$(date +%Y%m%d-%H%M%S).log"; exec > >(tee -a "$LOG") 2>&
 KILLS="${KILLS:-40}"; EVERY=900; WARM=1000
 N=$(( (WARM + KILLS * EVERY + 2000) / 10 ))
 ARGS="-n $N -r 100 -K $EVERY -W $WARM -D 20 -k $KILLS"
-SDP_BIN="$QNX_SDP/target/qnx/x86_64/usr/sbin"; SDP_LIB="$QNX_SDP/target/qnx/x86_64/usr/lib"
+SDP_BIN="$QNX_SDP/target/qnx/$ARCH/usr/sbin"; SDP_LIB="$QNX_SDP/target/qnx/$ARCH/usr/lib"
 step(){ echo; echo "=== [$(date '+%F %T')] $*"; }
 vm(){ ssh -o BatchMode=yes "$V" "$@" 2>&1 | grep -v -i 'zoxide\|configuration issue\|filing an issue\|_ZO_DOCTOR\|github.com/ajeet'; }
 FAILS=0
@@ -31,7 +31,7 @@ step "log $LOG  target $V  $N setpoints each way every 10 ms, $KILLS kills every
 step "build"; source "$QNX_SDP/qnxsdp-env.sh" >/dev/null && make -C "$ROOT" >/dev/null || { echo "FAIL: build"; exit 1; }
 stop_all(){ vm "sudo slay -f -9 plms phoenix-harness phoenix-be phoenix-fe >/dev/null 2>&1; sleep 0.5; sudo rm -f /tmp/be0.log /tmp/be1.log; true"; }
 step "copy"; stop_all; vm "mkdir -p /tmp/stage"
-scp -q -o BatchMode=yes "$ROOT"/build/x86_64/{phoenix-fe,phoenix-be,phoenix-harness} "$SDP_BIN"/{plms,plmsctrl} "$SDP_LIB/libplms.so.1" "$ROOT"/config/{phoenix,phoenix-standby}.plms "$V:/tmp/stage/" || { echo "FAIL: copy"; exit 1; }
+scp -q -o BatchMode=yes "$ROOT"/build/$ARCH/{phoenix-fe,phoenix-be,phoenix-harness} "$SDP_BIN"/{plms,plmsctrl} "$SDP_LIB/libplms.so.1" "$ROOT"/config/{phoenix,phoenix-standby}.plms "$V:/tmp/stage/" || { echo "FAIL: copy"; exit 1; }
 vm "cd /tmp/stage && for f in *; do mv -f \$f /tmp/\$f; done"
 start(){   # $1 = plms arguments
     vm "cd /tmp; sudo sh -c './phoenix-fe -c -u0 >/tmp/fe.log 2>&1 &' </dev/null; sleep 0.5; sudo sh -c './plms -v -m 10 $1 >/tmp/plms.log 2>&1 &' </dev/null >/dev/null 2>&1"; sleep 1.5

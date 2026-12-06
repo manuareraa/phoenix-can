@@ -9,7 +9,7 @@ vm(){ ssh -o BatchMode=yes "$V" "$@" 2>&1 | grep -v -i 'zoxide\|configuration is
 step(){ echo "=== [$(date '+%F %T')] $*"; }
 step "log $LOG"
 source "$QNX_SDP/qnxsdp-env.sh" >/dev/null && make -C "$ROOT" >/dev/null || exit 1
-scp -q "$ROOT"/build/x86_64/{phoenix-fe,phoenix-be,phoenix-sup} "$QNX_SDP"/target/qnx/x86_64/bin/canctl "$V:/tmp/stage/" && vm "cd /tmp/stage && for f in *; do mv -f \$f /tmp/\$f; done"
+scp -q "$ROOT"/build/$ARCH/{phoenix-fe,phoenix-be,phoenix-sup} "$QNX_SDP"/target/qnx/$ARCH/bin/canctl "$V:/tmp/stage/" && vm "cd /tmp/stage && for f in *; do mv -f \$f /tmp/\$f; done"
 vm "sudo slay -f -9 phoenix-harness phoenix-sup phoenix-be phoenix-fe ctucan-mono >/dev/null 2>&1; true"; sleep 0.5
 step "start two stacks"
 vm "cd /tmp; sudo sh -c './phoenix-fe -c -u0 >/tmp/fe0.log 2>&1 & ./phoenix-fe -c -u1 >/tmp/fe1.log 2>&1 &'; sleep 0.5; sudo sh -c './phoenix-sup -- /tmp/phoenix-be -u0 -c0 >/tmp/be0.log 2>&1 & ./phoenix-sup -- /tmp/phoenix-be -u1 -c1 >/tmp/be1.log 2>&1 &'; sleep 1; ls -l /dev/can0 /dev/can1"

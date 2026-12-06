@@ -15,7 +15,7 @@ step(){ echo "=== [$(date '+%F %T')] $*"; }
 vm(){ ssh -o BatchMode=yes "$V" "$@"; }
 step "log: $LOG  vm: ${VM_IP:-?}  harness args: $ARGS"
 step "build"; source "$QNX_SDP/qnxsdp-env.sh" >/dev/null && make -C "$ROOT" >/dev/null || exit 1
-BE="$ROOT/build/x86_64/phoenix-be"
+BE="$ROOT/build/$ARCH/phoenix-be"
 if [ "${MUTANT:-0}" = 1 ]; then   # negative control: same tests against a back end with recovery compiled out
     step "MUTANT build: recovery disabled (these runs are expected to FAIL)"
     make -C "$ROOT" OUT=build/mutant EXTRA=-DPH_MUTANT_NO_RECOVERY build/mutant/phoenix-be >/dev/null || exit 1
@@ -24,7 +24,7 @@ fi
 stop_all(){ vm "cd /tmp; if [ -e /proc/ham/.info ]; then sudo ./phoenix-ham -d mono; sudo ./phoenix-ham -d phoenix-be; fi >/dev/null 2>&1; sudo slay -f -9 phoenix-harness phoenix-sup phoenix-be phoenix-fe ctucan-mono >/dev/null 2>&1; sleep 0.5; true"; }
 step "stop old copies, copy binaries"; stop_all
 vm "mkdir -p /tmp/stage" || exit 1
-scp -q -o BatchMode=yes "$ROOT"/build/x86_64/{phoenix-fe,phoenix-sup,phoenix-harness} "$BE" "$V:/tmp/stage/" || { echo "FAIL: copy"; exit 1; }
+scp -q -o BatchMode=yes "$ROOT"/build/$ARCH/{phoenix-fe,phoenix-sup,phoenix-harness} "$BE" "$V:/tmp/stage/" || { echo "FAIL: copy"; exit 1; }
 vm "cd /tmp/stage && for f in *; do mv -f \$f /tmp/\$f; done" || { echo "FAIL: install"; exit 1; }
 
 # point:n  (n = passes between crashes; RX word points count words, the rest count frames)

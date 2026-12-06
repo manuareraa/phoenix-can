@@ -38,12 +38,12 @@ make -C "$ROOT" OUT=build/bad2 EXTRA=-DPH_TEST_PAD=64     build/bad2/phoenix-be 
 cp "$ROOT/build/bad2/phoenix-be" "$ROOT/build/bad2/phoenix-be.bad2"
 cp "$ROOT/build/v2/phoenix-be"  "$ROOT/build/v2/phoenix-be.v2"
 cp "$ROOT/build/bad/phoenix-be" "$ROOT/build/bad/phoenix-be.bad"
-cp "$ROOT/build/x86_64/phoenix-be" "$ROOT/build/x86_64/phoenix-be.v1"
+cp "$ROOT/build/$ARCH/phoenix-be" "$ROOT/build/$ARCH/phoenix-be.v1"
 
 . "$ROOT/scripts/sup-lib.sh"   # sup_copy, sup_stop, sup_start_be (SUP=plms|sup)
 step "copy to the VM"
 vm "mkdir -p /tmp/stage"
-scp -q -o BatchMode=yes "$ROOT"/build/x86_64/{phoenix-fe,phoenix-be,phoenix-be.v1,phoenix-sup,phoenix-harness} \
+scp -q -o BatchMode=yes "$ROOT"/build/$ARCH/{phoenix-fe,phoenix-be,phoenix-be.v1,phoenix-sup,phoenix-harness} \
     "$ROOT/build/v2/phoenix-be.v2" "$ROOT/build/bad/phoenix-be.bad" "$ROOT/build/bad2/phoenix-be.bad2" "$V:/tmp/stage/" || { echo "FAIL: copy"; exit 1; }
 sup_copy || { echo "FAIL: copy supervisor"; exit 1; }
 sup_stop
