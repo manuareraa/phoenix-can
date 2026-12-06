@@ -72,3 +72,16 @@ shows each of these edits; no number, check or result line was touched.
 |---|---|---|
 | `baseline-20runs-20261206.md` | summary table: five conventional setups (QPLMS restart, noreset, both with tight reopen, HAM) against Phoenix, 20 runs each; no conventional setup reached 0 lost both ways, Phoenix 20 of 20 | this page |
 | `baseline-20/compare-20261206-*.log` (20), `baseline-20/baseline-20-20261206-075519.{log,runs,md}` | raw logs of those 20 runs | the summary above |
+
+## Driver gaps verification (2026-12-06, commit 387edf6)
+
+Directory `driver-gaps-20261206/` holds the logs of the verification after the CTU back end gaps
+(layout v10). Build-host folder names were replaced by `~`; nothing else was edited. The raw
+kernel trace dumps (`trace-*-idle|loaded.kev|.txt`, 160 MB) were left out; the trace suite log is kept.
+
+| log | what |
+|---|---|
+| `all-tests-20261206-083608.log` and the per-suite logs from the same window | all-tests.sh, final run: 18 of 18 suites pass |
+| `all-tests-20261206-082416.log` | first all-tests run on the same code: the fuzz suite failed (a random MFILTER left set by phoenix-fuzz filtered later clients); fixed in 387edf6, kept so the failure is visible |
+| `sja1000-20261206-084719.log` | sja1000.sh: PASS |
+| `driver-gaps-20261206-085112.log` | driver-gaps.sh: 37 checks, 0 failed |

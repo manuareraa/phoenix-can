@@ -1,0 +1,283 @@
+=== [2026-12-06 08:41:05] log ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/driver-gaps/logs/canctl-20261206-084105.log
+=== [2026-12-06 08:41:06] start two stacks
+/dev/can0:
+total 0
+crw-rw----  1 root root 0,   1 2026-12-06 08:41 rx0
+crw-rw----  1 root root 0,   1 2026-12-06 08:41 tx0
+
+/dev/can1:
+total 0
+crw-rw----  1 root root 0,   1 2026-12-06 08:41 rx0
+crw-rw----  1 root root 0,   1 2026-12-06 08:41 tx0
+=== [2026-12-06 08:41:08] device permissions: /dev/can0/tx0 is 0660 (phoenix-fe -m), so a non-root user must be refused
+total 0
+crw-rw----  1 root root 0,   1 2026-12-06 08:41 rx0
+crw-rw----  1 root root 0,   1 2026-12-06 08:41 tx0
+open of /dev/can0/rx0 failed 
+nonroot_rc=1
+=== [2026-12-06 08:41:08] RESULT canctl-test permissions: PASS: mode 0660, non-root write refused
+=== [2026-12-06 08:41:08] canctl help
+Utility to send devctl's to a CAN device
+usage: /tmp/canctl -u#[,rx#][,tx#] [options]
+
+Options:
+-b                     use blocking IO calls
+-c freq,brp,t1,t2,sjw  set reference clock frequency in Hz and bit timings
+-d                     print debug info (for specified device or all)
+-e                     print error info
+-f 0x########          set message filter
+-F                     get message filter
+-h                     print use message
+-i                     get device info
+-m 0x########          set message ID
+-M                     get message ID
+-n                     use non-blocking IO calls
+-p 0x########          set tx message priority
+-P                     get tx message priority
+-r                     read extended CAN message
+-R delay_ms            read extended CAN messages continuously, with delay in ms between each read
+-s                     get device statistics
+-t 0x########          set timestamp
+-T                     get timestamp
+-u #[,rx#][,tx#]       CAN device to operate on (default /dev/can1/rx0)
+-w 0x<mid>,<mid_type=std(0)/ext(1)>,<data_str>  write CAN message (in string format for test purpose)
+-y 0x<mid>,<mid_type=std(0)/ext(1)>,<data_str>  write CAN message in raw mode (in string format for test purpose)
+
+=== [2026-12-06 08:41:08] info / stats / message ID
+Message queue size: 4096
+Wait queue size:    64
+Mode:               IO
+Bitrate:            0 Baud
+Bitrate prescaler:  0
+Sync jump width:    0
+Time segment 1:     0
+Time segment 2:     0
+TX mailboxes:       1
+RX mailboxes:       1
+Loopback:           NONE
+Autobus:            ON
+Silent mode:        OFF
+Message queue size: 4096
+Wait queue size:    64
+Mode:               IO
+Bitrate:            0 Baud
+Bitrate prescaler:  0
+Sync jump width:    0
+Time segment 1:     0
+Time segment 2:     0
+TX mailboxes:       1
+RX mailboxes:       1
+Loopback:           NONE
+Autobus:            ON
+Silent mode:        OFF
+GET_MID = 0x0
+GET_MID from a new canctl (must be 0x48C0000, standard 0x123 in bits 18-28):
+GET_MID = 0x48C0000
+Transmitted frames:    0
+Received frames:       0
+Missing ACK:           0
+Total frame errors:    0
+Stuff errors:          0
+Form errors:           0
+Dominant bit recessiv: 0
+Recessiv bit dominant: 0
+Parity errors:         0
+CRC errors:            0
+RX FIFO overflow:      0
+RX queue overflow:     0
+Error warning state #: 0
+Error passive state #: 0
+Bus off state #:       0
+Bus idle state #:      0
+Power down #:          0
+Wake up #:             0
+RX interrupts #:       0
+TX interrupts #:       0
+Total interrupts #:    0
+=== [2026-12-06 08:41:09] write on unit 0 (WRITE_CANMSG_EXT), read on unit 1
+mid = 0x123
+dat = hello
+dat len = 6
+mid type = standard
+WRITE_CANMSG_EXT: OK
+mid = 0x1ABCDEF
+dat = ext29
+dat len = 6
+mid type = extended
+WRITE_CANMSG_EXT: OK
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x312677ED
+   dat len = 6
+   dat =  68 65 6c 6c 6f 00
+          hello.
+READ_CANMSG_EXT 1:
+   mid = 0x1ABCDEF
+   timestamp = 0x3126C977
+   dat len = 6
+   dat =  65 78 74 32 39 00
+          ext29.
+=== [2026-12-06 08:41:09] raw write on unit 1 (TX_FRAME_RAW), read on unit 0
+mid = 0x7FF
+dat = raw01
+dat len = 6
+mid type = standard
+TX_FRAME_RAW: OK
+READ_CANMSG_EXT 1:
+   mid = 0x7FF
+   timestamp = 0x312CED2A
+   dat len = 6
+   dat =  72 61 77 30 31 00
+          raw01.
+=== [2026-12-06 08:41:09] kill -9 the unit-0 back end between a write and the read; canctl must still work
+mid = 0x111
+dat = before
+dat len = 7
+mid type = standard
+WRITE_CANMSG_EXT: OK
+mid = 0x222
+dat = during
+dat len = 7
+mid type = standard
+WRITE_CANMSG_EXT: OK
+READ_CANMSG_EXT 1:
+   mid = 0x111
+   timestamp = 0x31357088
+   dat len = 7
+   dat =  62 65 66 6f 72 65 00
+          before.
+READ_CANMSG_EXT 1:
+   mid = 0x222
+   timestamp = 0x3135C70B
+   dat len = 7
+   dat =  64 75 72 69 6e 67 00
+          during.
+mid = 0x333
+dat = after
+dat len = 6
+mid type = standard
+WRITE_CANMSG_EXT: OK
+READ_CANMSG_EXT 1:
+   mid = 0x333
+   timestamp = 0x3139B75B
+   dat len = 6
+   dat =  61 66 74 65 72 00
+          after.
+=== [2026-12-06 08:41:10] empty queue: a nonblocking read must print nothing (no stale or repeated frame)
+exit=0
+=== [2026-12-06 08:41:10] front-end restart: frames queued for nobody, and the mailbox ID, must survive kill -9 of phoenix-fe
+mid = 0x101
+dat = q1
+dat len = 3
+mid type = standard
+WRITE_CANMSG_EXT: OK
+mid = 0x102
+dat = q2
+dat len = 3
+mid type = standard
+WRITE_CANMSG_EXT: OK
+mid = 0x103
+dat = q3
+dat len = 3
+mid type = standard
+WRITE_CANMSG_EXT: OK
+front end down:
+ls: /dev/can0: No such file or directory
+mid = 0x104
+dat = q4_while_fe_down
+dat len = 17
+mid type = standard
+WRITE_CANMSG_EXT: OK
+phoenix-fe: reusing /phoenix-can0 (front-end restart)
+phoenix-fe[1281916965] gen 2: serving /dev/can0/rx0 and /dev/can0/tx0 (3 frame(s) queued)
+GET_MID after restart (must be 0x2220000):
+GET_MID = 0x2220000
+reads (must be q1 q2 q3 q4_while_fe_down, then nothing):
+READ_CANMSG_EXT 1:
+   mid = 0x101
+   timestamp = 0x315A59D5
+   dat len = 3
+   dat =  71 31 00
+          q1.
+READ_CANMSG_EXT 1:
+   mid = 0x102
+   timestamp = 0x315AAA08
+   dat len = 3
+   dat =  71 32 00
+          q2.
+READ_CANMSG_EXT 1:
+   mid = 0x103
+   timestamp = 0x315AF111
+   dat len = 3
+   dat =  71 33 00
+          q3.
+READ_CANMSG_EXT 1:
+   mid = 0x104
+   timestamp = 0x315B42CB
+   dat len = 20
+   dat =  71 34 5f 77 68 69 6c 65
+          5f 66 65 5f 64 6f 77 6e
+          00 00 00 00
+          q4_while_fe_down....
+Message queue size: 4096
+Wait queue size:    64
+Mode:               IO
+Bitrate:            0 Baud
+Bitrate prescaler:  0
+Sync jump width:    0
+Time segment 1:     0
+Time segment 2:     0
+TX mailboxes:       1
+RX mailboxes:       1
+Loopback:           NONE
+Autobus:            ON
+Silent mode:        OFF
+=== [2026-12-06 08:41:12] back-end logs
+phoenix-be[1280995357] gen 1: bit timing written but unverifiable (core reads back 0): BTR 0x00000000 BTR_FD 0x00000000 = 0 / 0 bit/s at 80000000 Hz (nominal: prescaler 0, TSEG1 0, TSEG2 0, SJW 0)
+phoenix-be[1280995357] gen 1: fault confinement: integrating -> error-active (REC 0 TEC 0)
+phoenix-be[1280995357] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.154 ms): ThreadCtl(IO) now refused
+phoenix-be[1280995357] gen 1: serving, software v1 (recovery took 0.672 ms; started t=103901845.367 ms, serving t=103901846.039 ms)
+phoenix-sup: pid 1280995357 died (signal 9) at 103904451.087 ms; restarting
+phoenix-sup: started /tmp/phoenix-be pid 1281527837 (start 1)
+phoenix-be[1281527837] gen 1: QPLMS watchdog: NOT connected (No such file or directory): no hang detection (normal when not run by plms)
+phoenix-be[1281527837] gen 2: core already enabled: recovering without reset (FIFO holds 0 frame(s))
+phoenix-be[1281527837] gen 2: bit timing written but unverifiable (core reads back 0): BTR 0x00000000 BTR_FD 0x00000000 = 0 / 0 bit/s at 80000000 Hz (nominal: prescaler 0, TSEG1 0, TSEG2 0, SJW 0)
+phoenix-be[1281527837] gen 2: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.112 ms): ThreadCtl(IO) now refused
+phoenix-be[1281527837] gen 2: serving, software v1 (recovery took 0.596 ms; started t=103904457.060 ms, serving t=103904457.656 ms)
+phoenix-sup: started /tmp/phoenix-be pid 1281003556 (start 0)
+phoenix-be[1281003556] gen 0: QPLMS watchdog: NOT connected (No such file or directory): no hang detection (normal when not run by plms)
+phoenix-be[1281003556] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[1281003556] gen 1: bit timing: the core reads back 0 for BTR/BTR_FD (registers not implemented, as in QEMU): cannot verify
+phoenix-be[1281003556] gen 1: core reset and enabled (RX buffer 2048 words)
+phoenix-be[1281003556] gen 1: bit timing written but unverifiable (core reads back 0): BTR 0x00000000 BTR_FD 0x00000000 = 0 / 0 bit/s at 80000000 Hz (nominal: prescaler 0, TSEG1 0, TSEG2 0, SJW 0)
+phoenix-be[1281003556] gen 1: fault confinement: integrating -> error-active (REC 0 TEC 0)
+phoenix-be[1281003556] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.140 ms): ThreadCtl(IO) now refused
+phoenix-be[1281003556] gen 1: serving, software v1 (recovery took 0.565 ms; started t=103901847.157 ms, serving t=103901847.721 ms)
+=== [2026-12-06 08:41:13] stats after
+Transmitted frames:    3
+Received frames:       7
+Missing ACK:           0
+Total frame errors:    0
+Stuff errors:          0
+Form errors:           0
+Dominant bit recessiv: 0
+Recessiv bit dominant: 0
+Parity errors:         0
+CRC errors:            0
+RX FIFO overflow:      0
+RX queue overflow:     0
+Error warning state #: 0
+Error passive state #: 0
+Bus off state #:       0
+Bus idle state #:      0
+Power down #:          0
+Wake up #:             0
+RX interrupts #:       10
+TX interrupts #:       0
+Total interrupts #:    10
+ERROR drvr1 = 0x2
+ERROR drvr2 = 0x0
+ERROR drvr3 = 0x0
+ERROR drvr4 = 0x0
+=== [2026-12-06 08:41:13] RESULT canctl-test: GET_MID 1 match(es); reads after the front-end restart: 4 (0x101 0x102 0x103 0x104 )
+=== [2026-12-06 08:41:13] RESULT canctl-test back-end kill: frames read across the kill: 0x111 0x222 0x333 (must be 0x111 0x222 0x333)

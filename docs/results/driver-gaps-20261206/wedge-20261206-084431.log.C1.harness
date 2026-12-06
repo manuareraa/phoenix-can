@@ -1,0 +1,21 @@
+phoenix-harness: mode phoenix, 12000 frames each way at 500/s (FD 64 bytes), 0 kills every 800 ms after 500 ms, client reopen pause 500 us
+note: client TX did not finish (driver did not come back); counted as lost
+kills delivered: 0
+run ids 0x16f/0x26f; stale frames from earlier runs ignored: rx 0, tx 0
+peer: sent 12000 of 12000 RX-test frames; peer RX overruns 0
+frontend: generation 1, queue overflows 0
+backend: restarts during run 8, generation 9, rx_lost 0, rx_resumed 0, tx_recovered_tok 0, tx_resent 3, overruns 0, core_resets 4, last recovery 0.485 ms
+guard: crash-loop drops rx 0 tx 0, fifo flushes 0
+standby: takeovers during run 0 (restarts served by an already-running hot standby)
+RESULT rx mode=phoenix sent=12000 delivered=12000 lost=0 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+RESULT tx mode=phoenix sent=12000 delivered=9 lost=11991 duplicated=0 corrupt=0 client_errors=0 gap_max_ms=0.00 gap_mean_ms=0.00 unknown=0
+LATENCY rx normal n=12000 min_us=462.1 p50_us=697.3 p99_us=1007.1 p999_us=7869.7 max_us=15578.8 mean_us=735.7 sd_us=450.3
+LATENCY tx normal n=9 min_us=2450949.9 p50_us=4915486.1 p99_us=7380015.0 p999_us=7380015.0 max_us=7381673.2 mean_us=4915855.6 sd_us=1643017.9
+E2E rx max_delta=2 checked=12000 ok=12000 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+E2E tx max_delta=2 checked=9 ok=9 ok_some_lost=0 wrong_sequence=0 repeated=0 integrity_fail=0 faults=0 faults_per_kill=0.00
+ONTIME rx deadline_ms=10 sent=12000 on_time=11994 late=6 lost=0 on_time_pct=99.950
+ONTIME tx deadline_ms=10 sent=12000 on_time=0 late=9 lost=11991 on_time_pct=0.000
+ACTUATOR rx period_ms=2.00 fresh=12000 max_fresh_gap_ms=16.92 trips t15=1 t20=0 t25=0 t30=0 t40=0 t50=0 t100=0 kills=0
+ACTGAP rx gap_ms=16.92 from_seq=8034 to_seq=8035 at_ms=16068.67 since_kill_ms=-1.00 rel_ms=1.34 wr_ms=-1.00
+ACTUATOR tx period_ms=2.00 fresh=9 max_fresh_gap_ms=2471.70 trips t15=2 t20=2 t25=2 t30=2 t40=2 t50=2 t100=2 kills=0
+ACTGAP tx gap_ms=2471.70 from_seq=6 to_seq=7 at_ms=4923.97 since_kill_ms=-1.00 rel_ms=-4909.97 wr_ms=-4909.09
