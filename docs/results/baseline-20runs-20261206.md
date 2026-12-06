@@ -57,5 +57,5 @@ Duplicated frames over all runs: 0 in every setup. Unknown ("garbage") frames su
 - Medians over 20 runs are quoted with ranges; no significance test was done.
 - There is no HAM + no-reset setup; HAM made no difference with reset, so we did not add it.
 - The no-reset setups do not flush the RX FIFO at start; a careful driver would, which would trade the garbage frames for more lost ones. Not traced.
-- The outage clock starts at the kill command, before the kernel has torn the process down (restart-fast's TX outage median is 0.14 ms). This applies to every setup the same way.
+- The outage clock starts at the kill command, before the kernel has torn the process down [I]. This applies to every setup the same way.
 - The `.runs` file lists the log paths in the worktree the loop ran in (`driver-gaps-base/logs`); the committed copies are the same files in `baseline-20/`.
