@@ -1029,3 +1029,107 @@ suite on the VM. Full details, every mutant and every log: [ai/README.md](../ai/
   is first or new as an idea: restartable drivers go back to MINIX 3, Nooks/shadow drivers
   and others; what Phoenix adds is doing it for a QNX CAN FD driver while keeping the
   controller's own state, measured frame by frame.
+
+## Controller gaps: bit timing, fault confinement, RX filter, timestamp
+
+Added 2026-12-06 (branch `driver-gaps`, shared-memory layout **v10**; script `scripts/driver-gaps.sh`, log
+`docs/results/driver-gaps-*.log`). The back end used to leave four things of a CAN driver out because QEMU does not need them.
+This section says what each now does, how it was tested, and, as plainly, what QEMU cannot show. Labels: [V] verified
+by a run or a read of the datasheet (CTU CAN FD IP core datasheet v2.7), [I] inference, not checked.
+
+**What QEMU 8.2.2's CTU model does (probed on the VM with `ctucan-reg`)** [V]: BTR and BTR_FD read back 0 after a write;
+FAULT_STATE, EWL/ERP, REC/TEC and the error counters stay 0, `MODE.TSTM` plus `CTR_PRES` change nothing, so no bus-off
+can be forced; the RX timestamp is non-zero and advances at 80 MHz (frames 2 s apart gave deltas of 2.17 s when read
+as 80 MHz ticks). Everything below that touches timing or fault registers is therefore tested up to the register
+write and with a fake, not against a controller that behaves like the silicon.
+
+### Bit timing (`include/ctucan_timing.h`, `src/ctucan_timing.c`)
+
+- `phoenix-be` and `ctucan-mono` take `-b nominal_bps` (default 500000), `-d data_bps` (default 2000000, 0 = same as nominal),
+  `-k clock_hz` (default 80000000, the integrator's choice; the CTU core is an IP block with no fixed clock) and
+  `-T timebase_hz` (rate of the RX timestamp counter, default = `-k`).
+- BTR is PROP [6:0], PH1 [12:7], PH2 [18:13], BRP [26:19], SJW [31:27]; BTR_FD is the same with 6/5/5-bit segments (datasheet
+  section 2.8, table 1.1) [V]. The calculation takes the smallest prescaler (finest time quantum) that divides the clock to the rate exactly with a
+  legal number of time quanta, splits the bit at a sample point of 80 % (nominal) or 75 % (data), and sets SJW to a tenth of
+  the bit time, at least 1 and at most PH1, PH2 and 31. Rates are never rounded: if no prescaler 1..255 divides the clock to
+  the rate exactly with a legal bit time, the start is refused (exit 2, reason on stderr), as are zero values, nominal
+  above 1 Mbit/s, data above 8 Mbit/s, data below nominal.
+- At 80 MHz, 500k/2M the words are BTR `0x800c1fc0` (BRP 1, PROP 64, PH1 63, PH2 32, SJW 16, sample point 80 %) and BTR_FD `0x2009470f`
+  (BRP 1, PROP 15, PH1 14, PH2 10, SJW 4, sample point 75 %). `tools/ctu-timing-test.c` is a host unit test (no QNX): 3059 checks over 324 clock and
+  rate combinations, each accepted pair encoded, decoded, and checked for the exact rate and a sample point within 1.5
+  time quanta of the request; 49 combinations are refused. The datasheet's own 100 MHz, 500k/2M example is one of the cases checked.
+- The words are written only in the start that resets the controller (`SETTINGS.ENA` is 0 there, the only time the core
+  accepts them) and are **not rewritten** when a back end restarts without a reset: the core keeps them. Checked: after
+  `kill -9` of the back end the log says "recovering without reset" and `phoenix-stat -f` shows the same `btr_set` and
+  one controller reset in total [V].
+- After writing, the back end reads the registers back. A mismatch refuses the start. A read-back of 0 in both registers
+  (what QEMU gives) is recorded as `timing_ok=2` "written but unverifiable" and the back end goes on; on a core that
+  implements the registers a wrong read-back is `timing_ok=0` and a refusal. **The read-back path with real registers has
+  never run**: [I] it is simple, but untested. GET_INFO's `bit_rate` and segment fields are computed from the read-back,
+  so on QEMU they show 0 (honest) and `btr_set` / `btr_fd_set` in GET_FAULT show what was written.
+- `CAN_DEVCTL_SET_TIMING` is still not supported: a running controller cannot change BTR (ENA must be 0), and switching
+  rate would be a controller reset, which Phoenix keeps for the escalation ladder. Set the rate at start.
+
+### Fault confinement and bus-off (`phoenix_fault`, `PHOENIX_DEVCTL_GET_FAULT` 0x52)
+
+- The back end samples FAULT_STATE, REC/TEC, ERR_NORM/ERR_FD and EWL at most every 5 ms (and at start) and publishes
+  state (0 error-active, 1 error-passive, 2 bus-off, 3 integrating), the counters, an event sequence number and the age of
+  the last change. GET_STATS fills `error_warning_state_count`, `error_passive_state_count` and `bus_off_state_count`;
+  `phoenix-stat -f` prints it all as one `FAULT` line. HEALTH stays at v2; the existing `CAN_DEVCTL_ERROR` (device-specific
+  `drvr1..4`, already used for the generation and recovery counts) is not changed, so no event is pushed: a client polls
+  `event_seq` [I: the QNX CAN devctl set in `can_dcmd.h` has no asynchronous error notification, none found in it].
+- Bus-off: on the first sample that shows it the back end writes `COMMAND.ERCRST`. That starts the bus-integration
+  (129 x 11 recessive bits) and keeps the RX FIFO and the TX buffers; it does not reset the core, so a recovered bus-off
+  loses no queued frame [datasheet V, behaviour on silicon I]. It is requested once per bus-off, not repeatedly. A restarted
+  back end that finds bus-off again repeats ERCRST once and does not count a second bus-off. After enabling a core the
+  state is "integrating" until the core reports error-active; that is not counted as a bus-off.
+- While the state is bus-off or integrating the TX thread refreshes its stall timer: a frame that cannot go out because
+  the node is off the bus is not a hung controller, so it must not trigger the escalation ladder [I, not tested: needs a
+  controller that holds a frame].
+- **Tested against a fake** (`make` builds `phoenix-be-fakefault`, `-DPH_FAKE_FAULT`): the fault state is read from
+  `/tmp/ph-fake-fault` and every ERCRST appends a line to `/tmp/ph-fake-fault.ercrst`; the test edits the file the way a
+  controller would change state. `scripts/driver-gaps.sh` D1-D4 [V]: error-warning counted once, error-passive counted once
+  and the event number advances, bus-off counted once with one ERCRST, GET_STATS carrying the three counters, back-end
+  `kill -9` during bus-off (state kept, ERCRST repeated, still one bus-off), return to error-active counted as one
+  recovery, data flowing afterwards. This tests our state machine, not the controller.
+- **Not tested at all**: a real bus-off and reintegration, the REC/TEC and counter encodings on silicon, EWL timing,
+  and that ERCRST keeps the TX buffers on a real core. The register positions come from the datasheet; the QEMU model
+  has none of them.
+
+### RX filter: SET_MID and SET_MFILTER
+
+- Software, in the front end (`rx_accept`): a frame is queued if `((id_word ^ MID) & MFILTER) == 0`, where `id_word` is the
+  CTU identifier word (standard IDs in bits 18..28 as GET/SET_MID use them, extended IDs as 29 bits). **MFILTER 0, the
+  default, means no filtering**, so SET_MID alone changes nothing (the `canctl-test` mailbox-ID check depends on it).
+  A refused frame is consumed from the RX ring exactly like a queued one, so exactly-once is unchanged: the filter
+  and the ring tail live in shared memory, so after a front-end kill the same decision is made for the frames not yet queued.
+  The filter bits are in the FE part of the shared memory (`mbox_mfilter`), refused frames are counted in `c_fe_filtered`
+  (not yet shown by a devctl, readable from shared memory).
+- The IDE bit is not part of the mask (the QNX `mid` has none), so a standard filter can match an extended frame whose
+  top 11 bits are equal; test with the 29-bit ID `0x1abcdef` showed it refused by a filter for standard 0x123 [V].
+- Not the controller's hardware filters (FILTER_A/B/C): that would drop frames before the FIFO, which is a smaller
+  load, but a filter change would mean touching registers while the core runs. Chosen for exact semantics and a
+  recovery story that stays the same [decision].
+- Tested (`driver-gaps.sh` C1-C4) [V]: filter 0x1FFC0000 on MID 0x48C0000 delivers only 0x123 of six sent frames; back-end
+  `kill -9` between accepted and refused frames: accepted ones once each in order; front-end `kill -9` with frames pending
+  and arriving while it is down: same; the filter and the ID survive; `-f 0` switches it off.
+
+### RX timestamp
+
+- The back end decodes the controller's 64-bit receive timestamp (words 2 and 3 of the RX frame in the FIFO), carries it
+  through shared memory (`ctu_frame.ts`, layout v10) and the front end converts it to microseconds with the time-base
+  rate (`hw_ts_hz`, `-T`, default the core clock): `ext.timestamp = ts * 10^6 / ts_hz`, truncated to 32 bits (it wraps about
+  every 71.6 minutes). If the controller's timestamp is 0, or the rate is unknown, the front end uses its own
+  CLOCK_MONOTONIC in microseconds at the moment it hands the frame over; the two clocks have no common epoch.
+- QEMU: the timestamp is non-zero and tracks real time as 80 MHz ticks, so the fallback never runs there [V]; the
+  fallback is untested [I]. Which instant of the frame the real core stamps (start or end) is a core setting we do not
+  configure; QEMU gives the time it received the frame [I]. On silicon the time base must be wired and its rate given with `-T`.
+
+### What these changes do not claim
+
+- No test of any of this on a real CTU core or a real bus. Timing registers are only proved to be written with the words
+  the host test checks; QEMU ignores them.
+- Layout version 9 mentions elsewhere in this file (the "Three objects per unit" paragraph near the top, the hot-standby
+  numbers and the live-update layout paragraph) describe the layout at the time of those runs; the layout is now **v10**
+  (flagged here, not edited).
+- `phoenix-be -b/-d/-k` on a unit does not change a running controller; changing the rate means a start that resets it.
