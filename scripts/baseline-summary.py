@@ -19,7 +19,11 @@ for p in paths:
         m = re.match(r"^(RESULT|ONTIME|OUTAGE) setup=(\S+) sup=\S+ (rx|tx) (.*)", line)
         if not m: continue
         # the same lines appear twice (live output + "summary" grep): last write wins per (setup,kind,dir)
-        cur.setdefault(m.group(2), {})[(m.group(1), m.group(3))] = kv(m.group(4))
+        d = kv(m.group(4))
+        # a few lines in the logs are cut short (tee writes racing the summary grep): skip any line lacking its key
+        need = {"RESULT": "client_errors", "ONTIME": "on_time_pct", "OUTAGE": "max"}[m.group(1)]
+        if need not in d or not re.search(r"[\d.]$", m.group(4).strip()): continue
+        cur.setdefault(m.group(2), {})[(m.group(1), m.group(3))] = d
     for s, d in cur.items():
         if ("RESULT", "rx") in d and ("RESULT", "tx") in d:
             runs.setdefault(s, []).append({

@@ -65,3 +65,10 @@ the docs comes from one of them, the doc names the file.
 On 2026-12-05 the build host's local folder names were replaced in every log, and nothing else
 was changed: the checkout path became `<repo>`, and the SDP path became `~/qnx800`. `git log -p`
 shows each of these edits; no number, check or result line was touched.
+
+## Baseline strength, 20 runs (2026-12-06)
+
+| log | what | where cited |
+|---|---|---|
+| `baseline-20runs-20261206.md` | summary table: five conventional setups (QPLMS restart, noreset, both with tight reopen, HAM) against Phoenix, 20 runs each; no conventional setup reached 0 lost both ways, Phoenix 20 of 20 | this page |
+| `baseline-20/compare-20261206-*.log` (20), `baseline-20/baseline-20-20261206-075519.{log,runs,md}` | raw logs of those 20 runs | the summary above |
