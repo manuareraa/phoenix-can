@@ -406,6 +406,7 @@ static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, struct ocb *o)
         g->data_bps = atomic_load(&s->hw_data_bps);
         g->btr = atomic_load(&s->hw_btr);        g->btr_fd = atomic_load(&s->hw_btr_fd);
         g->ts_hz = atomic_load(&s->hw_ts_hz);    g->timing_ok = atomic_load(&s->hw_timing_ok);
+        g->btr_set = atomic_load(&s->hw_btr_set); g->btr_fd_set = atomic_load(&s->hw_btr_fd_set);
         nbytes = sizeof(*g);
         break;
     }

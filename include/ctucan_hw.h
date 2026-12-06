@@ -50,6 +50,8 @@ void ctu_timing_read(volatile uint8_t *core, uint32_t clk_hz, uint32_t *btr, uin
 
 /* Fault confinement as the core reports it (0 error-active, 1 error-passive, 2 bus-off). */
 struct ctu_fault { unsigned state; unsigned rec, tec, err_norm, err_fd; bool ewl; };
+/* Ask a bus-off node to reintegrate (COMMAND.ERCRST: keeps the RX FIFO and the TX buffers; test builds fake it). */
+void ctu_fault_ercrst(volatile uint8_t *core);
 void ctu_fault_read(volatile uint8_t *core, struct ctu_fault *f);
 
 void ctu_enable(volatile uint8_t *core, bool fd);             /* SETTINGS.ENA (+ MODE.FDE) */

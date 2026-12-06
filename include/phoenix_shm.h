@@ -152,7 +152,8 @@ struct ph_shm {
     _Atomic uint32_t hw_btr, hw_btr_fd;             /* BTR and BTR_FD as read back from the core */
     _Atomic uint32_t hw_nom_bps, hw_data_bps;       /* the rates those registers give at hw_clk_hz */
     _Atomic uint32_t hw_brp, hw_sjw, hw_tseg1, hw_tseg2;   /* nominal: prescaler, SJW, PROP+PH1, PH2 (time quanta) */
-    _Atomic uint32_t hw_timing_ok;                  /* 1: the core holds the timing the options asked for */
+    _Atomic uint32_t hw_timing_ok;                  /* 1: read back equals what was written; 2: the core reads back 0 (not implemented, QEMU): unverifiable; 0: mismatch */
+    _Atomic uint32_t hw_btr_set, hw_btr_fd_set;     /* the words the last core reset wrote (kept across a back-end restart; 0 before the first reset) */
     /* Fault confinement (sampled about every 5 ms; docs/DESIGN.md "Controller gaps"). fc_state: 0 error-active,
      * 1 error-passive, 2 bus-off, 3 integrating (just enabled or just told to reintegrate, not yet error-active). */
     _Atomic uint32_t fc_state, fc_rec, fc_tec, fc_err_norm, fc_err_fd, fc_event_seq;

@@ -1,6 +1,6 @@
 /*
  * ctucan-reg: read or write 32-bit registers of one CTU core through the PCI mapping, for tests
- * and bring-up (scripts/driver-gaps.sh). It attaches without OWNER, with MULTI, so it can run next to
+ * and bring-up (scripts/driver-gaps.sh). It attaches with MULTI, so it can run next to
  * a serving back end. It writes whatever it is told: use it on the QEMU test VM.
  *   ctucan-reg [-c core] r <off>            print the register
  *   ctucan-reg [-c core] w <off> <value>    write it (then print it back)

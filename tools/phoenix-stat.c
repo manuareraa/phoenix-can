@@ -110,10 +110,10 @@ int main(int argc, char **argv)
         static const char *const fs[] = { "error-active", "error-passive", "bus-off", "integrating" };
         printf("FAULT unit=%u state=%s rec=%u tec=%u err_norm=%u err_fd=%u event_seq=%u event_age_ms=%llu err_warning=%llu "
                "err_passive=%llu bus_off=%llu bus_off_recovered=%llu clk_hz=%u nom_bps=%u data_bps=%u btr=0x%08x btr_fd=0x%08x "
-               "ts_hz=%u timing_ok=%u\n", unit, g.state < 4 ? fs[g.state] : "?", g.rec, g.tec, g.err_norm, g.err_fd, g.event_seq,
+               "ts_hz=%u timing_ok=%u btr_set=0x%08x btr_fd_set=0x%08x\n", unit, g.state < 4 ? fs[g.state] : "?", g.rec, g.tec, g.err_norm, g.err_fd, g.event_seq,
                (unsigned long long)g.event_age_ms, (unsigned long long)g.err_warning, (unsigned long long)g.err_passive,
                (unsigned long long)g.bus_off, (unsigned long long)g.bus_off_recovered, g.clk_hz, g.nom_bps, g.data_bps,
-               g.btr, g.btr_fd, g.ts_hz, g.timing_ok);
+               g.btr, g.btr_fd, g.ts_hz, g.timing_ok, g.btr_set, g.btr_fd_set);
         return 0;
     }
     if (mode == 'c') {

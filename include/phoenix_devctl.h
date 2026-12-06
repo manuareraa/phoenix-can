@@ -34,7 +34,9 @@ struct phoenix_fault {
     uint32_t pad;
     uint64_t event_age_ms;            /* since the last state change; 0 if none yet */
     uint64_t err_warning, err_passive, bus_off, bus_off_recovered;   /* transitions since the shared memory was made */
-    uint32_t clk_hz, nom_bps, data_bps, btr, btr_fd, ts_hz, timing_ok, pad2;
+    uint32_t clk_hz, nom_bps, data_bps, btr, btr_fd, ts_hz, timing_ok;
+    uint32_t btr_set, btr_fd_set;     /* the BTR/BTR_FD words the last controller reset wrote (the registers may read back 0 on QEMU) */
+    uint32_t pad2;
 };
 
 #define PHOENIX_DEVCTL_GET_HEALTH  __DIOF(_DCMD_MISC, 0x50, struct phoenix_health)

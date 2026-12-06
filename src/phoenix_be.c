@@ -845,7 +845,7 @@ static void fault_poll(struct be *b, int force)
     uint32_t prev = atomic_load(&s->fc_state), cur = f.state;
     int new_off = cur == FC_BUSOFF && prev != FC_INTEGRATING && (prev != FC_BUSOFF || first);
     if (cur == FC_BUSOFF && prev == FC_INTEGRATING) cur = FC_INTEGRATING;
-    if (new_off) ctu_wr(b->core, CTU_COMMAND, CTU_CMD_ERCRST);   /* before the store: see above */
+    if (new_off) ctu_fault_ercrst(b->core);   /* before the store: see above */
     if (cur == prev) return;
     if (new_off && prev == FC_BUSOFF) return;                    /* a restarted back end repeated ERCRST only */
     if (cur == FC_PASSIVE) atomic_fetch_add(&s->c_err_passive, 1);
@@ -964,7 +964,9 @@ int be_run(struct ph_shm *s, const struct be_opts *o)
          * enable. Anything in the FIFO or the TX buffers is gone. */
         if (ctu_reset(b.core) != 0) { fprintf(stderr, "phoenix-be: core reset failed\n"); return 1; }
         int tr = ctu_timing_apply(b.core, &b.tm);        /* ENA is 0 after the reset: the only time BTR can be written */
-        if (tr != 0) { fprintf(stderr, "phoenix-be: bit timing not accepted by the core: %s\n", strerror(-tr)); return 1; }
+        if (tr == -ENOTSUP) logf_(&b, "bit timing: the core reads back 0 for BTR/BTR_FD (registers not implemented, as in QEMU): cannot verify");
+        else if (tr != 0) { fprintf(stderr, "phoenix-be: bit timing not accepted by the core: %s\n", strerror(-tr)); return 1; }
+        atomic_store(&s->hw_btr_set, b.tm.btr); atomic_store(&s->hw_btr_fd_set, b.tm.btr_fd);   /* what this reset wrote; survives a back-end restart */
         ctu_enable(b.core, true);
         atomic_store(&s->fc_state, FC_INTEGRATING);      /* bus-off until 129 x 11 recessive bits have been seen */
         rx_flush_finish(&b, 1);                          /* a flush or reset the last back end died in */
@@ -1009,9 +1011,10 @@ int be_run(struct ph_shm *s, const struct be_opts *o)
         atomic_store(&s->hw_brp, nbt.brp); atomic_store(&s->hw_sjw, nbt.sjw);
         atomic_store(&s->hw_tseg1, nbt.prop + nbt.ph1); atomic_store(&s->hw_tseg2, nbt.ph2);
         int ok = btr == b.tm.btr && (btrfd & ~((1u << 6) | (1u << 12) | (1u << 18))) == (b.tm.btr_fd & ~((1u << 6) | (1u << 12) | (1u << 18)));
+        if (!ok && btr == 0 && btrfd == 0) ok = 2;          /* the core reads back zero: cannot be verified */
         atomic_store(&s->hw_timing_ok, ok);
         logf_(&b, "bit timing %s: BTR 0x%08x BTR_FD 0x%08x = %u / %u bit/s at %u Hz (nominal: prescaler %u, TSEG1 %u, TSEG2 %u, SJW %u)%s",
-              ok ? "set" : "NOT as the options ask (registers cannot change while the core is enabled)", btr, btrfd, nb, db, clk,
+              ok == 1 ? "set" : ok == 2 ? "written but unverifiable (core reads back 0)" : "NOT as the options ask (registers cannot change while the core is enabled)", btr, btrfd, nb, db, clk,
               nbt.brp, nbt.prop + nbt.ph1, nbt.ph2, nbt.sjw, "");
     }
     fault_poll(&b, 1);

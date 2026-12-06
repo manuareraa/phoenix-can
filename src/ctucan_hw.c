@@ -113,8 +113,13 @@ int ctu_timing_apply(volatile uint8_t *core, const struct ctu_timing *t)
     ctu_wr(core, CTU_BTR_FD, t->btr_fd);
     /* BTR is 31 bits wide with no reserved bits; BTR_FD has reserved bits 6, 12 and 18 that read 0 */
     const uint32_t fd_mask = ~((1u << 6) | (1u << 12) | (1u << 18));
-    if (ctu_rd(core, CTU_BTR) != t->btr || (ctu_rd(core, CTU_BTR_FD) & fd_mask) != (t->btr_fd & fd_mask)) return -EIO;
-    return 0;
+    uint32_t a = ctu_rd(core, CTU_BTR), d = ctu_rd(core, CTU_BTR_FD);
+    if (a == t->btr && (d & fd_mask) == (t->btr_fd & fd_mask)) return 0;
+    /* Both registers read back zero although we wrote non-zero words: the core does not implement them (QEMU 8.2.2's
+     * ctucan model: checked on the VM). Not an error we can fix, and not the same as a register that holds a wrong
+     * value; the caller records it and goes on. */
+    if (a == 0 && d == 0) return -ENOTSUP;
+    return -EIO;
 }
 
 void ctu_timing_read(volatile uint8_t *core, uint32_t clk_hz, uint32_t *btr, uint32_t *btr_fd,
@@ -129,8 +134,38 @@ void ctu_timing_read(volatile uint8_t *core, uint32_t clk_hz, uint32_t *btr, uin
     if (data_bps) *data_bps = ctu_bt_rate(clk_hz, &dd);
 }
 
+#ifdef PH_FAKE_FAULT
+/* Test builds only (scripts/driver-gaps.sh): QEMU 8.2.2's CTU model has no fault confinement (FAULT_STATE, REC/TEC
+ * and CTR_PRES read 0 and ignore writes: checked on the VM). So the fault state comes from a text file the test
+ * edits ("state rec tec err_norm err_fd ewl", state 0 active / 1 passive / 2 bus-off), playing the controller,
+ * and every ERCRST the back end issues is appended to FAKE_FILE.ercrst. This tests our state machine, events and
+ * counters; it says nothing about the silicon. */
+#include <stdio.h>
+#define FAKE_FILE "/tmp/ph-fake-fault"
+static void fake_ercrst(void)
+{
+    FILE *f = fopen(FAKE_FILE ".ercrst", "a"); if (f) { fputs("ercrst\n", f); fclose(f); }
+}
+#endif
+
+void ctu_fault_ercrst(volatile uint8_t *core)
+{
+#ifdef PH_FAKE_FAULT
+    (void)core; fake_ercrst();
+#else
+    ctu_wr(core, CTU_COMMAND, CTU_CMD_ERCRST);
+#endif
+}
+
 void ctu_fault_read(volatile uint8_t *core, struct ctu_fault *f)
 {
+#ifdef PH_FAKE_FAULT
+    (void)core;
+    FILE *fp = fopen(FAKE_FILE, "r"); unsigned st = 0, rec = 0, tec = 0, en = 0, ef = 0, ewl = 0;
+    if (fp) { if (fscanf(fp, "%u %u %u %u %u %u", &st, &rec, &tec, &en, &ef, &ewl) != 6) st = 0; fclose(fp); }
+    f->state = st > 2 ? 0 : st; f->rec = rec; f->tec = tec; f->err_norm = en; f->err_fd = ef; f->ewl = ewl != 0;
+    return;
+#endif
     uint32_t fs = ctu_rd(core, CTU_EWL_ERP_FS), rt = ctu_rd(core, CTU_REC_TEC), en = ctu_rd(core, CTU_ERR_NORM_FD);
     f->state = (fs & CTU_FS_BOF) ? 2u : (fs & CTU_FS_ERP) ? 1u : 0u;
     f->rec = rt & 0x1FFu; f->tec = (rt >> 16) & 0x1FFu;

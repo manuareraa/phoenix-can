@@ -9,7 +9,7 @@ CFLAGS  = -Vgcc_nto$(ARCH) -Wall -Wextra -O2 -g -Iinclude $(if $(filter 1,$(FAUL
 OUT    ?= build/$(ARCH)
 HW      = src/ctucan_hw.c src/ctucan_timing.c include/ctucan_hw.h include/ctucan_timing.h include/ctucan_regs.h
 
-all: $(OUT)/phoenix-fe $(OUT)/phoenix-be $(OUT)/phoenix-be-sja $(OUT)/ctucan-mono $(OUT)/phoenix-sup $(OUT)/phoenix-ham $(OUT)/phoenix-harness $(OUT)/phoenix-fuzz $(OUT)/phoenix-scribble $(OUT)/ctucan-probe $(OUT)/ctucan-loopback $(OUT)/ctucan-diag $(OUT)/ctucan-stress $(OUT)/ctucan-rxptr $(OUT)/phx-hog $(OUT)/phoenix-stat $(OUT)/ctucan-wedge $(OUT)/ctucan-reg $(OUT)/rs-be $(OUT)/rs-client
+all: $(OUT)/phoenix-fe $(OUT)/phoenix-be $(OUT)/phoenix-be-sja $(OUT)/ctucan-mono $(OUT)/phoenix-sup $(OUT)/phoenix-ham $(OUT)/phoenix-harness $(OUT)/phoenix-fuzz $(OUT)/phoenix-scribble $(OUT)/ctucan-probe $(OUT)/ctucan-loopback $(OUT)/ctucan-diag $(OUT)/ctucan-stress $(OUT)/ctucan-rxptr $(OUT)/phx-hog $(OUT)/phoenix-stat $(OUT)/ctucan-wedge $(OUT)/ctucan-reg $(OUT)/phoenix-be-fakefault $(OUT)/rs-be $(OUT)/rs-client
 
 $(OUT)/ctucan-probe: tools/ctucan-probe.c
 	@mkdir -p $(OUT)
@@ -52,6 +52,11 @@ $(OUT)/phoenix-fe: tools/phoenix-fe.c $(PH)
 $(OUT)/phoenix-be: tools/phoenix-be.c $(PH)
 	@mkdir -p $(OUT)
 	$(CC) $(CFLAGS) -o $@ tools/phoenix-be.c src/phoenix_be.c src/phoenix_shm.c src/ctucan_hw.c src/ctucan_timing.c -lpci -lsecpol -Bstatic -lplms -Bdynamic
+
+# Test build: the fault state is read from /tmp/ph-fake-fault (QEMU has no fault confinement). scripts/driver-gaps.sh only.
+$(OUT)/phoenix-be-fakefault: tools/phoenix-be.c $(PH)
+	@mkdir -p $(OUT)
+	$(CC) $(CFLAGS) -DPH_FAKE_FAULT -o $@ tools/phoenix-be.c src/phoenix_be.c src/phoenix_shm.c src/ctucan_hw.c src/ctucan_timing.c -lpci -lsecpol -Bstatic -lplms -Bdynamic
 
 # Second controller: SJA1000 (QEMU kvaser_pci), same shared memory and front end. See docs/SJA1000.md.
 SJA     = src/phoenix_be_sja.c src/sja1000_hw.c include/sja1000.h
