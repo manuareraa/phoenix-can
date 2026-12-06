@@ -5,7 +5,7 @@ ARCH   ?= x86_64
 # scripts need them. FAULT=0 or "make release": a build without them (build/<arch>-release), the one to
 # deploy. With the hooks out, those variables do nothing.
 FAULT  ?= 1
-CFLAGS  = -Vgcc_nto$(ARCH) -Wall -Wextra -O2 -g -Iinclude $(if $(filter 1,$(FAULT)),-DPH_FAULT_HOOKS) $(EXTRA)
+CFLAGS  = -Vgcc_nto$(ARCH) -Wall -Wextra -O2 -g -Iinclude $(if $(filter 1,$(FAULT)),-DPH_FAULT_HOOKS) $(if $(filter aarch64le,$(ARCH)),-DPH_PCI_DIRECT) $(EXTRA)
 OUT    ?= build/$(ARCH)
 HW      = src/ctucan_hw.c include/ctucan_hw.h include/ctucan_regs.h
 
