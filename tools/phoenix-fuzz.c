@@ -88,6 +88,12 @@ int main(int argc, char **argv)
         if ((it % 1000) == 999 && atomic_load(&s->fe_pid) != fe_pid) break;
     }
 
+    /* The mailbox ID and filter are shared by every client and now filter frames (MFILTER != 0), so the random
+     * SET_MID / SET_MFILTER calls above would leave later clients with a filter nobody asked for. Put them back. */
+    {
+        int fd = open(rx, O_RDWR | O_NONBLOCK);
+        if (fd != -1) { uint32_t z = 0; devctl(fd, CAN_DEVCTL_SET_MFILTER, &z, sizeof(z), NULL); devctl(fd, CAN_DEVCTL_SET_MID, &z, sizeof(z), NULL); close(fd); }
+    }
     int alive = kill(fe_pid, 0) == 0 && atomic_load(&s->fe_pid) == fe_pid;
     printf("errno counts: EOK %u", ok);
     for (int e = 1; e < 128; e++) if (err[e]) printf(", %s %u", strerror(e), err[e]);

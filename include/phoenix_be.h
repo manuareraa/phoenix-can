@@ -21,7 +21,15 @@ struct be_opts {
     int alarm_m;       /* escalation: raise the alarm instead of a reset once alarm_m resets happened inside
                           esc_win_s seconds; 0 = never */
     int esc_win_s;     /* the alarm rung's window, seconds */
+    uint32_t clk_hz;   /* core clock for bit timing (0 = 80 MHz); the CTU core is an IP block, its clock is the integrator's */
+    uint32_t nom_bps, data_bps;   /* bit rates (0 = 500 kbit/s and 2 Mbit/s); data 0 would mean "same as nominal" */
+    uint32_t ts_hz;    /* rate of the controller time base for RX timestamps (0 = same as clk_hz) */
 };
+
+/* Parse -b/-d/-k/-T of phoenix-be and ctucan-mono into o. 1 if opt was one of them, 0 if not, -1 on a bad value. */
+int be_opt_timing(struct be_opts *o, int opt, const char *arg);
+/* Check the options' bit timing without touching hardware: 0 or a negative errno (message printed). */
+int be_opts_check_timing(const struct be_opts *o);
 
 int be_run(struct ph_shm *s, const struct be_opts *o);   /* does not return unless it fails */
 

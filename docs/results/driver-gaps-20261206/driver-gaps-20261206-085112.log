@@ -1,0 +1,115 @@
+=== [2026-12-06 08:51:12] log ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/driver-gaps/logs/driver-gaps-20261206-085112.log  vm 192.168.122.146
+=== [2026-12-06 08:51:12] host unit test of the bit-timing calculation (no QNX needed)
+80 MHz 500k/2M: BTR=0x800c1fc0 BTR_FD=0x2009470f  nominal brp 1 prop 64 ph1 63 ph2 32 sjw 16 (SP 800 pm)  data brp 1 prop 15 ph1 14 ph2 10 sjw 4 (SP 750 pm)
+sweep: 275 combinations accepted and verified, 49 refused (no exact divisor / no legal bit time)
+ctu-timing-test: 3059 checks, 0 failed
+PASS  ctu-timing-test: every accepted rate pair encodes, decodes and gives its rate and sample point; bad ones refused
+expected words: 500k/2M BTR=0x800c1fc0 BTR_FD=0x2009470f ; 250k/1M BTR=0x80141fc0 BTR_FD=0x400a8e9e
+=== [2026-12-06 08:51:12] copy binaries
+=== [2026-12-06 08:51:12] A1 bad rates are refused with exit 2 before anything is touched (phoenix-be and ctucan-mono)
+phoenix-be -b 123457 -> phoenix: bit timing refused: clock 80000000 Hz, 123457 / 2000000 bit/s: no exact prescaler / bit-time split (rates are never rounded) rc=2 
+PASS  phoenix-be -b 123457 refused (rc=2)
+phoenix-be -d 400000 -> phoenix: bit timing refused: clock 80000000 Hz, 500000 / 400000 bit/s: invalid (zero, or data rate below nominal, or sample point out of range) rc=2 
+PASS  phoenix-be -d 400000 refused (rc=2)
+phoenix-be -b 2000000 -> phoenix: bit timing refused: clock 80000000 Hz, 2000000 / 2000000 bit/s: rate above the limit (nominal 1 Mbit/s, data 8 Mbit/s) rc=2 
+PASS  phoenix-be -b 2000000 refused (rc=2)
+phoenix-be -d 100000000 -> phoenix: bit timing refused: clock 80000000 Hz, 500000 / 100000000 bit/s: rate above the limit (nominal 1 Mbit/s, data 8 Mbit/s) rc=2 
+PASS  phoenix-be -d 100000000 refused (rc=2)
+phoenix-be -b 500000 -d 3000001 -> phoenix: bit timing refused: clock 80000000 Hz, 500000 / 3000001 bit/s: no exact prescaler / bit-time split (rates are never rounded) rc=2 
+PASS  phoenix-be -b 500000 -d 3000001 refused (rc=2)
+phoenix-be -k 80000000 -b 1000 -> phoenix: bit timing refused: clock 80000000 Hz, 1000 / 2000000 bit/s: no exact prescaler / bit-time split (rates are never rounded) rc=2 
+PASS  phoenix-be -k 80000000 -b 1000 refused (rc=2)
+phoenix-be -b abc -> phoenix-be: bad value 'abc' for -b rc=2 
+PASS  phoenix-be -b abc refused (rc=2)
+ctucan-mono -b 123457 -> phoenix: bit timing refused: clock 80000000 Hz, 123457 / 2000000 bit/s: no exact prescaler / bit-time split (rates are never rounded) rc=2 
+PASS  ctucan-mono -b 123457 refused (rc=2)
+=== [2026-12-06 08:51:13] A2 default rates 500k/2M at 80 MHz are programmed at the controller reset
+phoenix-sup: started /tmp/phoenix-be pid 1305018397 (start 0)
+phoenix-be[1305018397] gen 0: QPLMS watchdog: NOT connected (No such file or directory): no hang detection (normal when not run by plms)
+phoenix-be[1305018397] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[1305018397] gen 1: bit timing: the core reads back 0 for BTR/BTR_FD (registers not implemented, as in QEMU): cannot verify
+phoenix-be[1305018397] gen 1: core reset and enabled (RX buffer 2048 words)
+phoenix-be[1305018397] gen 1: bit timing written but unverifiable (core reads back 0): BTR 0x00000000 BTR_FD 0x00000000 = 0 / 0 bit/s at 80000000 Hz (nominal: prescaler 0, TSEG1 0, TSEG2 0, SJW 0)
+phoenix-be[1305018397] gen 1: fault confinement: integrating -> error-active (REC 0 TEC 0)
+phoenix-be[1305018397] gen 1: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.131 ms): ThreadCtl(IO) now refused
+phoenix-be[1305018397] gen 1: serving, software v1 (recovery took 0.614 ms; started t=104509013.333 ms, serving t=104509013.947 ms)
+FAULT unit=0 state=error-active rec=0 tec=0 err_norm=0 err_fd=0 event_seq=1 event_age_ms=1465 err_warning=0 err_passive=0 bus_off=0 bus_off_recovered=0 clk_hz=80000000 nom_bps=0 data_bps=0 btr=0x00000000 btr_fd=0x00000000 ts_hz=80000000 timing_ok=2 btr_set=0x800c1fc0 btr_fd_set=0x2009470f
+PASS  BTR written = 0x800c1fc0
+PASS  BTR_FD written = 0x2009470f
+PASS  BE log says the registers could not be verified (QEMU reads them back as 0), timing_ok=2
+=== [2026-12-06 08:51:16] A2b QEMU ignores BTR/BTR_FD (raw register check on core 1, which no back end owns here: write, read back)
+core1 [0x24] = 0x00000000
+core1 [0x28] = 0x00000000
+GET_INFO: Bitrate:            0 Baud;Bitrate prescaler:  0;Sync jump width:    0;Time segment 1:     0;Time segment 2:     0;
+=== [2026-12-06 08:51:16] A3 the timing is held, not rewritten, when the back end is killed (no controller reset)
+HEALTH unit=0 state=serving alarm=0 alarm_age_ms=0 be_gen=1 fe_gen=1 tx_backlog=0 hw_stalls=0 stall_starts=0 esc_resets=0 esc_win=0 esc_rx_lost=0 alarms=0 core_resets=1 rx=0 tx=0 rx_lost=0 rx_resumed=0 tx_recovered_tok=0 tx_resent=0 tx_errors=0 poison_rx=0 poison_tx=0 poison_flush=0 overruns=1 hb_fail=0 fe_ring_errors=0
+phoenix-sup: started /tmp/phoenix-be pid 1305452573 (start 1)
+phoenix-be[1305452573] gen 1: QPLMS watchdog: NOT connected (No such file or directory): no hang detection (normal when not run by plms)
+phoenix-be[1305452573] gen 2: core already enabled: recovering without reset (FIFO holds 0 frame(s))
+phoenix-be[1305452573] gen 2: bit timing written but unverifiable (core reads back 0): BTR 0x00000000 BTR_FD 0x00000000 = 0 / 0 bit/s at 80000000 Hz (nominal: prescaler 0, TSEG1 0, TSEG2 0, SJW 0)
+phoenix-be[1305452573] gen 2: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.119 ms): ThreadCtl(IO) now refused
+phoenix-be[1305452573] gen 2: serving, software v1 (recovery took 0.405 ms; started t=104511320.630 ms, serving t=104511321.036 ms)
+FAULT unit=0 state=error-active rec=0 tec=0 err_norm=0 err_fd=0 event_seq=1 event_age_ms=3797 err_warning=0 err_passive=0 bus_off=0 bus_off_recovered=0 clk_hz=80000000 nom_bps=0 data_bps=0 btr=0x00000000 btr_fd=0x00000000 ts_hz=80000000 timing_ok=2 btr_set=0x800c1fc0 btr_fd_set=0x2009470f
+PASS  restart recovered without reset (log)
+PASS  BTR/BTR_FD words unchanged after the restart
+PASS  exactly one controller reset in total (core_resets=1)
+=== [2026-12-06 08:51:18] A4 other rates: 250k/1M
+FAULT unit=0 state=error-active rec=0 tec=0 err_norm=0 err_fd=0 event_seq=1 event_age_ms=1357 err_warning=0 err_passive=0 bus_off=0 bus_off_recovered=0 clk_hz=80000000 nom_bps=0 data_bps=0 btr=0x00000000 btr_fd=0x00000000 ts_hz=80000000 timing_ok=2 btr_set=0x80141fc0 btr_fd_set=0x400a8e9e
+PASS  250k/1M BTR written = 0x80141fc0
+PASS  250k/1M BTR_FD written = 0x400a8e9e
+PASS  the word differs from 500k/2M
+=== [2026-12-06 08:51:20] A5 the same rates with another clock: -k 40000000 -b 500000 gives other words than at 80 MHz
+FAULT unit=0 state=error-active rec=0 tec=0 err_norm=0 err_fd=0 event_seq=1 event_age_ms=1354 err_warning=0 err_passive=0 bus_off=0 bus_off_recovered=0 clk_hz=40000000 nom_bps=0 data_bps=0 btr=0x00000000 btr_fd=0x00000000 ts_hz=40000000 timing_ok=2 btr_set=0x400a0fa0 btr_fd_set=0x1008a387
+expected BTR=0x400a0fa0 BTR_FD=0x1008a387
+PASS  40 MHz words match the host calculation and differ from 80 MHz
+=== [2026-12-06 08:51:23] B RX timestamp: frames 2 s apart from unit 1 to unit 0
+   timestamp = 0x55DA9DCF
+   timestamp = 0x55FBCBA8
+   timestamp = 0x561D0E06
+ts: 0x55DA9DCF 0x55FBCBA8 0x561D0E06  deltas (us): 2174425 2179678   (sleep 2.1 s plus three canctl start-ups per step)
+PASS  timestamps are non-zero
+PASS  deltas are 2.1 s to 3.5 s in microseconds (unit conversion from the 80 MHz time base is right)
+PASS  GET_FAULT reports ts_hz=80000000
+=== [2026-12-06 08:51:31] C RX filter on unit 0 (frames come from unit 1). SET_MID 0x48C0000 = standard 0x123; SET_MFILTER 0x1FFC0000 = all 11 id bits
+MFILTER = 0x1FFC0000
+GET_MID = 0x48C0000
+reads:  mid = 0x123  dat = 62 31 00  b1.  mid = 0x123  dat = 64 31 00  d1. 
+PASS  only the 0x123 frames (b1, d1) are delivered, in order, then nothing
+PASS  GET_MFILTER returns what was set
+=== [2026-12-06 08:51:32] C2 kill -9 of the back end between filtered and accepted frames: accepted frames come exactly once
+reads:  mid = 0x123  dat = 67 31 00  g1.  mid = 0x123  dat = 67 32 00  g2.  mid = 0x123  dat = 67 33 00  g3. 
+PASS  g1 g2 g3 once each in order, no h
+=== [2026-12-06 08:51:35] C3 kill -9 of the front end: queued frames, the id and the filter survive; the filter keeps applying to frames that arrive while it is down
+PASS  GET_MFILTER after the restart still 0x1FFC0000
+PASS  GET_MID after the restart still 0x48C0000
+reads:  mid = 0x123  dat = 69 31 00  i1.  mid = 0x123  dat = 69 32 00  i2.  mid = 0x123  dat = 69 33 00  i3. 
+PASS  i1 i2 i3 once each in order, no j
+=== [2026-12-06 08:51:38] C4 MFILTER 0 switches filtering off: SET_MID alone changes nothing
+reads:  mid = 0x122  dat = 6b 31 00  k1.  mid = 0x123  dat = 6b 32 00  k2.  mid = 0x7FF  dat = 6b 33 00  k3. 
+PASS  all three frames delivered
+=== [2026-12-06 08:51:38] D fault confinement with the fake-fault back end (the fault state is a file, ERCRST is logged)
+FAULT unit=0 state=error-active rec=0 tec=0 err_norm=0 err_fd=0 event_seq=1 event_age_ms=1721 err_warning=0 err_passive=0 bus_off=0 bus_off_recovered=0 clk_hz=80000000 nom_bps=0 data_bps=0 btr=0x00000000 btr_fd=0x00000000 ts_hz=80000000 timing_ok=2 btr_set=0x800c1fc0 btr_fd_set=0x2009470f
+PASS  starts error-active (after the integrating phase)
+FAULT unit=0 state=error-active rec=100 tec=0 err_norm=3 err_fd=0 event_seq=1 event_age_ms=2282 err_warning=1 err_passive=0 bus_off=0 bus_off_recovered=0 clk_hz=80000000 nom_bps=0 data_bps=0 btr=0x00000000 btr_fd=0x00000000 ts_hz=80000000 timing_ok=2 btr_set=0x800c1fc0 btr_fd_set=0x2009470f
+PASS  error warning limit counted once, REC/TEC and error counters published
+FAULT unit=0 state=error-passive rec=140 tec=0 err_norm=9 err_fd=0 event_seq=2 event_age_ms=433 err_warning=1 err_passive=1 bus_off=0 bus_off_recovered=0 clk_hz=80000000 nom_bps=0 data_bps=0 btr=0x00000000 btr_fd=0x00000000 ts_hz=80000000 timing_ok=2 btr_set=0x800c1fc0 btr_fd_set=0x2009470f
+PASS  error-passive, counted once, event_seq advanced
+FAULT unit=0 state=bus-off rec=0 tec=256 err_norm=9 err_fd=0 event_seq=3 event_age_ms=412 err_warning=1 err_passive=1 bus_off=1 bus_off_recovered=0 clk_hz=80000000 nom_bps=0 data_bps=0 btr=0x00000000 btr_fd=0x00000000 ts_hz=80000000 timing_ok=2 btr_set=0x800c1fc0 btr_fd_set=0x2009470f
+PASS  bus-off detected, counted once, one ERCRST requested (and not repeated while it lasts: 1)
+GET_STATS: Error warning state #: 1;Error passive state #: 1;Bus off state #: 1;
+PASS  GET_STATS carries the counters (warning 1, passive 1, bus off 1)
+=== [2026-12-06 08:51:43] D2 kill -9 of the back end while bus-off: the restart sees bus-off again, repeats ERCRST, does not count a second bus-off
+phoenix-be[1308667932] gen 1: QPLMS watchdog: NOT connected (No such file or directory): no hang detection (normal when not run by plms)
+phoenix-be[1308667932] gen 2: core already enabled: recovering without reset (FIFO holds 0 frame(s))
+phoenix-be[1308667932] gen 2: bit timing written but unverifiable (core reads back 0): BTR 0x00000000 BTR_FD 0x00000000 = 0 / 0 bit/s at 80000000 Hz (nominal: prescaler 0, TSEG1 0, TSEG2 0, SJW 0)
+phoenix-be[1308667932] gen 2: privilege dropped after set-up (no type change (Security type invalid): io ability denied and locked; took 0.254 ms): ThreadCtl(IO) now refused
+phoenix-be[1308667932] gen 2: serving, software v1 (recovery took 0.783 ms; started t=104538295.424 ms, serving t=104538296.206 ms)
+FAULT unit=0 state=bus-off rec=0 tec=256 err_norm=9 err_fd=0 event_seq=3 event_age_ms=2665 err_warning=1 err_passive=1 bus_off=1 bus_off_recovered=0 clk_hz=80000000 nom_bps=0 data_bps=0 btr=0x00000000 btr_fd=0x00000000 ts_hz=80000000 timing_ok=2 btr_set=0x800c1fc0 btr_fd_set=0x2009470f
+PASS  still bus-off, bus_off still 1, ERCRST repeated (now 2)
+=== [2026-12-06 08:51:45] D3 the controller reintegrates: back to error-active, recovery counted
+FAULT unit=0 state=error-active rec=0 tec=0 err_norm=9 err_fd=0 event_seq=4 event_age_ms=396 err_warning=1 err_passive=1 bus_off=1 bus_off_recovered=1 clk_hz=80000000 nom_bps=0 data_bps=0 btr=0x00000000 btr_fd=0x00000000 ts_hz=80000000 timing_ok=2 btr_set=0x800c1fc0 btr_fd_set=0x2009470f
+PASS  error-active again, bus_off_recovered=1
+=== [2026-12-06 08:51:46] D4 data still flows after bus-off recovery
+reads:  mid = 0x123  dat = 6d 31 00  m1. 
+PASS  frame delivered after the recovery
+=== [2026-12-06 08:51:47] RESULT driver-gaps: 37 checks, 0 failed

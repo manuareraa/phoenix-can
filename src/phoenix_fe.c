@@ -74,7 +74,30 @@ static void frame_to_msg(const struct ctu_frame *f, CAN_MSG *m)
     memcpy(m->dat, f->data, n);
     m->ext.is_extended_mid = f->ide;
     m->ext.is_remote_frame = f->rtr;
-    m->ext.timestamp = (uint32_t)(ph_now_ns() / 1000u);   /* front-end receive time, us */
+    /* ext.timestamp is in microseconds, wrapping at 2^32 (71.6 min). If the controller stamped the frame
+     * (f->ts, ticks of its time base, ts_hz per second from the back end) it is the controller's time:
+     * microseconds since that time base started. If the stamp is 0 (the controller gave none, the time
+     * base is not wired, QEMU: see docs/DESIGN.md "Controller gaps") or the rate is unknown, it is this
+     * front end's CLOCK_MONOTONIC when the frame is handed to the client. The two clocks do not share
+     * an epoch, so a client that mixes frames from both sees them step. */
+    uint32_t hz = atomic_load_explicit(&fe.s->hw_ts_hz, memory_order_relaxed);
+    if (f->ts != 0 && hz != 0) m->ext.timestamp = (uint32_t)(((unsigned __int128)f->ts * 1000000u) / hz);
+    else m->ext.timestamp = (uint32_t)(ph_now_ns() / 1000u);
+}
+
+/* Mailbox filter (CAN_DEVCTL_SET_MID + SET_MFILTER), software, in the front end. A frame is queued if
+ *     ((frame_id_word ^ MID) & MFILTER) == 0
+ * where frame_id_word is the CTU identifier word (a standard ID in bits 18..28, as GET/SET_MID use it; an
+ * extended ID as its 29 bits). Bits set in MFILTER are compared, clear bits are ignored; MFILTER 0 (the
+ * default) turns filtering off, so SET_MID alone changes nothing. A refused frame is consumed from the ring
+ * like a queued one, so rx_tail still advances once per frame and a front-end restart repeats the same
+ * decision for the frames after the last queued one. */
+static inline int rx_accept(const struct ph_shm *s, const struct ctu_frame *f)
+{
+    uint32_t mf = s->mbox_mfilter[1] & 0x1FFFFFFFu;
+    if (mf == 0) return 1;
+    uint32_t w = f->ide ? (f->id & 0x1FFFFFFFu) : ((f->id & 0x7FFu) << 18);
+    return ((w ^ s->mbox_mid[1]) & mf) == 0;
 }
 
 /* ---- OCBs ---- */
@@ -197,6 +220,11 @@ static void pump_once(void)
     for (; tail != head; tail++) {
         const struct ph_slot *r = &s->rx[tail % PH_RING];
         if (r->seq != tail) { ring_error(s, "RX slot holds the wrong sequence number", r->seq, tail); break; }
+        if (!rx_accept(s, &r->f)) {
+            atomic_fetch_add(&s->c_fe_filtered, 1);
+            atomic_store_explicit(&s->rx_tail, tail + 1, memory_order_release);
+            continue;
+        }
         uint64_t qh = atomic_load_explicit(&s->q_head, memory_order_relaxed);
         if (qh - atomic_load_explicit(&s->q_tail, memory_order_relaxed) >= PH_FEQ) {   /* nobody reads: drop oldest */
             atomic_fetch_add(&s->q_tail, 1);
@@ -278,7 +306,17 @@ static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, struct ocb *o)
     }
 
     case CAN_DEVCTL_GET_MID: *(uint32_t *)data = s->mbox_mid[o->is_rx]; nbytes = sizeof(uint32_t); break;
-    case CAN_DEVCTL_SET_MID: if (in < sizeof(uint32_t)) return EINVAL; s->mbox_mid[o->is_rx] = *(uint32_t *)data; break;
+    case CAN_DEVCTL_SET_MID:
+        if (in < sizeof(uint32_t)) return EINVAL;
+        if (o->is_rx) pump_once();      /* frames already in the ring were taken under the old filter */
+        s->mbox_mid[o->is_rx] = *(uint32_t *)data;
+        break;
+    case CAN_DEVCTL_GET_MFILTER: *(uint32_t *)data = s->mbox_mfilter[o->is_rx]; nbytes = sizeof(uint32_t); break;
+    case CAN_DEVCTL_SET_MFILTER:
+        if (in < sizeof(uint32_t)) return EINVAL;
+        if (o->is_rx) pump_once();
+        s->mbox_mfilter[o->is_rx] = *(uint32_t *)data;
+        break;
 
     case CAN_DEVCTL_GET_INFO: {
         CAN_DEVCTL_INFO *i = data;
@@ -290,6 +328,13 @@ static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, struct ocb *o)
         i->waitq_size = MAX_WAITERS;
         i->num_tx_mboxes = 1;
         i->num_rx_mboxes = 1;
+        /* what the core holds, as the back end read it back (0 until a back end has served once) */
+        i->bit_rate = atomic_load(&s->hw_nom_bps);
+        i->bit_rate_prescaler = (uint16_t)atomic_load(&s->hw_brp);
+        i->sync_jump_width = (uint8_t)atomic_load(&s->hw_sjw);
+        i->time_segment_1 = (uint8_t)atomic_load(&s->hw_tseg1);
+        i->time_segment_2 = (uint8_t)atomic_load(&s->hw_tseg2);
+        i->autobus_on = 1;      /* bus-off recovery is automatic (ERCRST at once), not a timed one */
         nbytes = sizeof(*i);
         break;
     }
@@ -302,6 +347,10 @@ static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, struct ocb *o)
         t->sw_receive_q_full    = (uint32_t)atomic_load(&s->q_overflows);
         t->rx_interrupts        = (uint32_t)atomic_load(&s->c_irqs);
         t->total_interrupts     = t->rx_interrupts;
+        t->error_warning_state_count = (uint32_t)atomic_load(&s->c_err_warning);
+        t->error_passive_state_count = (uint32_t)atomic_load(&s->c_err_passive);
+        t->bus_off_state_count  = (uint32_t)atomic_load(&s->c_bus_off);
+        t->total_frame_errors   = atomic_load(&s->fc_err_norm) + atomic_load(&s->fc_err_fd);   /* the core's counters */
         nbytes = sizeof(*t);
         break;
     }
@@ -339,6 +388,26 @@ static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, struct ocb *o)
         h->overruns = atomic_load(&s->c_overrun);         h->hb_fail = atomic_load(&s->c_hb_fail);
         h->fe_ring_errors = atomic_load(&s->c_fe_ring_errors);
         nbytes = sizeof(*h);
+        break;
+    }
+    case PHOENIX_DEVCTL_GET_FAULT: {
+        struct phoenix_fault *g = data;
+        memset(g, 0, sizeof(*g));
+        g->version = PHOENIX_FAULT_VERSION;
+        g->state = atomic_load(&s->fc_state);
+        g->rec = atomic_load(&s->fc_rec);           g->tec = atomic_load(&s->fc_tec);
+        g->err_norm = atomic_load(&s->fc_err_norm); g->err_fd = atomic_load(&s->fc_err_fd);
+        g->event_seq = atomic_load(&s->fc_event_seq);
+        uint64_t en = atomic_load(&s->fc_event_ns);
+        if (en) g->event_age_ms = (ph_now_ns() - en) / 1000000ull;
+        g->err_warning = atomic_load(&s->c_err_warning);   g->err_passive = atomic_load(&s->c_err_passive);
+        g->bus_off = atomic_load(&s->c_bus_off);           g->bus_off_recovered = atomic_load(&s->c_bus_off_recovered);
+        g->clk_hz = atomic_load(&s->hw_clk_hz);  g->nom_bps = atomic_load(&s->hw_nom_bps);
+        g->data_bps = atomic_load(&s->hw_data_bps);
+        g->btr = atomic_load(&s->hw_btr);        g->btr_fd = atomic_load(&s->hw_btr_fd);
+        g->ts_hz = atomic_load(&s->hw_ts_hz);    g->timing_ok = atomic_load(&s->hw_timing_ok);
+        g->btr_set = atomic_load(&s->hw_btr_set); g->btr_fd_set = atomic_load(&s->hw_btr_fd_set);
+        nbytes = sizeof(*g);
         break;
     }
     case PHOENIX_DEVCTL_CLEAR_ALARM: {

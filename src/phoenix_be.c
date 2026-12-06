@@ -37,7 +37,46 @@ struct be {
     _Atomic uint64_t   tx_alive;     /* +1 when the TX thread makes progress (see tx_alive_hw) */
     sem_t              tx_go;        /* posted once this back end is serving (the TX thread is made early) */
     uint32_t           rx_mem_words; /* RX buffer size in words (CTU_RX_MEM_INFO), read at start */
+    struct ctu_timing  tm;           /* bit timing the options ask for (checked at start) */
+    uint64_t           fc_next_ns;   /* next fault-confinement sample */
+    int                fc_first;     /* the first sample of this process */
+    int                ewl_last;     /* STATUS.EWL at the last sample */
 };
+
+/* ---- bit-timing options (shared by phoenix-be and ctucan-mono) ---- */
+int be_opt_timing(struct be_opts *o, int opt, const char *arg)
+{
+    char *end = NULL;
+    unsigned long v = strtoul(arg, &end, 0);
+    if (!arg[0] || *end || v > 0xFFFFFFFFul) return -1;
+    switch (opt) {
+    case 'b': o->nom_bps = (uint32_t)v; return 1;
+    case 'd': o->data_bps = (uint32_t)v; return 1;
+    case 'k': o->clk_hz = (uint32_t)v; return 1;
+    case 'T': o->ts_hz = (uint32_t)v; return 1;
+    }
+    return 0;
+}
+
+static int be_timing(const struct be_opts *o, struct ctu_timing *t)
+{
+    return ctu_timing_calc(o->clk_hz ? o->clk_hz : CTU_DEFAULT_CLK_HZ,
+                           o->nom_bps ? o->nom_bps : CTU_DEFAULT_NOM_BPS,
+                           o->data_bps ? o->data_bps : CTU_DEFAULT_DATA_BPS, 0, 0, t);
+}
+
+int be_opts_check_timing(const struct be_opts *o)
+{
+    struct ctu_timing t;
+    int r = be_timing(o, &t);
+    if (r) fprintf(stderr, "phoenix: bit timing refused: clock %u Hz, %u / %u bit/s: %s\n",
+                   o->clk_hz ? o->clk_hz : CTU_DEFAULT_CLK_HZ, o->nom_bps ? o->nom_bps : CTU_DEFAULT_NOM_BPS,
+                   o->data_bps ? o->data_bps : CTU_DEFAULT_DATA_BPS,
+                   r == -ERANGE ? "rate above the limit (nominal 1 Mbit/s, data 8 Mbit/s)" :
+                   r == -ENOTSUP ? "no exact prescaler / bit-time split (rates are never rounded)" :
+                   "invalid (zero, or data rate below nominal, or sample point out of range)");
+    return r;
+}
 
 static void logf_(const struct be *b, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 static void logf_(const struct be *b, const char *fmt, ...)
@@ -169,6 +208,7 @@ static void decode(const uint32_t *w, unsigned nwords, struct ctu_frame *f)
     f->id  = f->ide ? (id & CTU_ID_EXT_MASK) : ((id >> CTU_ID_BASE_SHIFT) & 0x7FFu);
     f->len = ctu_dlc_to_len(CTU_FF_DLC(ff));
     if (!f->fdf && f->len > 8) f->len = 8;
+    if (nwords > 3) f->ts = ((uint64_t)w[3] << 32) | w[2];     /* TIMESTAMP_U_W : TIMESTAMP_L_W */
     for (unsigned i = 4; i < nwords; i++)
         for (unsigned b = 0; b < 4; b++)
             if ((i - 4) * 4 + b < sizeof(f->data)) f->data[(i - 4) * 4 + b] = (uint8_t)(w[i] >> (8 * b));
@@ -445,6 +485,10 @@ static void tx_one(struct be *b, uint64_t seq, const struct ctu_frame *f)
     poison_check(f);
     uint64_t t0 = ph_now_ns();
     for (;;) {
+        /* Off the bus (bus-off or still integrating) is not a wedged controller: the stall clock only
+         * runs while the core is on the bus, so a bus-off outage does not walk the escalation ladder. */
+        uint32_t fcs = atomic_load_explicit(&s->fc_state, memory_order_relaxed);
+        if (fcs == 2 || fcs == 3) t0 = ph_now_ns();
         tx_alive_hw(b, t0);
         unsigned st = tx_state(b);
         if (st != CTU_TXS_ETY) ctu_wr(b->core, CTU_TX_COMMAND, CTU_TXC_TXCE | CTU_TXC_TXB(TXBUF));
@@ -772,6 +816,48 @@ static void esc_ladder(struct be *b, int hw_stalled)
     esc_reset(b, "restarts did not clear a TX stall");  /* rung 2 */
 }
 
+/* ---- Fault confinement (docs/DESIGN.md "Controller gaps") ----
+ * Sampled from the main loop about every 5 ms (no new interrupt sources: the RX path keeps its timing).
+ * States as the core reports them: error-active, error-passive, bus-off. A core that has just been enabled
+ * reads bus-off until it has seen 129 x 11 recessive bits, so that is "integrating" (3), not a fault.
+ * A real bus-off (error-active or -passive before) is counted, and the core is told to reintegrate at once
+ * (COMMAND.ERCRST): the datasheet's own recovery, done by the hardware after 129 x 11 recessive bits. It
+ * keeps the FIFO, the TX buffers and every counter, so no frame is lost to the recovery itself. ERCRST is
+ * written before the state is stored, so a back end killed in between repeats it at its next start. */
+enum { FC_ACTIVE = 0, FC_PASSIVE = 1, FC_BUSOFF = 2, FC_INTEGRATING = 3 };
+static const char *const fc_names[] = { "error-active", "error-passive", "bus-off", "integrating" };
+
+static void fault_poll(struct be *b, int force)
+{
+    struct ph_shm *s = b->s;
+    uint64_t now = ph_now_ns();
+    if (!force && now < b->fc_next_ns) return;
+    b->fc_next_ns = now + 5000000ull;
+    struct ctu_fault f;
+    ctu_fault_read(b->core, &f);
+    atomic_store_explicit(&s->fc_rec, f.rec, memory_order_relaxed);
+    atomic_store_explicit(&s->fc_tec, f.tec, memory_order_relaxed);
+    atomic_store_explicit(&s->fc_err_norm, f.err_norm, memory_order_relaxed);
+    atomic_store_explicit(&s->fc_err_fd, f.err_fd, memory_order_relaxed);
+    int first = b->fc_first; b->fc_first = 0;
+    if (f.ewl && !b->ewl_last && !first) atomic_fetch_add(&s->c_err_warning, 1);
+    b->ewl_last = f.ewl;
+    uint32_t prev = atomic_load(&s->fc_state), cur = f.state;
+    int new_off = cur == FC_BUSOFF && prev != FC_INTEGRATING && (prev != FC_BUSOFF || first);
+    if (cur == FC_BUSOFF && prev == FC_INTEGRATING) cur = FC_INTEGRATING;
+    if (new_off) ctu_fault_ercrst(b->core);   /* before the store: see above */
+    if (cur == prev) return;
+    if (new_off && prev == FC_BUSOFF) return;                    /* a restarted back end repeated ERCRST only */
+    if (cur == FC_PASSIVE) atomic_fetch_add(&s->c_err_passive, 1);
+    if (new_off) atomic_fetch_add(&s->c_bus_off, 1);
+    if ((cur == FC_ACTIVE || cur == FC_PASSIVE) && prev == FC_BUSOFF) atomic_fetch_add(&s->c_bus_off_recovered, 1);
+    atomic_store(&s->fc_state, cur);
+    atomic_fetch_add(&s->fc_event_seq, 1);
+    atomic_store(&s->fc_event_ns, now);
+    logf_(b, "fault confinement: %s -> %s (REC %u TEC %u)%s", fc_names[prev & 3], fc_names[cur & 3], f.rec, f.tec,
+          new_off ? "; reintegration requested (ERCRST), FIFO and TX buffers kept" : "");
+}
+
 /* Give up start-up privilege once the hardware is set up.
  * 1. Drop this thread's I/O privity (libpci needed it for PCI config space; MMIO does not).
  * 2. Under a security policy: switch to the derived type "run" (config/phoenix-secpol.txt:
@@ -830,7 +916,8 @@ static int be_acquire(struct be *b)
 
 int be_run(struct ph_shm *s, const struct be_opts *o)
 {
-    struct be b = { .s = s, .iid = -1, .o = o };
+    struct be b = { .s = s, .iid = -1, .o = o, .fc_first = 1 };
+    if (be_timing(o, &b.tm) != 0) { (void)be_opts_check_timing(o); return 2; }
     cp_init();
     poison_init();
     hb_init(&b);        /* first: a hang anywhere in start-up must already be visible to the watchdog */
@@ -876,7 +963,12 @@ int be_run(struct ph_shm *s, const struct be_opts *o)
          * match; a flag, not gen == 1, so a first start that failed early still counts): reset and
          * enable. Anything in the FIFO or the TX buffers is gone. */
         if (ctu_reset(b.core) != 0) { fprintf(stderr, "phoenix-be: core reset failed\n"); return 1; }
+        int tr = ctu_timing_apply(b.core, &b.tm);        /* ENA is 0 after the reset: the only time BTR can be written */
+        if (tr == -ENOTSUP) logf_(&b, "bit timing: the core reads back 0 for BTR/BTR_FD (registers not implemented, as in QEMU): cannot verify");
+        else if (tr != 0) { fprintf(stderr, "phoenix-be: bit timing not accepted by the core: %s\n", strerror(-tr)); return 1; }
+        atomic_store(&s->hw_btr_set, b.tm.btr); atomic_store(&s->hw_btr_fd_set, b.tm.btr_fd);   /* what this reset wrote; survives a back-end restart */
         ctu_enable(b.core, true);
+        atomic_store(&s->fc_state, FC_INTEGRATING);      /* bus-off until 129 x 11 recessive bits have been seen */
         rx_flush_finish(&b, 1);                          /* a flush or reset the last back end died in */
         atomic_store(&s->st_active, 0);
         atomic_store(&s->tx_journal, 0);
@@ -908,6 +1000,24 @@ int be_run(struct ph_shm *s, const struct be_opts *o)
         esc_ladder(&b, hw_stalled);
     }
 
+    {   /* publish what the core really holds (it may be older than this process: no reset, no rewrite) */
+        uint32_t clk = o->clk_hz ? o->clk_hz : CTU_DEFAULT_CLK_HZ, btr, btrfd, nb, db;
+        ctu_timing_read(b.core, clk, &btr, &btrfd, &nb, &db);
+        struct ctu_bt nbt; ctu_btr_decode(btr, &nbt);
+        atomic_store(&s->hw_clk_hz, clk);
+        atomic_store(&s->hw_ts_hz, o->ts_hz ? o->ts_hz : clk);
+        atomic_store(&s->hw_btr, btr); atomic_store(&s->hw_btr_fd, btrfd);
+        atomic_store(&s->hw_nom_bps, nb); atomic_store(&s->hw_data_bps, db);
+        atomic_store(&s->hw_brp, nbt.brp); atomic_store(&s->hw_sjw, nbt.sjw);
+        atomic_store(&s->hw_tseg1, nbt.prop + nbt.ph1); atomic_store(&s->hw_tseg2, nbt.ph2);
+        int ok = btr == b.tm.btr && (btrfd & ~((1u << 6) | (1u << 12) | (1u << 18))) == (b.tm.btr_fd & ~((1u << 6) | (1u << 12) | (1u << 18)));
+        if (!ok && btr == 0 && btrfd == 0) ok = 2;          /* the core reads back zero: cannot be verified */
+        atomic_store(&s->hw_timing_ok, ok);
+        logf_(&b, "bit timing %s: BTR 0x%08x BTR_FD 0x%08x = %u / %u bit/s at %u Hz (nominal: prescaler %u, TSEG1 %u, TSEG2 %u, SJW %u)%s",
+              ok == 1 ? "set" : ok == 2 ? "written but unverifiable (core reads back 0)" : "NOT as the options ask (registers cannot change while the core is enabled)", btr, btrfd, nb, db, clk,
+              nbt.brp, nbt.prop + nbt.ph1, nbt.ph2, nbt.sjw, "");
+    }
+    fault_poll(&b, 1);
     ph_t[2] = ph_now_ns();
     ctu_wr(b.core, CTU_INT_ENA_CLR, CTU_INT_ALL);
     ctu_wr(b.core, CTU_INT_STAT, CTU_INT_RXI | CTU_INT_DOI | CTU_INT_RXFI);
@@ -953,8 +1063,10 @@ int be_run(struct ph_shm *s, const struct be_opts *o)
             ctu_wr(b.core, CTU_INT_STAT, CTU_INT_RXI | CTU_INT_DOI | CTU_INT_RXFI);
             rx_drain(&b);
             InterruptUnmask(b.dev.irq, b.iid);
+            fault_poll(&b, 0);
         } else {
             rx_drain(&b);
+            fault_poll(&b, 0);
             usleep(200);
         }
     }

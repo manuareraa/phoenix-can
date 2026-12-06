@@ -1,0 +1,61 @@
+
+=== [2026-12-06 08:41:31] log ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/driver-gaps/logs/corrupt-20261206-084131.log  target qnxuser@192.168.122.146
+
+=== [2026-12-06 08:41:31] build
+
+=== [2026-12-06 08:41:31] start both units on fresh shared memory; check a frame gets through
+READ_CANMSG_EXT 1:
+   mid = 0x123
+   timestamp = 0x32A6A51E
+   dat len = 4
+   dat =  6f 6b 31 00
+          ok1.
+PASS baseline: unit 0 reads ok1
+front-end pids: 1282961438 1282961439 
+fe_ring_errors before: 0
+
+=== [2026-12-06 08:41:35] stop the back ends (the front ends keep running); scribble rx_head = rx_tail + 2^40
+SCRIBBLE mode=head rx_tail=1 rx_head_before=1 rx_head_after=1099511627777
+HEALTH unit=0 state=serving alarm=0 alarm_age_ms=0 be_gen=1 fe_gen=1 tx_backlog=0 hw_stalls=0 stall_starts=0 esc_resets=0 esc_win=0 esc_rx_lost=0 alarms=0 core_resets=1 rx=1 tx=0 rx_lost=0 rx_resumed=0 tx_recovered_tok=0 tx_resent=0 tx_errors=0 poison_rx=0 poison_tx=0 poison_flush=0 overruns=0 hb_fail=0 fe_ring_errors=22
+PASS front end still up, same pid
+PASS refusal counted (fe_ring_errors 0 -> 22)
+PASS a TX write on unit 0 is still accepted while RX is refused
+
+=== [2026-12-06 08:41:36] scribble a slot with the wrong sequence number
+SCRIBBLE mode=seq rx_tail=1 rx_head_before=1099511627777 rx_head_after=2
+read: []
+PASS wrong-seq slot refused and counted (fe_ring_errors 64 -> 87 in 0.3 s with rx_head sane), nothing delivered
+PASS front end still up, same pid
+
+=== [2026-12-06 08:41:38] scribble a slot with len=255 (buffer is 64 bytes)
+SCRIBBLE mode=len rx_tail=1 rx_head_before=2 rx_head_after=2
+read: [READ_CANMSG_EXT 1:
+   mid = 0x5A5
+   timestamp = 0x32E44965
+   dat len = 64
+   dat =  5a 5a 5a 5a 5a 5a 5a 5a
+          5a 5a 5a 5a 5a 5a 5a 5a
+          5a 5a 5a 5a 5a 5a 5a 5a
+          5a 5a 5a 5a 5a 5a 5a 5a
+          5a 5a 5a 5a 5a 5a 5a 5a
+          5a 5a 5a 5a 5a 5a 5a 5a
+          5a 5a 5a 5a 5a 5a 5a 5a
+          5a 5a 5a 5a 5a 5a 5a 5a
+          ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ]
+PASS len=255 slot delivered with dat len 64 (clamped), the slot's data intact
+PASS front end still up after delivering it, same pid
+front-end refusal log lines (once per back-end generation): 1
+phoenix-fe: back end gen 1: rx_head is not within one ring of rx_tail (1099511627777, 1): refused, RX paused until it makes sense
+
+=== [2026-12-06 08:41:39] undo (rx_head = rx_tail), start the back ends again, check RX works
+SCRIBBLE mode=fix rx_tail=2 rx_head_before=2 rx_head_after=2
+READ_CANMSG_EXT 1:
+   mid = 0x125
+   timestamp = 0x3305FD4D
+   dat len = 4
+   dat =  6f 6b 32 00
+          ok2.
+PASS unit 0 reads ok2 after the undo
+PASS front end never restarted, same pid and fe_gen
+
+=== [2026-12-06 08:41:42] RESULT corrupt: 0 failure(s)

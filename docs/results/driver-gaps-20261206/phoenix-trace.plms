@@ -1,0 +1,91 @@
+// Phoenix CAN under QNX's Process Launch and Monitor Service (QPLMS). QNX 8.0 documents migrating from HAM/HAF to QPLMS.
+// Format: QPLMS's own brace syntax (not JSON), // comments.
+// Docs: https://www.qnx.com/developers/docs/8.0/com.qnx.doc.plms/topic/config_plms.html
+//
+// Start (as root):  plms -v -m 10 -s all /tmp/phoenix.plms     (front end + back end)
+//                   plms -v -m 10 -s be  /tmp/phoenix.plms     (back end only; the test scripts
+//                                                                start the front end themselves)
+// -m 10: the watchdog thread checks heartbeats every 10 ms (default 100).
+//
+// Paths: every binary and log path under /tmp below is the test layout (the test scripts copy
+// everything to /tmp on the QEMU target). A deployment would put the binaries in e.g. /usr/sbin
+// (or /system/bin, as scripts/boot-image.sh does) and the logs under /var/log.
+//
+// What plms does for us:
+//  * back end dies (crash, kill -9, live update): restart it at once, forever. It recovers its
+//    state from /phoenix-can0 and the controller without a reset; clients see nothing.
+//  * back end hangs (alive but stuck): it stops calling fsp_plms_WatchdogHeartbeat(), plms kills it
+//    with SIGKILL after max_miss missed intervals and restarts it through the same path.
+//    A false trip only costs one lossless restart, so the watchdog can be aggressive.
+// No depend between fe and be: the back end already waits up to 5 s for the front end's shared
+// memory, and a front-end restart must not restart the back end (or the other way round).
+
+component "fe" {
+    task "main" {
+        command = "/tmp/phoenix-fe"
+        args = "-u0"                // NOT -c: a restart must reuse /phoenix-can0 (queued frames,
+                                    // mailboxes); -c would wipe it on every restart. Callers remove
+                                    // /dev/shmem/phoenix-can0* (three objects) before the first start for a clean run.
+        options = ["PATHNAME"]
+        stderr = "/tmp/fe0.log:a"
+        exec()
+    }
+    task "recovery" {
+        repair = "RESTART"          // the front end also restarts: clients reopen, state is in shm
+        max_tries = 2147483647
+        wait_time = 0
+    }
+}
+
+component "be" {
+    task "main" {
+        command = "/tmp/phoenix-be"
+        args = "-u0 -c0"
+        options = ["PATHNAME"]      // full path in argv[0], so 'pidin ar' shows /tmp/phoenix-be -u0
+        stderr = "/tmp/be0.log:a"
+        exec()
+    }
+    task "recovery" {
+        repair = "RESTART"
+        max_tries = 2147483647      // INT_MAX: never give up (the back end has its own crash-loop guard)
+        wait_time = 0               // ms; restart immediately
+    }
+    task "monitor" {
+        interval = 100              // ms, the documented minimum; the back end beats every 20 ms
+        max_miss = 2                // two missed intervals = hung
+        start_delay = 300           // ms after (re)start before checking; startup takes a few ms
+    }
+    task "stop" {
+        signal = 9                  // a hung driver will not handle SIGTERM: kill outright
+        term_timeout = 0
+    }
+}
+
+// Escalation alarm -> QPLMS fault (src/phoenix_be.c, esc_ladder). When resetting the controller does
+// not stop it stalling, the back end latches an alarm and parks TX (RX keeps flowing). This watcher
+// polls the front end's health devctl and exits when the alarm is latched; repair = "FAULT" turns
+// that exit into QPLMS's FAULT state for this component, which sends FSP_PLMS_NOTIFY_FAULT to
+// subscribers (NOTIFY_ALL) and runs the on_fault task (one HEALTH line into /tmp/health.log).
+// The back end itself needs no plms/control ability for this. Clear with: phoenix-stat -c (root):
+// the back end restarts, resets the controller, and "health" is started again.
+component "health" {
+    coptions = ["NOTIFY_ALL"]
+    task "main" {
+        command = "/tmp/phoenix-stat"
+        args = "-u0 -w"
+        options = ["PATHNAME"]
+        stderr = "/tmp/health.log:a"
+        exec()
+    }
+    task "recovery" {
+        repair = "FAULT"            // the watcher's exit means "alarm": no restart, go to FAULT
+    }
+    task "report" {
+        command = "/tmp/phoenix-stat"
+        args = "-u0 -e"             // HEALTH line on stderr, appended to the same log
+        options = ["PATHNAME"]
+        stderr = "/tmp/health.log:a"
+        exec()
+    }
+    on_fault = "report"
+}
