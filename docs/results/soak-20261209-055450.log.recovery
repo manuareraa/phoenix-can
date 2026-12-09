@@ -1,0 +1,4 @@
+# Back-end recovery times (start -> serving) for soak-20261209-055450, recomputed from the committed
+# .belog.gz after the run: the summary step in the log hit an awk syntax error, since fixed in scripts/soak.sh.
+# Command: zcat soak-20261209-055450.log.belog.gz | grep -oE "recovery took [0-9.]+ ms" | awk "{print \$3}" | sort -n | <the RECOVERY awk in scripts/soak.sh>
+RECOVERY n=15333 min=0.381 median=1.175 p99=4.508 max=46.788 ms

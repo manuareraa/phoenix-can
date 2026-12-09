@@ -2,6 +2,7 @@
  * phx-isotp: a diagnostic flash session over /dev/canN. Two roles, one binary:
  *   phx-isotp tester -u unit -f image [options]   UDS client: programs a 1 MB image into the ECU
  *   phx-isotp ecu    -u unit [options]            ECU simulator: UDS server that stores and hashes it
+ * SPDX-License-Identifier: Apache-2.0
  *
  * Transport: ISO 15765-2 (ISO-TP) over CAN FD, normal addressing, 11-bit IDs (tester 0x7E0 -> ECU,
  * ECU 0x7E8 -> tester by default), TX_DL 64. Frame types:

@@ -72,7 +72,8 @@ and v2, at random, about 4 a second, while 360,000 CAN FD frames went each way. 
 back end (0 stuck). Frames that arrive while a back end is frozen wait for the heartbeat (about
 0.2 s), so a quarter of them came later than 10 ms (p99 latency 215 ms); none was lost. The back
 end's own recovery step took a median 1.2 ms (p99 4.5 ms, worst 46.8 ms) over 15,333 starts. The log
-keeps every fault, every back-end start line and the harness output.
+keeps every fault, every back-end start line and the harness output (recovery times recomputed from it in
+[`soak-20261209-055450.log.recovery`](docs/results/soak-20261209-055450.log.recovery), since the log's own summary step hit a script bug).
 
 ## For judges
 

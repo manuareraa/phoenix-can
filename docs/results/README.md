@@ -40,7 +40,7 @@ purpose, and some are earlier runs that a later fix superseded. This page says w
 | `flash-20261209-053957.log` | 1 MiB UDS/ISO-TP ECU flash: Phoenix PASS across 9 kills + 1 live update (0 retries, SHA-256 match); the one-process driver aborts at block 15 of 257, and with a block-retrying tester needs 4 retries and 43.75 s. Its two baseline sessions are the negative control | README, IMPACT |
 | `flash-20261209-065825.log` | the same on the final script: Phoenix 40.60 s, 0 retries, 16,912 frames sent; the plain tester on the one-process driver aborts at block 31 on the second kill; the retrying tester 49.22 s with 4 retries | README |
 | `flash-20261209-065729.log` | reference for the run above with no faults (`KILLS=0 MODES=phoenix`): 40.03 s, 16,912 frames sent | README |
-| `soak-20261209-055450.log` (+ `.faults.gz`, `.belog.gz`, `.harness`) | one-hour soak: 15,332 random faults (kill -9, hangs, live updates), 0 lost / duplicated / corrupt / client errors each way | README, IMPACT |
+| `soak-20261209-055450.log` (+ `.faults.gz`, `.belog.gz`, `.harness`, `.recovery`) | one-hour soak: 15,332 random faults (kill -9, hangs, live updates), 0 lost / duplicated / corrupt / client errors each way | README, IMPACT |
 
 ## Logs that fail on purpose or show a known limit
 
@@ -89,3 +89,5 @@ kernel trace dumps (`trace-*-idle|loaded.kev|.txt`, 160 MB) were left out; the t
 | `all-tests-20261206-082416.log` | first all-tests run on the same code: the fuzz suite failed (a random MFILTER left set by phoenix-fuzz filtered later clients); fixed in 387edf6, kept so the failure is visible |
 | `sja1000-20261206-084719.log` | sja1000.sh: PASS |
 | `driver-gaps-20261206-085112.log` | driver-gaps.sh: 37 checks, 0 failed |
+
+The soak log's back-end recovery summary failed with an awk syntax error (fixed in `scripts/soak.sh` afterwards). The recovery numbers in the README (median 1.2 ms, p99 4.5 ms, worst 46.8 ms over 15,333 starts) are recomputed from the committed `.belog.gz`; command and output in `soak-20261209-055450.log.recovery`.
