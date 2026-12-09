@@ -348,6 +348,10 @@ in one process (`ctucan-mono`), respawned at once: by QNX QPLMS (`SUP=plms`), by
 SDP, a CONDDEATH condition with a restart action attached by `phoenix-ham`) or by `phoenix-sup`.
 In "phoenix" the same supervisor restarts only `phoenix-be`.
 
+Scope: every set-up here is our own code. QPLMS, HAM and `phoenix-sup` are only the restarter, and
+the baseline loses about the same frames under each of them, so the losses belong to the one-process
+driver design, not to the restarter. These runs do not measure or rate QNX software.
+
 | run | set-up | supervisor | RX lost | TX lost | dup | client errors |
 |---|---|---|---|---|---|---|
 | classic 8 B, 2000/s, 10000 each way, 8 kills 500 ms apart | none | – | 7986 | 7987 | 0 | 1 |

@@ -45,7 +45,7 @@ because we found none. What is claimed and what is not is listed at the end.
   "You can usually stop and restart a driver without rebooting the system."
   <https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.user_guide/topic/os_intro_Unique.html>
 - [V] Those pages say nothing about client sessions or data in flight. Our measurement of a
-  plain restart (one-process driver that resets the controller at start, CAN FD 64 B at 2500 frames/s
+  plain restart (our own one-process driver, `tools/ctucan-mono.c`, that resets the controller at start, CAN FD 64 B at 2500 frames/s
   each way, 20000 each way, 40 kill -9 scheduled 300 ms apart): under QPLMS, 36 kills landed and
   **651 RX and 36 TX frames were lost, with 36 RX / 24 TX client errors**; Phoenix in the same run,
   37 kills: 0 / 0 / 0 (`docs/results/compare-20261204-160010.log`, the run the README uses). An
@@ -59,6 +59,8 @@ because we found none. What is claimed and what is not is listed at the end.
   sessions and the frames in flight is up to the driver, which is what Phoenix adds.
 - [I] We are not aware of a stateful driver restart that keeps in-flight frames and client
   sessions in QNX's documented HAM or QPLMS facilities. A quick search is not proof.
+- [V] These numbers measure our drivers, not QNX software: HAM and QPLMS only restart the process,
+  and the baseline loses about the same frames under either.
 
 ## 5. Why a real-time OS, and why milliseconds matter
 
@@ -101,6 +103,12 @@ same ;login: article); shadow drivers (Swift et al., OSDI 2004, recovery in seco
 <https://sel4.systems/Summit/2025/slides/towards-dependable.pdf>). What Phoenix adds: the
 **controller's own state** (RX FIFO, TX buffer) survives the restart instead of being reset,
 exactly-once frames with no duplicates, on a QNX 8.0 CAN FD driver, measured frame by frame.
+
+Other QNX 8.0 work seen on 2026-12-09 [V, public pages]: `NikhilGogu/qnx-ctucanfd`, a `libcan`
+driver for the same QEMU controller, restarts the driver under a supervisor and clients reopen;
+its README says frames queued in the dead driver are lost. `tpm-tis` makes a TPM driver
+restartable without resending a command that may have run. Phoenix differs in keeping the CAN
+controller's own state across the restart, so frames are neither lost nor repeated.
 
 ## Not claimed
 

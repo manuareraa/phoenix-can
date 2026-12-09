@@ -11,7 +11,7 @@ can't fix it, Phoenix resets the controller, then raises an alarm. Everything is
 QEMU 8.2.2: x86_64 with KVM (CTU CAN FD and SJA1000 models), plus an aarch64le port under TCG
 emulation ([AARCH64.md](docs/AARCH64.md)). Nothing has run on real silicon yet.
 
-| kill -9 under load, QPLMS restarts the driver | RX lost | TX lost | client errors | RX E2E faults | RX on time ≤ 10 ms |
+| kill -9 under load, the driver restarted at once | RX lost | TX lost | client errors | RX E2E faults | RX on time ≤ 10 ms |
 |---|---|---|---|---|---|
 | one-process driver, resets the controller at start (what drivers do) | 651 | 36 | 36 RX / 24 TX | 36 | 96.7% |
 | one-process driver, **keeps** the controller as it is | 281 | 37 | 36 RX / 24 TX | 513 (499 of them garbage frames that fail the integrity check) | 98.6% |
@@ -21,19 +21,25 @@ One run, `docs/results/compare-20261204-160010.log`: CAN FD 64-byte frames, 2000
 2500/s, 40 kills scheduled (36 landed on each baseline, 37 on Phoenix). Five more runs on the final
 code (`compare-20261205-101835.log` to `-102310.log`, 34 or 35 kills landed in each): restart-at-start lost
 603–639 RX frames, keep-as-is lost 153–879 with 348–1247 garbage frames, Phoenix 0 every time.
-Other runs, HAM and our own supervisor give the same picture: [DESIGN.md › Results](docs/DESIGN.md#results-qemu-822-vm-scriptscomparesh-2026-12-04).
+Other runs with a different restarter (HAM, or our own `phoenix-sup`) give the same picture: [DESIGN.md › Results](docs/DESIGN.md#results-qemu-822-vm-scriptscomparesh-2026-12-04).
+
+**What these tables measure:** every row is a driver we wrote. The baselines are our own one-process
+driver (`tools/ctucan-mono.c`); QPLMS or HAM only starts it again after the kill, and it loses about
+the same frames whichever restarter is used. The losses come from the one-process design (the
+hardware code and the client sessions die together), not from the restarter. Nothing here measures
+or rates QNX's own software.
 
 **Against the strongest conventional setups we could build**, 20 runs each (10000 frames each way at
 2000/s, 8 kills per run; code at 4b24c43, before the bus-off and RX-filter work;
 [details and limits](docs/results/baseline-20runs-20261206.md)):
 
-| setup (all QPLMS unless noted) | RX lost, median (range) | TX lost, median (range) | client errors per run | runs with 0 lost |
+| setup (our drivers; QPLMS restarts them unless noted) | RX lost, median (range) | TX lost, median (range) | client errors per run | runs with 0 lost |
 |---|---|---|---|---|
 | restart, resets the controller | 107 (94–533) | 2 (1–8) | 16 | 0 of 20 |
 | restart, client reopens in a tight loop | 128 (112–149) | 3 (1–9) | 16 | 0 of 20 |
 | **keeps** the controller, no reset | 25 (0–426) | 3 (0–6) | 16 | 0 of 20 |
 | keeps the controller, tight reopen | 28 (0–89) | 2 (0–8) | 16 | 0 of 20 |
-| QNX HAM instead of QPLMS, tight reopen | 137 (124–156) | 2 (0–6) | 16 | 0 of 20 |
+| restart, tight reopen, restarted by HAM | 137 (124–156) | 2 (0–6) | 16 | 0 of 20 |
 | **Phoenix** | **0 (0–0)** | **0 (0–0)** | **0** | **20 of 20** |
 
 Outage time (kill to next frame) is about the same for every setup, 6.9–8.8 ms median: Phoenix wins on
@@ -99,12 +105,20 @@ of gateways and telematics units on QNX x86, HIL and bench rigs, and diagnostics
 sessions, where a dropped frame costs a failed session rather than one late signal. We found no
 field report of a CAN driver process crashing in production ([IMPACT.md](docs/IMPACT.md)).
 
-**What's new compared with QPLMS or HAM alone:** they restart a crashed driver. HAM's client
+**What Phoenix adds on top of QPLMS or HAM:** they restart a crashed driver, and Phoenix uses QPLMS for exactly that. HAM's client
 recovery library (`ha_attach`, `ha_ReConnectAttach`) lets each client reconnect and rebuild its own
 state, with client code. Phoenix works on the driver side and makes the restart invisible to
 unchanged clients: they keep their file descriptors, and every frame in the controller's FIFO or in
 flight is delivered exactly once. When a restart can't fix a fault (a wedged controller), it moves up
 to a controller reset and then raises an alarm through QPLMS.
+
+**Other QNX work close to this one [V, public pages read 2026-12-09]:** `NikhilGogu/qnx-ctucanfd`
+is a `libcan` driver for the same QEMU CTU CAN FD controller; when it dies, a supervisor starts a new
+one and clients reopen their devices, and its README says frames queued in the dead driver are lost.
+`tpm-tis` keeps a QNX TPM driver restartable without resending a command, a different device.
+Restarting a driver process is common to all of these. Phoenix is about the **controller's own
+state**: the new back end resumes from the RX FIFO pointer and TX status the controller still holds,
+so no CAN frame is lost or repeated and no client reopens.
 
 Also measured, each with a negative control that fails:
 - **1173 kills at 7 exact crash windows** in the RX and TX paths, plus 836 at random points:
