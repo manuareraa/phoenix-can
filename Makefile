@@ -9,7 +9,7 @@ CFLAGS  = -Vgcc_nto$(ARCH) -Wall -Wextra -O2 -g -Iinclude $(if $(filter 1,$(FAUL
 OUT    ?= build/$(ARCH)
 HW      = src/ctucan_hw.c src/ctucan_timing.c include/ctucan_hw.h include/ctucan_timing.h include/ctucan_regs.h
 
-all: $(OUT)/phoenix-fe $(OUT)/phoenix-be $(OUT)/phoenix-be-sja $(OUT)/ctucan-mono $(OUT)/phoenix-sup $(OUT)/phoenix-ham $(OUT)/phoenix-harness $(OUT)/phoenix-fuzz $(OUT)/phoenix-scribble $(OUT)/ctucan-probe $(OUT)/ctucan-loopback $(OUT)/ctucan-diag $(OUT)/ctucan-stress $(OUT)/ctucan-rxptr $(OUT)/phx-hog $(OUT)/phoenix-stat $(OUT)/ctucan-wedge $(OUT)/ctucan-reg $(if $(filter 1,$(FAULT)),$(OUT)/phoenix-be-fakefault) $(OUT)/rs-be $(OUT)/rs-client
+all: $(OUT)/phoenix-fe $(OUT)/phoenix-be $(OUT)/phoenix-be-sja $(OUT)/ctucan-mono $(OUT)/phoenix-sup $(OUT)/phoenix-ham $(OUT)/phoenix-harness $(OUT)/phoenix-fuzz $(OUT)/phoenix-scribble $(OUT)/ctucan-probe $(OUT)/ctucan-loopback $(OUT)/ctucan-diag $(OUT)/ctucan-stress $(OUT)/ctucan-rxptr $(OUT)/phx-hog $(OUT)/phoenix-stat $(OUT)/ctucan-wedge $(OUT)/ctucan-reg $(if $(filter 1,$(FAULT)),$(OUT)/phoenix-be-fakefault) $(OUT)/rs-be $(OUT)/rs-client $(OUT)/phx-isotp
 
 $(OUT)/ctucan-probe: tools/ctucan-probe.c
 	@mkdir -p $(OUT)
@@ -119,3 +119,8 @@ codelab: $(OUT)/rs-be-ex $(OUT)/rs-client
 $(OUT)/rs-client: template/rs_client.c $(RS)
 	@mkdir -p $(OUT)
 	$(CC) $(CFLAGS) -Itemplate -o $@ template/rs_client.c template/rs_state.c
+
+# Diagnostic flash over /dev/canN: clean-room ISO-TP (ISO 15765-2) + minimal UDS client and ECU simulator (scripts/flash.sh).
+$(OUT)/phx-isotp: tools/phx-isotp.c
+	@mkdir -p $(OUT)
+	$(CC) $(CFLAGS) -o $@ $<
