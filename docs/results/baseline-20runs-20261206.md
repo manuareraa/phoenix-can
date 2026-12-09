@@ -42,9 +42,8 @@ Duplicated frames over all runs: 0 in every setup. Unknown ("garbage") frames su
 - [V] No conventional setup reached 0 lost frames in both directions in any of the 20 runs. Phoenix did, in 20 of 20, with 0 client errors.
 - [V] The strongest baselines are `noreset` and `noreset-fast`: median RX loss falls from about 110-140 (reset) to about 25-28, and single runs reach 0 RX lost. TX loss is small everywhere (median 2-3); [I] probably because the harness TX thread is paced and the kernel queues the writes while the process restarts.
 - [V] Client errors do not go away with a faster reopen: 16 per run in every conventional setup. The application sees every kill.
-- [V] Tight reopen does not help; restart-fast and ham-fast lose slightly more RX than restart (about 128-137 against 107). Our reading [I]: the client spins on the device while the driver is still coming up, and the QEMU model has frames arriving into a fresh core with an empty FIFO either way.
+- [V] Tight reopen does not help; the two tight-reopen setups with reset lose slightly more RX than restart (about 128-137 against 107). Our reading [I]: the client spins on the device while the driver is still coming up, and the QEMU model has frames arriving into a fresh core with an empty FIFO either way.
 - [V] `noreset` pays another price: 1561-2305 frames the harness could not match to anything it had sent. [I] These are most likely frames read from a core whose receive FIFO or pointer state the restarted process did not agree with; we did not trace the cause. A real driver would also have to deal with that.
-- [V] HAM (ham-fast) is no better than QPLMS here. It restarts the same single process; the cost is the lost queue, not the supervisor.
 - [V] Outage time (kill to next delivered frame) is similar for all setups, 6-9 ms median. Phoenix does not win on outage time; it wins on what happens to frames and clients during it.
 - [V] Phoenix is not flawless on time: its worst runs were 97.380 % on-time RX (`compare-20261206-075732.log`, the third run in the list: 262 frames late, none lost) and 93.210 % on-time TX. Late frames were delivered, not lost. We have not found the cause of those two runs; a noisy VM host is the obvious suspect [I] but we did not test that.
 - Worst outliers of the conventional setups (163 ms, 139 ms, 123 ms single outages) are one-off; the medians are the figure to read.
@@ -55,7 +54,7 @@ Duplicated frames over all runs: 0 in every setup. Unknown ("garbage") frames su
 - The conventional drivers are ours (`ctucan-mono` is our own code with the same hardware layer as Phoenix's back end), so "strongest conventional" means strongest we could build, not every driver on the market.
 - The loop was run once, on 2026-12-06, with the code at 4b24c43. The logs have a few lines cut short (tee writes racing the summary grep); `baseline-summary.py` skips incomplete lines and the complete copy of each line is used.
 - Medians over 20 runs are quoted with ranges; no significance test was done.
-- There is no HAM + no-reset setup; HAM made no difference with reset, so we did not add it.
+- There is no HAM + no-reset setup.
 - The no-reset setups do not flush the RX FIFO at start; a careful driver would, which would trade the garbage frames for more lost ones. Not traced.
-- The outage clock starts at the kill command, before the kernel has torn the process down [I]. This applies to every setup the same way.
+- The outage clock starts at the kill command. This applies to every setup the same way.
 - The `.runs` file lists the log paths in the worktree the loop ran in (`driver-gaps-base/logs`); the committed copies are the same files in `baseline-20/`.

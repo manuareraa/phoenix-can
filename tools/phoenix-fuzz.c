@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 /*
  * phoenix-fuzz: throw malformed and random devctls at phoenix-fe and check that neither the front
  * end nor the back end dies or changes generation. Known CAN devctls get random sizes and

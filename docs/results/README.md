@@ -11,8 +11,9 @@ purpose, and some are earlier runs that a later fix superseded. This page says w
 |---|---|---|
 | `compare-20261204-160010.log` | baseline vs Phoenix, the README table | README, DESIGN › Results |
 | `compare-20261204-101834.log` | latency with no kills (`-k 0`) | DESIGN › Results |
-| `crashpoints-20261204-102715.log` | 7 exact crash windows + the 836-kill random campaign | README, DESIGN, SAFETY |
-| `trace-20261204-150625.log`, `trace-20261204-152739.log`, `trace-20261205-052206.log` | kernel trace, kill → serving at 500 frames/s, idle and loaded (runs 1–3; with run 5, `trace-20261205-101528.log`, it is 2.3–13.7 ms over 160 kills: 8 runs × 20) | README, DESIGN, SAFETY |
+| `crashpoints-20261204-094252.log`, `crashpoints-20261204-094400.log` | 7 exact crash windows (318 kills) and kills during recovery (855): the 1173 crash-window kills, all 0 lost | README, DESIGN, SAFETY |
+| `crashpoints-20261204-102715.log` | the 836-kill random campaign | README, DESIGN, SAFETY |
+| `trace-20261204-150625.log`, `trace-20261204-152739.log`, `trace-20261205-052206.log` | kernel trace, kill → serving at 500 frames/s, idle and loaded (runs 1–3; with run 5, `trace-20261205-101528.log`, and `trace-20261205-145346.log`, `-150712.log`, `-152505.log` on the final code: 280 kills, median 2.8–6.7 ms per run, worst 22.9 ms) | README, DESIGN, SAFETY |
 | `trace-20261205-060141.log` | kernel trace at 100 frames/s with idle CPUs: median 11.5 ms, worst 42.7 ms | README, DESIGN › Kernel trace |
 | `hang-20261204-153128.log` | hang caught by the QPLMS heartbeat | DESIGN, SAFETY |
 | `wedge-20261204-162931.log` | escalation ladder (cases A, B, C) | README, DESIGN, SAFETY |
@@ -38,9 +39,10 @@ purpose, and some are earlier runs that a later fix superseded. This page says w
 | `sja1000-20261205-151733.log` | SJA1000 back end, fifth run, on the bounded-recovery code that went into 00d3174: every crash window clean, `tx_resent 0` | SJA1000 |
 | `secpol-20261205-152305.log`, `secpol-20261205-152415.log` | least privilege on 00d3174 (alone, then in the full battery), after the stale-shm fix to steps 2a/2c | DESIGN › Least privilege |
 | `flash-20261209-053957.log` | 1 MiB UDS/ISO-TP ECU flash: Phoenix PASS across 9 kills + 1 live update (0 retries, SHA-256 match); the one-process driver aborts at block 15 of 257, and with a block-retrying tester needs 4 retries and 43.75 s. Its two baseline sessions are the negative control | README, IMPACT |
-| `flash-20261209-065825.log` | the same on the final script: Phoenix 40.60 s, 0 retries, 16,912 frames sent; the plain tester on the one-process driver aborts at block 31 on the second kill; the retrying tester 49.22 s with 4 retries | README |
-| `flash-20261209-065729.log` | reference for the run above with no faults (`KILLS=0 MODES=phoenix`): 40.03 s, 16,912 frames sent | README |
-| `soak-20261209-055450.log` (+ `.faults.gz`, `.belog.gz`, `.harness`, `.recovery`) | one-hour soak: 15,332 random faults (kill -9, hangs, live updates), 0 lost / duplicated / corrupt / client errors each way | README, IMPACT |
+| `flash-20261209-065825.log` | **no live update in this run**: the update's `mv` failed (`Operation not permitted`, a root-owned `/tmp/phoenix-be` left by an earlier root run) and the log shows `software v2 starts: 0`, so it was 10 kills; its summary line "incl. 1 live update" is wrong. Phoenix 40.60 s, 0 retries; the plain tester aborts at block 31; the retrying tester 49.22 s with 4 retries. Kept as found; `flash.sh` now uses sudo for the swap and fails the run when no v2 back end starts | README |
+| `flash-20261209-065729.log` | reference for the run above with no faults (`KILLS=0 MODES=phoenix`): 40.03 s, 16,912 frames sent | (history) |
+| `flash-20261209-092315.log`, `-092642.log`, `-092832.log` | the fixed script, three runs: Phoenix PASS in each (9 kills + 1 live update installed, 6 back-end starts on v2, 0 retries, 32.2 s, SHA-256 match); the plain tester on the one-process driver completes once (10 reopens, 32.39 s) and aborts twice (block 15, block 210); the retrying tester 34.30 / 40.57 / 38.60 s with 1 / 4 / 3 retries | README, IMPACT |
+| `soak-20261209-055450.log` (+ `.faults.gz`, `.belog.gz`, `.harness`, `.recovery`) | one-hour soak: 15,332 random faults (kill -9, hangs, live updates), 0 lost / duplicated / corrupt / client errors each way. The harness counted 15,199 restarts during its traffic (generation 1 → 15,200; `core_resets 1` is the first start); the last 133 faults came after the traffic ended because the script stopped the injector about 35 s late | README, IMPACT |
 
 ## Logs that fail on purpose or show a known limit
 

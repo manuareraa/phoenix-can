@@ -57,7 +57,7 @@ run_one(){
     local mode="$1" pidq tflags="" upd_at=0
     step "[$mode] fresh start"
     stop_all
-    vm "cd /tmp; sudo rm -f /tmp/be0.log /tmp/be1.log /tmp/drv.log /tmp/ecu.log /tmp/kill.log /tmp/plms.log; cp /tmp/phoenix-be.v1 /tmp/phoenix-be"
+    vm "cd /tmp; sudo rm -f /tmp/be0.log /tmp/be1.log /tmp/drv.log /tmp/ecu.log /tmp/kill.log /tmp/plms.log /tmp/phoenix-be /tmp/stage/pbe.new; sudo cp /tmp/phoenix-be.v1 /tmp/phoenix-be"
     vm "cd /tmp; sudo sh -c './phoenix-fe -c -u1 >/tmp/fe1.log 2>&1 & ./phoenix-sup -- /tmp/phoenix-be -u1 -c1 >/tmp/be1.log 2>&1 &'"
     case "$mode" in
         phoenix) pidq="$BE0"; upd_at=$(( (KILLS + 1) / 2 ))
@@ -83,8 +83,9 @@ while [ \$i -le $KILLS ]; do
   p=\$($pidq)
   if [ $upd_at -ne 0 ] && [ \$i -eq $upd_at ]; then
     if sudo /tmp/phoenix-be.v2 -C -u0 >/dev/null 2>&1; then
-      cp /tmp/phoenix-be.v2 /tmp/stage/pbe.new && mv -f /tmp/stage/pbe.new /tmp/phoenix-be
-      echo \"fault \$i: LIVE UPDATE v1->v2, kill -9 old back end pid \$p\"
+      if sudo cp /tmp/phoenix-be.v2 /tmp/stage/pbe.new && sudo mv -f /tmp/stage/pbe.new /tmp/phoenix-be; then
+        echo \"fault \$i: LIVE UPDATE v1->v2, kill -9 old back end pid \$p\"
+      else echo \"fault \$i: live update INSTALL FAILED (cp/mv), kill -9 old back end pid \$p\"; fi
     else echo \"fault \$i: live update REFUSED by -C check\"; fi
   else echo \"fault \$i: kill -9 pid \$p\"; fi
   [ -n \"\$p\" ] && sudo kill -9 \$p
@@ -110,11 +111,18 @@ echo \$! >/tmp/inject.pid; echo injector started"
     tres="$(grep -E '^RESULT flash:' "/tmp/flash-tester-$$.txt" | tail -1)"
     ecures="$(vm "grep -E 'ECU RESULT' /tmp/ecu.log | tail -1")"
     local nk; nk="$(vm "grep -c 'fault [0-9]' /tmp/kill.log" | tr -d ' \r')"
+    local nv2=0 nupd=0
+    if [ "$mode" = phoenix ]; then
+        nv2="$(vm "grep -c 'serving, software v2' /tmp/be0.log" | tr -d ' \r')"
+        nupd="$(vm "grep -c 'LIVE UPDATE v1->v2' /tmp/kill.log" | tr -d ' \r')"
+        SUMMARY="$SUMMARY
+[$mode] live updates installed: ${nupd:-0}; software v2 back-end starts: ${nv2:-0}"
+    fi
     SUMMARY="$SUMMARY
 [$mode] faults injected during the session: ${nk:-0}; wall ${dt}s
     tester: ${tres:-no RESULT line}
     ecu:    ${ecures:-no ECU RESULT line: the ECU was still waiting for the rest of the download when stopped}"
-    eval "TRES_${mode//-/_}=\"\$tres\"; ECU_${mode//-/_}=\"\$ecures\"; NK_${mode//-/_}=\"\${nk:-0}\""
+    eval "TRES_${mode//-/_}=\"\$tres\"; ECU_${mode//-/_}=\"\$ecures\"; NK_${mode//-/_}=\"\${nk:-0}\"; NV2_${mode//-/_}=\"\${nv2:-0}\"; NUPD_${mode//-/_}=\"\${nupd:-0}\""
     rm -f "/tmp/flash-tester-$$.txt"
     stop_all
 }
@@ -126,9 +134,12 @@ step "summary (image sha256 $HOST_SHA)"
 echo "$SUMMARY"
 RC=0
 if [[ " $MODES " == *" phoenix "* ]]; then
-    if [[ "${TRES_phoenix:-}" == *"PASS"* && "${TRES_phoenix:-}" == *"$HOST_SHA"* && "${ECU_phoenix:-}" == *"complete"* && "${ECU_phoenix:-}" == *"$HOST_SHA"* && ( "$KILLS" -eq 0 || "${NK_phoenix:-0}" -ge 1 ) ]]; then
+    UPD_OK=1
+    if [ "$KILLS" -ge 1 ] && { [ "${NUPD_phoenix:-0}" -lt 1 ] || [ "${NV2_phoenix:-0}" -lt 1 ]; }; then UPD_OK=0; fi
+    if [ "$UPD_OK" -eq 0 ]; then echo "RESULT FAIL: the live-update fault did not take effect (updates installed ${NUPD_phoenix:-0}, software v2 starts ${NV2_phoenix:-0})"; RC=1
+    elif [[ "${TRES_phoenix:-}" == *"PASS"* && "${TRES_phoenix:-}" == *"$HOST_SHA"* && "${ECU_phoenix:-}" == *"complete"* && "${ECU_phoenix:-}" == *"$HOST_SHA"* && ( "$KILLS" -eq 0 || "${NK_phoenix:-0}" -ge 1 ) ]]; then
         if [ "$KILLS" -eq 0 ]; then echo "RESULT PASS (reference, no faults injected): Phoenix flash session completed; ECU SHA-256 = image SHA-256"
-        else echo "RESULT PASS: Phoenix flash session completed across ${NK_phoenix} back-end faults (incl. 1 live update); ECU SHA-256 = image SHA-256"; fi
+        else echo "RESULT PASS: Phoenix flash session completed across ${NK_phoenix} back-end faults (incl. 1 live update; software v2 served ${NV2_phoenix} back-end starts); ECU SHA-256 = image SHA-256"; fi
     elif [[ "$KILLS" -ne 0 && "${NK_phoenix:-0}" -lt 1 ]]; then echo "RESULT FAIL: no fault landed during the Phoenix session, so it proves nothing"; RC=1
     else echo "RESULT FAIL: Phoenix flash session did not complete with a matching SHA-256"; RC=1; fi
 fi

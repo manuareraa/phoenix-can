@@ -1,6 +1,6 @@
 /*
  * phoenix-ham: hand a driver to the QNX High Availability Manager (HAM) with a
- * "restart on death" rule, the stock way to keep a QNX driver alive.
+ * "restart on death" rule (used by the earlier comparison runs).
  *   phoenix-ham <entity> '<full command line>'   HAM starts the program and restarts it whenever it dies
  *   phoenix-ham -d <entity>                     detach (HAM stops watching; the program keeps running)
  * The HAM itself (ham) must already be running. Follows the "Simple restart" example in the

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 /*
  * phoenix-scribble: TEST ONLY. Plays a back end gone bad: writes impossible values into the
  * back-end part of the shared memory (/phoenix-canN.be) to check that the front end refuses them,

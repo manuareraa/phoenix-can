@@ -44,23 +44,20 @@ because we found none. What is claimed and what is not is listed at the end.
   <https://qnx.com/developers/docs/8.0/com.qnx.doc.ham/topic/intro_SOFTWARE.html>.
   "You can usually stop and restart a driver without rebooting the system."
   <https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.user_guide/topic/os_intro_Unique.html>
-- [V] Those pages say nothing about client sessions or data in flight. Our measurement of a
+- [V] Our measurement of a
   plain restart (our own one-process driver, `tools/ctucan-mono.c`, that resets the controller at start, CAN FD 64 B at 2500 frames/s
   each way, 20000 each way, 40 kill -9 scheduled 300 ms apart): under QPLMS, 36 kills landed and
   **651 RX and 36 TX frames were lost, with 36 RX / 24 TX client errors**; Phoenix in the same run,
   37 kills: 0 / 0 / 0 (`docs/results/compare-20261204-160010.log`, the run the README uses). An
-  earlier set-up that ends the traffic sooner (33–34 kills landed) gives the same picture under HAM
-  (644 RX / 32 TX lost) and QPLMS (576 / 42); those are different runs, not the same run counted
+  earlier set-up that ends the traffic sooner (33–34 kills landed) also shows our baseline losing
+  frames and Phoenix at 0, with HAM and with QPLMS as the restarter; those are different runs, not the same run counted
   twice ([DESIGN.md](DESIGN.md#results-qemu-822-vm-scriptscomparesh-2026-12-04)).
 - [V] QNX 8.0 also ships QPLMS (Process Launch and Monitor Service), which starts processes,
   restarts them on death and kills and restarts them when their heartbeat stops
   (<https://www.qnx.com/developers/docs/8.0/com.qnx.doc.plms/topic/config_plms.html>). Phoenix
-  uses it as its default supervisor. [I] Like HAM, it restarts the process; keeping the client
-  sessions and the frames in flight is up to the driver, which is what Phoenix adds.
-- [I] We are not aware of a stateful driver restart that keeps in-flight frames and client
-  sessions in QNX's documented HAM or QPLMS facilities. A quick search is not proof.
-- [V] These numbers measure our drivers, not QNX software: HAM and QPLMS only restart the process,
-  and the baseline loses about the same frames under either.
+  uses it as its default supervisor. Keeping the client sessions and the frames in flight across a
+  restart is the part Phoenix's own driver design does.
+- [V] These numbers measure our drivers, not QNX software: QPLMS or HAM only restarts the process.
 
 ## 5. Why a real-time OS, and why milliseconds matter
 
@@ -69,8 +66,8 @@ because we found none. What is claimed and what is not is listed at the end.
   possible hazard; detection plus reaction must fit inside it. There is no universal value: it
   comes from each item's hazard analysis. Published illustrations use about 0.5 s for steering. <https://www.jtekt.co.jp/e/engineering-journal/assets/1017/1017e_07.pdf>,
   <https://saemobilus.sae.org/content/2019-01-0110>
-- [I] Phoenix's back end serves again 2.3–13.7 ms after a kill in the kernel-trace timing (160 kills
-  at 500 frames/s, 8 runs × 20, on QEMU; at 100 frames/s with idle CPUs the median is 11.5 ms and the worst 42.7 ms), with no
+- [I] Phoenix's back end serves again a median 2.8–6.7 ms after a kill in the kernel-trace timing (280 kills
+  at 500 frames/s, 14 runs × 20, on QEMU; 95th percentile up to 11.8 ms, worst 22.9 ms; at 100 frames/s with idle CPUs the median is 11.5 ms and the worst 42.7 ms), with no
   frame lost or doubled.
   That leaves room inside sub-second budgets, but each item must be analysed; this is no
   certification and no ASIL claim.
@@ -98,10 +95,10 @@ because we found none. What is claimed and what is not is listed at the end.
   moves a firmware image in long multi-frame messages, and a single lost frame aborts the message
   and usually the session. [V, QEMU] `scripts/flash.sh` shows it: a 1 MiB download from a tester to
   an ECU completes with a matching SHA-256 across 9 kills and a live update of Phoenix, with an
-  unchanged tester, no retries and about the time of a fault-free run; on our one-process driver
-  the same session aborts within the first two kills, and a tester that retries whole blocks needs
-  4 retries and 23–32% more time (two runs: [1](results/flash-20261209-053957.log),
-  [2](results/flash-20261209-065825.log)). Who benefits: test benches, end-of-line flashing
+  unchanged tester, no retries and at full line rate, in 3 runs of 3; on our one-process driver
+  the same session aborted in 2 of 3, and a tester that retries whole blocks needs 1–4 retries and
+  6–26% more time ([1](results/flash-20261209-092315.log), [2](results/flash-20261209-092642.log),
+  [3](results/flash-20261209-092832.log); two earlier runs agree). Who benefits: test benches, end-of-line flashing
   stations and gateways on QNX that flash other ECUs. We found no field data on how often a
   driver fault spoils a real flashing session.
 

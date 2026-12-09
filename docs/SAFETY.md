@@ -60,7 +60,7 @@ measures recovery in that mode. The security policy grants the set-up type `phx_
 
 | fault | how it is detected | reaction | measured result (QEMU) |
 |---|---|---|---|
-| back end killed (SIGKILL at 7 exact points in the RX and TX paths, and at random points) | QPLMS sees the process die | restart at once, no controller reset, resume from shared memory | 0 lost / 0 dup / 0 corrupt over 1173 kills at the 7 points and 836 at random points, at the tested rates |
+| back end killed (SIGKILL at 7 exact points in the RX and TX paths, and at random points) | QPLMS sees the process die | restart at once, no controller reset, resume from shared memory | 0 lost / 0 dup / 0 corrupt over 1173 kills at the 7 points (`crashpoints-20261204-094252.log`, `-094400.log`) and 836 at random points (`-102715.log`), at the tested rates; one earlier overload run (703 kills, RX FIFO overflowing at 250 frames/s) counted 1 frame lost after a flushed FIFO, reported, not silent |
 | back end hangs (RX or TX side stuck) | progress-only heartbeat stops; QPLMS misses 2 × 100 ms | SIGKILL, then the same restart | 0 lost / 0 dup |
 | controller wedged (TX never completes) | 1 s hardware-wait budget runs out, twice | restart, then controller reset, then alarm (QPLMS FAULT) | one wedge: 0 TX lost; permanent wedge: alarm after 3 resets, RX keeps flowing |
 | poison frame (crashes every back end that handles it) | crash-loop guard: back ends keep dying in the same direction with no progress past a snapshot (`-p`, default 3) | drop that one frame, log it | the frames before and after it delivered |
@@ -79,7 +79,7 @@ listed, not proven bounds and not a worst-case execution time analysis:
 
 | fault | detection | reaction | total | source |
 |---|---|---|---|---|
-| crash | QPLMS death notice (inside the total) | restart + recovery | **2.34–13.67 ms** kill → serving, 160 kills at 500 frames/s; **up to 42.71 ms** (median 11.52) at 100 frames/s with idle CPUs, where the kernel's teardown of the dead process is slower; kernel timestamps | `docs/results/trace-20261204-150625.log`, `trace-20261204-152739.log`, `trace-20261205-052206.log`, `trace-20261205-060141.log`, `trace-20261205-101528.log` |
+| crash | QPLMS death notice (inside the total) | restart + recovery | our back end's kill → serving on this VM: **median 2.78–6.75 ms per run, 95th percentile up to 11.78 ms, worst 22.85 ms**, 280 kills at 500 frames/s; **up to 42.71 ms** (median 11.52) at 100 frames/s with idle CPUs; kernel timestamps on QEMU | `docs/results/trace-20261204-150625.log`, `trace-20261204-152739.log`, `trace-20261205-052206.log`, `trace-20261205-060141.log`, `trace-20261205-101528.log`, `trace-20261205-145346.log`, `trace-20261205-150712.log`, `trace-20261205-152505.log` |
 | crash, with a [hot standby](DESIGN.md#hot-standby-taking-over-without-a-new-process) | QPLMS not involved: the kernel hands over the serving lock | takeover + recovery | **0.92–8.45 ms median, up to 27.95 ms max** kill → serving in 13 runs of 40 kills (harness timestamps; 2.64–8.45 ms on the final layout); plain restart in the same runs: 10.46–17.42 ms median, up to 31.52 ms max | `docs/results/standby-20261205-*.log` (DESIGN › Hot standby) |
 | hang | 214–225 ms | 1.6–1.9 ms | **214.6–226.4 ms** | `docs/results/hang-20261204-153128.log` |
 | one wedge | 2 × (1 s budget + about 0.2 s) | restarts + 1 controller reset | **TX out up to 2.46 s**, RX unaffected | `docs/results/wedge-20261204-162931.log` |

@@ -1,7 +1,7 @@
 /*
  * ctucan-mono: the BASELINE. A conventional single-process driver built from the same code:
  * resource manager and hardware access in one process, state in private memory, and the core
- * is reset at every start. This is what a plain HAM or QPLMS restart gives you.
+ * is reset at every start. A supervisor (QPLMS, HAM or phoenix-sup) restarts it after a kill.
  *   ctucan-mono [-u unit] [-c core] [-n] [-q]
  *   -n: do not reset a core that is already enabled (a fairer baseline: nothing in the FIFO is thrown
  *       away, but the driver has no saved state, so a frame cut mid-read leaves the FIFO misaligned
