@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Soak: about an hour of random faults on unit 0's back end while CAN FD traffic flows both ways.
-#   [SOAK_S=3600] [RATE=100] [GAP_MS=100] [HANG_PCT=20] [UPD_PCT=5] [VM_IP=...] scripts/soak.sh
+#   [SOAK_S=3600] [RATE=100] [GAP_MS=20] [HANG_PCT=20] [UPD_PCT=5] [VM_IP=...] scripts/soak.sh
 # Stack: phoenix-fe + phoenix-be on CTU core 0 under QPLMS (config/phoenix.plms, heartbeat watchdog on),
 # with phoenix-harness as the client (/dev/can0, standard CAN devctls) and the bus peer on core 1:
 # RATE frames/s each way, CAN FD 64 bytes, every frame numbered, for SOAK_S seconds.
@@ -21,7 +21,7 @@ TS="$(date +%Y%m%d-%H%M%S)"
 LOG="$ROOT/docs/results/soak-$TS.log"; exec > >(tee -a "$LOG") 2>&1
 . "$ROOT/scripts/env.sh"
 SUP=plms
-SOAK_S="${SOAK_S:-3600}"; RATE="${RATE:-100}"; GAP_MS="${GAP_MS:-100}"; HANG_PCT="${HANG_PCT:-20}"; UPD_PCT="${UPD_PCT:-5}"
+SOAK_S="${SOAK_S:-3600}"; RATE="${RATE:-100}"; GAP_MS="${GAP_MS:-20}"; HANG_PCT="${HANG_PCT:-20}"; UPD_PCT="${UPD_PCT:-5}"
 vm(){ ssh -o BatchMode=yes -o ServerAliveInterval=30 "$V" "$@" 2>&1 | grep -v -i 'zoxide\|configuration issue\|filing an issue\|_ZO_DOCTOR\|github.com/ajeet'; }
 step(){ echo; echo "=== [$(date '+%F %T')] $*"; }
 FAILS=0
@@ -42,6 +42,7 @@ scp -q -o BatchMode=yes "$B"/{phoenix-fe,phoenix-be.v1,phoenix-harness} "$ROOT/b
 . "$ROOT/scripts/sup-lib.sh"
 sup_copy || { echo "FAIL: copy supervisor"; exit 1; }
 sup_stop
+vm "sudo touch /tmp/soak.stop; for p in \$(pidin ar | grep -E 'sh /tmp/soak-inject.sh' | grep -v grep | awk '{print \$1}'); do sudo kill -9 \$p; done; true"   # a leftover injector from an earlier run
 vm "cd /tmp/stage && for f in *; do mv -f \$f /tmp/\$f; done; cp /tmp/phoenix-be.v1 /tmp/phoenix-be; sudo rm -f /tmp/soak.stop /tmp/soak-faults.txt /tmp/soak-harness.txt"
 
 step "start: front end, back end under QPLMS (watchdog every 10 ms)"
@@ -106,7 +107,7 @@ NH=$(echo "$INJ" | grep -oE 'hangs=[0-9]+' | cut -d= -f2); NU=$(echo "$INJ" | gr
 NS=$(echo "$INJ" | grep -oE 'stuck=[0-9]+' | cut -d= -f2)
 STARTS=$(grep -c 'serving, software' "$LOG.belog"); V2=$(grep -c 'serving, software v2' "$LOG.belog")
 step "back-end recovery times (from its own log: start -> serving)"
-grep -oE 'recovery took [0-9.]+ ms' "$LOG.belog" | awk '{print $3}' | sort -n | awk '{a[NR]=$1} END { if (NR) printf "RECOVERY n=%d min=%.3f median=%.3f p99=%.3f max=%.3f ms\n", NR, a[1], a[int((NR+1)/2)], a[int(NR*0.99)>0?int(NR*0.99):1], a[NR] }'
+grep -oE 'recovery took [0-9.]+ ms' "$LOG.belog" | awk '{print $3}' | sort -n | awk '{a[NR]=$1} END { i=int(NR*0.99); if (i<1) i=1; if (NR) printf "RECOVERY n=%d min=%.3f median=%.3f p99=%.3f max=%.3f ms\n", NR, a[1], a[int((NR+1)/2)], a[i], a[NR] }'
 grep -E 'overrun|lost|guard' "$LOG.belog" | sort | uniq -c | sort -rn | head -5
 
 step "checks"
