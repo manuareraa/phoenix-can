@@ -12,8 +12,8 @@
 #     six runs (1.9 times faster), so the gate now tests the claim and the ratio is reported instead;
 #   * killing the WAITING back end never disturbs the serving one (no new generation), and QPLMS
 #     brings it back as the standby.
-# The worst case is reported, not checked: on the QEMU target it is set by the kernel tearing down
-# the dead process while the standby takes over, and the standby does not improve it.
+# The worst case is reported, not checked: on this QEMU VM the standby does not improve it, and we
+# have not traced where that time goes.
 # Logs every step to logs/standby-<time>.log.   [VM_IP=...] [KILLS=40] scripts/standby.sh
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; mkdir -p "$ROOT/logs"
