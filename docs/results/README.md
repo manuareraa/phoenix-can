@@ -37,6 +37,10 @@ purpose, and some are earlier runs that a later fix superseded. This page says w
 | `wedge-20261205-153237.log`, `live-update-20261205-153408.log` | escalation ladder and live update on 00d3174 | DESIGN |
 | `sja1000-20261205-151733.log` | SJA1000 back end, fifth run, on the bounded-recovery code that went into 00d3174: every crash window clean, `tx_resent 0` | SJA1000 |
 | `secpol-20261205-152305.log`, `secpol-20261205-152415.log` | least privilege on 00d3174 (alone, then in the full battery), after the stale-shm fix to steps 2a/2c | DESIGN › Least privilege |
+| `flash-20261209-053957.log` | 1 MiB UDS/ISO-TP ECU flash: Phoenix PASS across 9 kills + 1 live update (0 retries, SHA-256 match); the one-process driver aborts at block 15 of 257, and with a block-retrying tester needs 4 retries and 43.75 s. Its two baseline sessions are the negative control | README, IMPACT |
+| `flash-20261209-065825.log` | the same on the final script: Phoenix 40.60 s, 0 retries, 16,912 frames sent; the plain tester on the one-process driver aborts at block 31 on the second kill; the retrying tester 49.22 s with 4 retries | README |
+| `flash-20261209-065729.log` | reference for the run above with no faults (`KILLS=0 MODES=phoenix`): 40.03 s, 16,912 frames sent | README |
+| `soak-20261209-055450.log` (+ `.faults.gz`, `.belog.gz`, `.harness`) | one-hour soak: 15,332 random faults (kill -9, hangs, live updates), 0 lost / duplicated / corrupt / client errors each way | README, IMPACT |
 
 ## Logs that fail on purpose or show a known limit
 

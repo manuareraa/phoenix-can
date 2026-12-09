@@ -45,12 +45,41 @@ or rates QNX's own software.
 Outage time (kill to next frame) is about the same for every setup, 6.9–8.8 ms median: Phoenix wins on
 what happens to frames and clients during the outage, not on speed.
 
+**A real job across crashes: reflashing an ECU** (`scripts/flash.sh`, [log](docs/results/flash-20261209-065825.log)).
+A tester on unit 0 sends a 1 MiB image to a simulated ECU on unit 1 with UDS (RequestDownload,
+TransferData, RequestTransferExit) over ISO-TP, the protocols diagnostic testers use
+(`tools/phx-isotp.c`, written from the public protocol descriptions). While it runs, unit 0's driver is
+killed with `kill -9` nine times and live-updated v1 → v2 once. The ECU checks the image's SHA-256.
+
+| driver on the tester's side | session | time | block retries | ECU saw |
+|---|---|---|---|---|
+| no faults (reference, [log](docs/results/flash-20261209-065729.log)) | done | 40.0 s | 0 | a clean transfer |
+| one-process driver (restarted by QPLMS), plain tester | **aborted** at block 31 of 257, on the second kill (flow-control timeout) | 6.8 s | 0 | a broken transfer |
+| same driver, tester that reopens and retries a whole block (up to 5 times) | done | 49.2 s (+23%) | 4 | 4 aborted ISO-TP messages; image OK |
+| **Phoenix**, 9 kills + 1 live update | **done, unchanged tester** | **40.6 s** | **0** | **a clean transfer, SHA-256 matches** |
+
+Phoenix's session sent exactly the same 16,912 frames as the run with no faults. An earlier run of the
+same test ([log](docs/results/flash-20261209-053957.log)) gives the same picture: Phoenix 33.1 s with 0
+retries, the plain tester aborted at block 15 on the first kill, the retrying tester took 43.8 s with 4
+retries. The time per run moves with the VM's load (about 31 KiB/s at best, set by the 1 ms gap
+between ISO-TP frames).
+
+**One hour of random faults** (`scripts/soak.sh`, [log](docs/results/soak-20261209-055450.log)): 15,332 faults
+in 60 minutes on one back end under QPLMS: 11,418 `kill -9`, 3,162 hangs (the back end
+frozen with SIGSTOP until the QPLMS heartbeat replaced it) and 752 live updates between v1
+and v2, at random, about 4 a second, while 360,000 CAN FD frames went each way. **0 lost,
+0 duplicated, 0 corrupt, 0 client errors**, in both directions; every fault was followed by a new
+back end (0 stuck). Frames that arrive while a back end is frozen wait for the heartbeat (about
+0.2 s), so a quarter of them came later than 10 ms (p99 latency 215 ms); none was lost. The back
+end's own recovery step took a median 1.2 ms (p99 4.5 ms, worst 46.8 ms) over 15,333 starts. The log
+keeps every fault, every back-end start line and the harness output.
+
 ## For judges
 
 | Criterion | What to look at | Where it is shown |
 |---|---|---|
 | Technological implementation | A new back end resumes from the controller's own RX FIFO pointer and TX status; exactly-once TX (journal plus TX status) and RX; a restart → reset → alarm ladder | [DESIGN.md › Recovery](docs/DESIGN.md#recovery-without-resetting-the-controller); `scripts/crashpoints.sh` (1173 kills at 7 exact crash windows, 0 lost, with a negative control that loses frames); [FORMAL.md](docs/FORMAL.md) (TLA+ model, checked with TLC); controller gaps closed: bus-off detection with ERCRST recovery, CTU bit timing, hardware RX timestamps, an RX ID filter (`scripts/driver-gaps.sh`, 37 checks; QEMU models no fault confinement or bit timing, so those parts are tested with a fake fault source and register read-back) |
-| Design (a product, not a demo) | Starts from a QNX boot image under QPLMS; stock `canctl` works unchanged; a least-privilege security policy; a release build without test hooks; two controllers behind one front end | `scripts/boot-image.sh`, `scripts/canctl-test.sh`, `scripts/secpol.sh`, `scripts/sja1000.sh`; 18 test suites in `scripts/all-tests.sh` |
+| Design (a product, not a demo) | A 1 MiB UDS/ISO-TP ECU flash completes across 9 kills and a live update with an unchanged tester, in the time of a fault-free run (the one-process driver aborts it); 15,332 random faults in one hour, 0 lost; starts from a QNX boot image under QPLMS; stock `canctl` works unchanged; a least-privilege security policy; a release build without test hooks; two controllers behind one front end | `scripts/flash.sh`, `scripts/soak.sh`, `scripts/boot-image.sh`, `scripts/canctl-test.sh`, `scripts/secpol.sh`, `scripts/sja1000.sh`; 18 test suites in `scripts/all-tests.sh` |
 | Potential impact, and why a real-time OS | Live driver update and hang recovery with no client changes, for gateways, telematics units, bench and HIL rigs, diagnostics and flashing sessions; kill → serving in 2.3–13.7 ms in the kernel trace | [IMPACT.md](docs/IMPACT.md), [SAFETY.md](docs/SAFETY.md), `scripts/trace.sh` |
 | Innovation and AI | Driver state kept outside the driver process, plus resuming the controller instead of resetting it; AI mutation testing of the test suite (22/30 and 24/30 bugs caught on first contact) | [ai/README.md](ai/README.md) |
 | Best use of QNX-specific technologies | Resource manager and message passing, QPLMS restart and heartbeat, security policy and privilege drop, robust shared mutexes (hot standby), kernel event trace, `mkqnximage` | the QNX evidence table below |
@@ -66,6 +95,8 @@ source ~/qnx800/qnxsdp-env.sh
 make                                   # -> build/x86_64/ (with test hooks); make release for the deploy build
 VM_IP=<target> scripts/phoenix-demo.sh # kills the back end 4 times while stock canctl reads 30 frames, in order, once each
 VM_IP=<target> scripts/all-tests.sh    # every test suite, one log in logs/
+VM_IP=<target> scripts/flash.sh       # 1 MiB UDS/ISO-TP ECU flash across 9 kills + 1 live update, then the same on the one-process driver (~3 min)
+VM_IP=<target> scripts/soak.sh        # one hour of random kill -9, hangs and live updates (SOAK_S=600 for 10 min)
 ```
 Full set-up, every test script and the target image details: [docs/RUNNING.md](docs/RUNNING.md).
 

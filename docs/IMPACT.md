@@ -82,6 +82,9 @@ because we found none. What is claimed and what is not is listed at the end.
 - [I] A hang is as bad as a crash for a bus that needs a frame every few ms. With the QPLMS
   heartbeat a stuck back end is replaced in a few hundred ms (two missed 100 ms beats, the
   documented minimum interval), still lossless ([DESIGN.md](DESIGN.md#hang-recovery-the-qplms-heartbeat)).
+- [V] It holds up over time, not only for one kill: one hour of random faults (15,332: kill -9,
+  hangs caught by the heartbeat, live updates, about 4 a second) with 0 frames lost, duplicated or
+  corrupt and 0 client errors in either direction ([log](results/soak-20261209-055450.log), `scripts/soak.sh`).
 
 ## 6. Who would use it
 
@@ -91,6 +94,16 @@ because we found none. What is claimed and what is not is listed at the end.
 - [I] The same back-end swap is a live-update path: replace the back-end binary while the front
   end and every client session stay up. MINIX 3 describes the same idea for embedded systems
   [V, Herder et al. above]. We found no source showing demand for this in vehicles.
+- [I] Diagnostic and flashing sessions are where one lost frame costs the most: UDS over ISO-TP
+  moves a firmware image in long multi-frame messages, and a single lost frame aborts the message
+  and usually the session. [V, QEMU] `scripts/flash.sh` shows it: a 1 MiB download from a tester to
+  an ECU completes with a matching SHA-256 across 9 kills and a live update of Phoenix, with an
+  unchanged tester, no retries and about the time of a fault-free run; on our one-process driver
+  the same session aborts within the first two kills, and a tester that retries whole blocks needs
+  4 retries and 23–32% more time (two runs: [1](results/flash-20261209-053957.log),
+  [2](results/flash-20261209-065825.log)). Who benefits: test benches, end-of-line flashing
+  stations and gateways on QNX that flash other ECUs. We found no field data on how often a
+  driver fault spoils a real flashing session.
 
 ## 7. Prior art we build on
 

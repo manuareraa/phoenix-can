@@ -1,0 +1,227 @@
+
+=== [2026-12-09 06:58:25] log ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/flash-demo/docs/results/flash-20261209-065825.log  target qnxuser@192.168.122.146  kills=10 every=3000ms first=2000ms size=1048576 modes: phoenix mono mono-retry
+
+=== [2026-12-09 06:58:25] build with qcc (QNX SDP 8.0): v1 and the v2 back end used for the live update
+
+=== [2026-12-09 06:58:25] make a 1048576-byte random image
+host sha256 9e8a44d7104c9d2507649d3485544fa73c316facdd37999cbdfe0cb920f33445
+
+=== [2026-12-09 06:58:25] copy to the VM
+
+=== [2026-12-09 06:58:28] [phoenix] fresh start
+cp: /tmp/phoenix-be: Permission denied
+devices up: /dev/can0 /dev/can1
+unit 0 driver pid: 1687851035
+
+=== [2026-12-09 06:58:33] [phoenix] ECU simulator on unit 1 (0x7E0 -> 0x7E8), then the fault injector, then the tester on unit 0
+injector started
+[    0.015] tester: image /tmp/flash.bin, 1048576 bytes, sha256 9e8a44d7104c9d2507649d3485544fa73c316facdd37999cbdfe0cb920f33445
+[    0.016] tester: /dev/can0, tx 0x7E0 rx 0x7E8, CAN FD 64, BS 16, STmin 1 ms, N_Bs/N_Cr 2000 ms, P2 3000 ms, block retries 0
+[    0.070] tester: 0x10 programming session: ok
+[    0.073] tester: 0x34 request download: ok, maxNumberOfBlockLength 4095 -> 257 blocks of up to 4093 bytes
+[    2.077] tester: progress 13/257 blocks, 53209/1048576 bytes, 2.0 s, 25.9 KiB/s
+[    4.102] tester: progress 26/257 blocks, 106418/1048576 bytes, 4.0 s, 25.8 KiB/s
+[    6.108] tester: progress 39/257 blocks, 159627/1048576 bytes, 6.0 s, 25.8 KiB/s
+[    8.233] tester: progress 53/257 blocks, 216929/1048576 bytes, 8.2 s, 25.9 KiB/s
+[   10.288] tester: progress 66/257 blocks, 270138/1048576 bytes, 10.2 s, 25.8 KiB/s
+[   12.418] tester: progress 80/257 blocks, 327440/1048576 bytes, 12.4 s, 25.9 KiB/s
+[   14.457] tester: progress 93/257 blocks, 380649/1048576 bytes, 14.4 s, 25.8 KiB/s
+[   16.511] tester: progress 106/257 blocks, 433858/1048576 bytes, 16.4 s, 25.8 KiB/s
+[   18.580] tester: progress 119/257 blocks, 487067/1048576 bytes, 18.5 s, 25.7 KiB/s
+[   20.632] tester: progress 132/257 blocks, 540276/1048576 bytes, 20.6 s, 25.7 KiB/s
+[   22.638] tester: progress 145/257 blocks, 593485/1048576 bytes, 22.6 s, 25.7 KiB/s
+[   24.707] tester: progress 158/257 blocks, 646694/1048576 bytes, 24.6 s, 25.6 KiB/s
+[   26.771] tester: progress 171/257 blocks, 699903/1048576 bytes, 26.7 s, 25.6 KiB/s
+[   28.834] tester: progress 184/257 blocks, 753112/1048576 bytes, 28.8 s, 25.6 KiB/s
+[   30.860] tester: progress 197/257 blocks, 806321/1048576 bytes, 30.8 s, 25.6 KiB/s
+[   33.018] tester: progress 210/257 blocks, 859530/1048576 bytes, 33.0 s, 25.5 KiB/s
+[   35.094] tester: progress 223/257 blocks, 912739/1048576 bytes, 35.0 s, 25.4 KiB/s
+[   37.136] tester: progress 235/257 blocks, 961855/1048576 bytes, 37.1 s, 25.3 KiB/s
+[   39.146] tester: progress 247/257 blocks, 1010971/1048576 bytes, 39.1 s, 25.3 KiB/s
+[   40.659] tester: progress 257/257 blocks, 1048576/1048576 bytes, 40.6 s, 25.2 KiB/s
+[   40.663] tester: 0x37 transfer exit: ok, ECU reports sha256 9e8a44d7104c9d2507649d3485544fa73c316facdd37999cbdfe0cb920f33445
+RESULT flash: PASS bytes=1048576 blocks=257 time_s=40.60 kib_s=25.2 block_retries=0 sha256=9e8a44d7104c9d2507649d3485544fa73c316facdd37999cbdfe0cb920f33445 ecu_sha256=9e8a44d7104c9d2507649d3485544fa73c316facdd37999cbdfe0cb920f33445 match=1 frames_tx=16912 frames_rx=1541 client_reopens=0 wrong_sn=0 timeouts=0
+
+=== [2026-12-09 06:59:16] [phoenix] ECU simulator output
+[    0.000] ecu: /dev/can1, rx 0x7E0 tx 0x7E8, offers block length 4095, BS 16, STmin 1 ms, N_Cr 2000 ms
+[    1.332] ecu: 0x10 session 0x02
+[    1.335] ecu: 0x34 download to 0x00080000, 1048576 bytes: accepted, block length 4095
+[   41.924] ecu: 0x37 transfer exit: 1048576 bytes in 257 blocks, 40.59 s
+ECU RESULT: complete bytes=1048576 blocks=257 repeats=0 tp_aborts=0 wrong_sn=0 sha256=9e8a44d7104c9d2507649d3485544fa73c316facdd37999cbdfe0cb920f33445
+
+=== [2026-12-09 06:59:18] [phoenix] faults injected
+fault 1: kill -9 pid 1687851035
+fault 2: kill -9 pid 1688113179
+fault 3: kill -9 pid 1688182811
+fault 4: kill -9 pid 1688252443
+mv: bad '/tmp/stage/pbe.new': Operation not permitted
+fault 5: LIVE UPDATE v1->v2, kill -9 old back end pid 1688322075
+fault 6: kill -9 pid 1688424475
+fault 7: kill -9 pid 1688494107
+fault 8: kill -9 pid 1688563739
+fault 9: kill -9 pid 1688633371
+fault 10: kill -9 pid 1688703003
+injector done
+
+=== [2026-12-09 06:59:19] [phoenix] unit 0 driver log (tail)
+phoenix-be[1688633371] gen 8: QPLMS watchdog: connected, heartbeat on
+phoenix-be[1688633371] gen 9: core already enabled: recovering without reset (FIFO holds 0 frame(s))
+phoenix-be[1688633371] gen 9: bit timing written but unverifiable (core reads back 0): BTR 0x00000000 BTR_FD 0x00000000 = 0 / 0 bit/s at 80000000 Hz (nominal: prescaler 0, TSEG1 0, TSEG2 0, SJW 0)
+phoenix-be[1688633371] gen 9: privilege dropped after set-up (no type change (Not supported): io ability denied and locked; took 0.070 ms): ThreadCtl(IO) now refused
+phoenix-be[1688633371] gen 9: serving, software v1 (recovery took 1.191 ms; started t=5209692.028 ms, serving t=5209693.220 ms)
+phoenix-be[1688703003] gen 9: QPLMS watchdog: connected, heartbeat on
+phoenix-be[1688703003] gen 10: core already enabled: recovering without reset (FIFO holds 0 frame(s))
+phoenix-be[1688703003] gen 10: bit timing written but unverifiable (core reads back 0): BTR 0x00000000 BTR_FD 0x00000000 = 0 / 0 bit/s at 80000000 Hz (nominal: prescaler 0, TSEG1 0, TSEG2 0, SJW 0)
+phoenix-be[1688703003] gen 10: privilege dropped after set-up (no type change (Not supported): io ability denied and locked; took 0.489 ms): ThreadCtl(IO) now refused
+phoenix-be[1688703003] gen 10: serving, software v1 (recovery took 2.268 ms; started t=5212878.974 ms, serving t=5212881.242 ms)
+phoenix-be[1688772635] gen 10: QPLMS watchdog: connected, heartbeat on
+phoenix-be[1688772635] gen 11: core already enabled: recovering without reset (FIFO holds 0 frame(s))
+phoenix-be[1688772635] gen 11: bit timing written but unverifiable (core reads back 0): BTR 0x00000000 BTR_FD 0x00000000 = 0 / 0 bit/s at 80000000 Hz (nominal: prescaler 0, TSEG1 0, TSEG2 0, SJW 0)
+phoenix-be[1688772635] gen 11: privilege dropped after set-up (no type change (Not supported): io ability denied and locked; took 0.078 ms): ThreadCtl(IO) now refused
+phoenix-be[1688772635] gen 11: serving, software v1 (recovery took 0.911 ms; started t=5216049.828 ms, serving t=5216050.739 ms)
+
+back end starts: 11
+software v2 starts: 0
+
+=== [2026-12-09 06:59:21] [mono] fresh start
+cp: /tmp/phoenix-be: Permission denied
+devices up: /dev/can0 /dev/can1
+unit 0 driver pid: 1689346064
+
+=== [2026-12-09 06:59:26] [mono] ECU simulator on unit 1 (0x7E0 -> 0x7E8), then the fault injector, then the tester on unit 0
+injector started
+[    0.016] tester: image /tmp/flash.bin, 1048576 bytes, sha256 9e8a44d7104c9d2507649d3485544fa73c316facdd37999cbdfe0cb920f33445
+[    0.016] tester: /dev/can0, tx 0x7E0 rx 0x7E8, CAN FD 64, BS 16, STmin 1 ms, N_Bs/N_Cr 2000 ms, P2 3000 ms, block retries 0
+[    0.068] tester: 0x10 programming session: ok
+[    0.071] tester: 0x34 request download: ok, maxNumberOfBlockLength 4095 -> 257 blocks of up to 4093 bytes
+[    2.090] tester: progress 13/257 blocks, 53209/1048576 bytes, 2.0 s, 25.7 KiB/s
+[    4.130] tester: progress 26/257 blocks, 106418/1048576 bytes, 4.1 s, 25.6 KiB/s
+RESULT flash: FAIL at block 31 of 257 (byte 122790 of 1048576) after 6.82 s: sending 0x36: ISO-TP timeout waiting for flow control (N_Bs). block_retries=0 frames_tx=2047 frames_rx=186 client_reopens=2 wrong_sn=0 timeouts=1
+
+=== [2026-12-09 06:59:37] [mono] ECU simulator output
+[    0.000] ecu: /dev/can1, rx 0x7E0 tx 0x7E8, offers block length 4095, BS 16, STmin 1 ms, N_Cr 2000 ms
+[    1.506] ecu: 0x10 session 0x02
+[    1.508] ecu: 0x34 download to 0x00080000, 1048576 bytes: accepted, block length 4095
+[    8.329] ecu: reception aborted: ISO-TP timeout waiting for the next consecutive frame (N_Cr) (aborts so far 1)
+
+=== [2026-12-09 06:59:40] [mono] faults injected
+fault 1: kill -9 pid 1689346064
+fault 2: kill -9 pid 1689608208
+
+=== [2026-12-09 06:59:40] [mono] unit 0 driver log (tail)
+phoenix-be[1689608208] gen 1: bit timing: the core reads back 0 for BTR/BTR_FD (registers not implemented, as in QEMU): cannot verify
+phoenix-be[1689608208] gen 1: core reset and enabled (RX buffer 2048 words)
+phoenix-be[1689608208] gen 1: bit timing written but unverifiable (core reads back 0): BTR 0x00000000 BTR_FD 0x00000000 = 0 / 0 bit/s at 80000000 Hz (nominal: prescaler 0, TSEG1 0, TSEG2 0, SJW 0)
+phoenix-be[1689608208] gen 1: fault confinement: integrating -> error-active (REC 0 TEC 0)
+phoenix-be[1689608208] gen 1: privilege dropped after set-up (no type change (Not supported): io ability denied and locked; took 0.164 ms): ThreadCtl(IO) now refused
+phoenix-be[1689608208] gen 1: serving, software v1 (recovery took 1.888 ms; started t=5240756.586 ms, serving t=5240758.475 ms)
+phoenix-be[1689677840] gen 0: QPLMS watchdog: NOT connected (No such process): no hang detection (normal when not run by plms)
+phoenix-fe[1689677840] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[1689677840] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[1689677840] gen 1: bit timing: the core reads back 0 for BTR/BTR_FD (registers not implemented, as in QEMU): cannot verify
+phoenix-be[1689677840] gen 1: core reset and enabled (RX buffer 2048 words)
+phoenix-be[1689677840] gen 1: bit timing written but unverifiable (core reads back 0): BTR 0x00000000 BTR_FD 0x00000000 = 0 / 0 bit/s at 80000000 Hz (nominal: prescaler 0, TSEG1 0, TSEG2 0, SJW 0)
+phoenix-be[1689677840] gen 1: fault confinement: integrating -> error-active (REC 0 TEC 0)
+phoenix-be[1689677840] gen 1: privilege dropped after set-up (no type change (Not supported): io ability denied and locked; took 0.069 ms): ThreadCtl(IO) now refused
+phoenix-be[1689677840] gen 1: serving, software v1 (recovery took 1.318 ms; started t=5243958.417 ms, serving t=5243959.736 ms)
+
+=== [2026-12-09 06:59:42] [mono-retry] fresh start
+cp: /tmp/phoenix-be: Permission denied
+devices up: /dev/can0 /dev/can1
+unit 0 driver pid: 1690230800
+
+=== [2026-12-09 06:59:45] [mono-retry] ECU simulator on unit 1 (0x7E0 -> 0x7E8), then the fault injector, then the tester on unit 0
+injector started
+[    0.016] tester: image /tmp/flash.bin, 1048576 bytes, sha256 9e8a44d7104c9d2507649d3485544fa73c316facdd37999cbdfe0cb920f33445
+[    0.016] tester: /dev/can0, tx 0x7E0 rx 0x7E8, CAN FD 64, BS 16, STmin 1 ms, N_Bs/N_Cr 2000 ms, P2 3000 ms, block retries 5
+[    0.071] tester: 0x10 programming session: ok
+[    0.078] tester: 0x34 request download: ok, maxNumberOfBlockLength 4095 -> 257 blocks of up to 4093 bytes
+[    2.098] tester: progress 12/257 blocks, 49116/1048576 bytes, 2.0 s, 23.6 KiB/s
+[    4.131] tester: progress 25/257 blocks, 102325/1048576 bytes, 4.1 s, 24.6 KiB/s
+[    6.214] tester: progress 38/257 blocks, 155534/1048576 bytes, 6.1 s, 24.7 KiB/s
+[   10.166] tester: block 51 (counter 0x33) failed: sending 0x36: ISO-TP timeout waiting for flow control (N_Bs); resending (retry 1 of 5)
+[   10.333] tester: progress 51/257 blocks, 208743/1048576 bytes, 10.3 s, 19.9 KiB/s
+[   13.330] tester: block 58 (counter 0x3A) failed: sending 0x36: ISO-TP timeout waiting for flow control (N_Bs); resending (retry 1 of 5)
+[   13.500] tester: progress 58/257 blocks, 237394/1048576 bytes, 13.4 s, 17.3 KiB/s
+[   15.511] tester: progress 71/257 blocks, 290603/1048576 bytes, 15.4 s, 18.4 KiB/s
+[   17.601] tester: progress 84/257 blocks, 343812/1048576 bytes, 17.5 s, 19.1 KiB/s
+[   19.685] tester: progress 97/257 blocks, 397021/1048576 bytes, 19.6 s, 19.8 KiB/s
+[   22.904] tester: block 105 (counter 0x69) failed: sending 0x36: ISO-TP timeout waiting for flow control (N_Bs); resending (retry 1 of 5)
+[   23.061] tester: progress 105/257 blocks, 429765/1048576 bytes, 23.0 s, 18.3 KiB/s
+[   25.101] tester: progress 118/257 blocks, 482974/1048576 bytes, 25.0 s, 18.8 KiB/s
+[   27.148] tester: progress 131/257 blocks, 536183/1048576 bytes, 27.1 s, 19.3 KiB/s
+[   29.243] tester: progress 144/257 blocks, 589392/1048576 bytes, 29.2 s, 19.7 KiB/s
+[   32.471] tester: block 152 (counter 0x98) failed: sending 0x36: ISO-TP timeout waiting for flow control (N_Bs); resending (retry 1 of 5)
+[   32.633] tester: progress 152/257 blocks, 622136/1048576 bytes, 32.6 s, 18.7 KiB/s
+[   34.705] tester: progress 165/257 blocks, 675345/1048576 bytes, 34.6 s, 19.0 KiB/s
+[   36.822] tester: progress 178/257 blocks, 728554/1048576 bytes, 36.8 s, 19.4 KiB/s
+[   38.915] tester: progress 191/257 blocks, 781763/1048576 bytes, 38.8 s, 19.7 KiB/s
+[   40.980] tester: progress 204/257 blocks, 834972/1048576 bytes, 40.9 s, 19.9 KiB/s
+[   43.098] tester: progress 217/257 blocks, 888181/1048576 bytes, 43.0 s, 20.2 KiB/s
+[   45.129] tester: progress 230/257 blocks, 941390/1048576 bytes, 45.1 s, 20.4 KiB/s
+[   47.183] tester: progress 243/257 blocks, 994599/1048576 bytes, 47.1 s, 20.6 KiB/s
+[   49.258] tester: progress 256/257 blocks, 1047808/1048576 bytes, 49.2 s, 20.8 KiB/s
+[   49.289] tester: progress 257/257 blocks, 1048576/1048576 bytes, 49.2 s, 20.8 KiB/s
+[   49.292] tester: 0x37 transfer exit: ok, ECU reports sha256 9e8a44d7104c9d2507649d3485544fa73c316facdd37999cbdfe0cb920f33445
+RESULT flash: PASS bytes=1048576 blocks=257 time_s=49.22 kib_s=20.8 block_retries=4 sha256=9e8a44d7104c9d2507649d3485544fa73c316facdd37999cbdfe0cb920f33445 ecu_sha256=9e8a44d7104c9d2507649d3485544fa73c316facdd37999cbdfe0cb920f33445 match=1 frames_tx=17060 frames_rx=1550 client_reopens=10 wrong_sn=0 timeouts=4
+
+=== [2026-12-09 07:00:39] [mono-retry] ECU simulator output
+[    0.000] ecu: /dev/can1, rx 0x7E0 tx 0x7E8, offers block length 4095, BS 16, STmin 1 ms, N_Cr 2000 ms
+[    1.463] ecu: 0x10 session 0x02
+[    1.471] ecu: 0x34 download to 0x00080000, 1048576 bytes: accepted, block length 4095
+[    9.546] ISO-TP: wrong consecutive frame number: expected 7, got 8, at byte 1448 of 4095: reception aborted
+[    9.546] ecu: reception aborted: ISO-TP sequence error (wrong consecutive-frame number) (aborts so far 1)
+[   12.699] ISO-TP: wrong consecutive frame number: expected 2, got 3, at byte 125 of 4095: reception aborted
+[   12.699] ecu: reception aborted: ISO-TP sequence error (wrong consecutive-frame number) (aborts so far 2)
+[   24.300] ecu: reception aborted: ISO-TP timeout waiting for the next consecutive frame (N_Cr) (aborts so far 3)
+[   31.851] ISO-TP: wrong consecutive frame number: expected 7, got 8, at byte 2456 of 4095: reception aborted
+[   31.851] ecu: reception aborted: ISO-TP sequence error (wrong consecutive-frame number) (aborts so far 4)
+[   50.685] ecu: 0x37 transfer exit: 1048576 bytes in 257 blocks, 49.22 s
+ECU RESULT: complete bytes=1048576 blocks=257 repeats=0 tp_aborts=4 wrong_sn=3 sha256=9e8a44d7104c9d2507649d3485544fa73c316facdd37999cbdfe0cb920f33445
+
+=== [2026-12-09 07:00:42] [mono-retry] faults injected
+fault 1: kill -9 pid 1690230800
+fault 2: kill -9 pid 1690492944
+fault 3: kill -9 pid 1690566687
+fault 4: kill -9 pid 1690632223
+fault 5: kill -9 pid 1690701855
+fault 6: kill -9 pid 1690771487
+fault 7: kill -9 pid 1690841119
+fault 8: kill -9 pid 1690910751
+fault 9: kill -9 pid 1690980383
+fault 10: kill -9 pid 1691050015
+injector done
+
+=== [2026-12-09 07:00:42] [mono-retry] unit 0 driver log (tail)
+phoenix-be[1691050015] gen 1: bit timing: the core reads back 0 for BTR/BTR_FD (registers not implemented, as in QEMU): cannot verify
+phoenix-be[1691050015] gen 1: core reset and enabled (RX buffer 2048 words)
+phoenix-be[1691050015] gen 1: bit timing written but unverifiable (core reads back 0): BTR 0x00000000 BTR_FD 0x00000000 = 0 / 0 bit/s at 80000000 Hz (nominal: prescaler 0, TSEG1 0, TSEG2 0, SJW 0)
+phoenix-be[1691050015] gen 1: fault confinement: integrating -> error-active (REC 0 TEC 0)
+phoenix-be[1691050015] gen 1: privilege dropped after set-up (no type change (Not supported): io ability denied and locked; took 0.068 ms): ThreadCtl(IO) now refused
+phoenix-be[1691050015] gen 1: serving, software v1 (recovery took 2.002 ms; started t=5286130.838 ms, serving t=5286132.840 ms)
+phoenix-be[1691119647] gen 0: QPLMS watchdog: NOT connected (No such process): no hang detection (normal when not run by plms)
+phoenix-fe[1691119647] gen 1: serving /dev/can0/rx0 and /dev/can0/tx0 (0 frame(s) queued)
+phoenix-be[1691119647] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[1691119647] gen 1: bit timing: the core reads back 0 for BTR/BTR_FD (registers not implemented, as in QEMU): cannot verify
+phoenix-be[1691119647] gen 1: core reset and enabled (RX buffer 2048 words)
+phoenix-be[1691119647] gen 1: bit timing written but unverifiable (core reads back 0): BTR 0x00000000 BTR_FD 0x00000000 = 0 / 0 bit/s at 80000000 Hz (nominal: prescaler 0, TSEG1 0, TSEG2 0, SJW 0)
+phoenix-be[1691119647] gen 1: fault confinement: integrating -> error-active (REC 0 TEC 0)
+phoenix-be[1691119647] gen 1: privilege dropped after set-up (no type change (Not supported): io ability denied and locked; took 0.079 ms): ThreadCtl(IO) now refused
+phoenix-be[1691119647] gen 1: serving, software v1 (recovery took 1.829 ms; started t=5289296.765 ms, serving t=5289298.594 ms)
+
+=== [2026-12-09 07:00:45] summary (image sha256 9e8a44d7104c9d2507649d3485544fa73c316facdd37999cbdfe0cb920f33445)
+
+[phoenix] faults injected during the session: 10; wall 39s
+    tester: RESULT flash: PASS bytes=1048576 blocks=257 time_s=40.60 kib_s=25.2 block_retries=0 sha256=9e8a44d7104c9d2507649d3485544fa73c316facdd37999cbdfe0cb920f33445 ecu_sha256=9e8a44d7104c9d2507649d3485544fa73c316facdd37999cbdfe0cb920f33445 match=1 frames_tx=16912 frames_rx=1541 client_reopens=0 wrong_sn=0 timeouts=0
+    ecu:    ECU RESULT: complete bytes=1048576 blocks=257 repeats=0 tp_aborts=0 wrong_sn=0 sha256=9e8a44d7104c9d2507649d3485544fa73c316facdd37999cbdfe0cb920f33445
+[mono] faults injected during the session: 2; wall 8s
+    tester: RESULT flash: FAIL at block 31 of 257 (byte 122790 of 1048576) after 6.82 s: sending 0x36: ISO-TP timeout waiting for flow control (N_Bs). block_retries=0 frames_tx=2047 frames_rx=186 client_reopens=2 wrong_sn=0 timeouts=1
+    ecu:    no ECU RESULT line: the ECU was still waiting for the rest of the download when stopped
+[mono-retry] faults injected during the session: 10; wall 51s
+    tester: RESULT flash: PASS bytes=1048576 blocks=257 time_s=49.22 kib_s=20.8 block_retries=4 sha256=9e8a44d7104c9d2507649d3485544fa73c316facdd37999cbdfe0cb920f33445 ecu_sha256=9e8a44d7104c9d2507649d3485544fa73c316facdd37999cbdfe0cb920f33445 match=1 frames_tx=17060 frames_rx=1550 client_reopens=10 wrong_sn=0 timeouts=4
+    ecu:    ECU RESULT: complete bytes=1048576 blocks=257 repeats=0 tp_aborts=4 wrong_sn=3 sha256=9e8a44d7104c9d2507649d3485544fa73c316facdd37999cbdfe0cb920f33445
+RESULT PASS: Phoenix flash session completed across 10 back-end faults (incl. 1 live update); ECU SHA-256 = image SHA-256
+baseline mono: session aborted, as expected for a driver that loses frames on restart
+baseline mono-retry: completed (see retries/time above)
+
+=== [2026-12-09 07:00:45] done (log ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/flash-demo/docs/results/flash-20261209-065825.log)

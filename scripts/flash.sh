@@ -126,8 +126,10 @@ step "summary (image sha256 $HOST_SHA)"
 echo "$SUMMARY"
 RC=0
 if [[ " $MODES " == *" phoenix "* ]]; then
-    if [[ "${TRES_phoenix:-}" == *"PASS"* && "${TRES_phoenix:-}" == *"$HOST_SHA"* && "${ECU_phoenix:-}" == *"complete"* && "${ECU_phoenix:-}" == *"$HOST_SHA"* && "${NK_phoenix:-0}" -ge 1 ]]; then
-        echo "RESULT PASS: Phoenix flash session completed across ${NK_phoenix} back-end faults (incl. 1 live update); ECU SHA-256 = image SHA-256"
+    if [[ "${TRES_phoenix:-}" == *"PASS"* && "${TRES_phoenix:-}" == *"$HOST_SHA"* && "${ECU_phoenix:-}" == *"complete"* && "${ECU_phoenix:-}" == *"$HOST_SHA"* && ( "$KILLS" -eq 0 || "${NK_phoenix:-0}" -ge 1 ) ]]; then
+        if [ "$KILLS" -eq 0 ]; then echo "RESULT PASS (reference, no faults injected): Phoenix flash session completed; ECU SHA-256 = image SHA-256"
+        else echo "RESULT PASS: Phoenix flash session completed across ${NK_phoenix} back-end faults (incl. 1 live update); ECU SHA-256 = image SHA-256"; fi
+    elif [[ "$KILLS" -ne 0 && "${NK_phoenix:-0}" -lt 1 ]]; then echo "RESULT FAIL: no fault landed during the Phoenix session, so it proves nothing"; RC=1
     else echo "RESULT FAIL: Phoenix flash session did not complete with a matching SHA-256"; RC=1; fi
 fi
 for m in mono mono-retry; do

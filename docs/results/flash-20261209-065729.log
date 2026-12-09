@@ -1,0 +1,75 @@
+
+=== [2026-12-09 06:57:29] log ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/flash-demo/docs/results/flash-20261209-065729.log  target qnxuser@192.168.122.146  kills=0 every=3000ms first=2000ms size=1048576 modes: phoenix
+
+=== [2026-12-09 06:57:29] build with qcc (QNX SDP 8.0): v1 and the v2 back end used for the live update
+
+=== [2026-12-09 06:57:29] make a 1048576-byte random image
+host sha256 d06905c0601edc395169af92f08a86e253992c88186637f2faa930576a0c03cb
+
+=== [2026-12-09 06:57:29] copy to the VM
+
+=== [2026-12-09 06:57:32] [phoenix] fresh start
+cp: /tmp/phoenix-be: Permission denied
+devices up: /dev/can0 /dev/can1
+unit 0 driver pid: 1686679568
+
+=== [2026-12-09 06:57:38] [phoenix] ECU simulator on unit 1 (0x7E0 -> 0x7E8), then the fault injector, then the tester on unit 0
+injector started
+[    0.011] tester: image /tmp/flash.bin, 1048576 bytes, sha256 d06905c0601edc395169af92f08a86e253992c88186637f2faa930576a0c03cb
+[    0.011] tester: /dev/can0, tx 0x7E0 rx 0x7E8, CAN FD 64, BS 16, STmin 1 ms, N_Bs/N_Cr 2000 ms, P2 3000 ms, block retries 0
+[    0.064] tester: 0x10 programming session: ok
+[    0.073] tester: 0x34 request download: ok, maxNumberOfBlockLength 4095 -> 257 blocks of up to 4093 bytes
+[    2.101] tester: progress 13/257 blocks, 53209/1048576 bytes, 2.0 s, 25.5 KiB/s
+[    4.132] tester: progress 26/257 blocks, 106418/1048576 bytes, 4.1 s, 25.5 KiB/s
+[    6.280] tester: progress 40/257 blocks, 163720/1048576 bytes, 6.2 s, 25.7 KiB/s
+[    8.392] tester: progress 53/257 blocks, 216929/1048576 bytes, 8.3 s, 25.4 KiB/s
+[   10.430] tester: progress 66/257 blocks, 270138/1048576 bytes, 10.4 s, 25.4 KiB/s
+[   12.431] tester: progress 79/257 blocks, 323347/1048576 bytes, 12.4 s, 25.5 KiB/s
+[   14.448] tester: progress 92/257 blocks, 376556/1048576 bytes, 14.4 s, 25.6 KiB/s
+[   16.528] tester: progress 105/257 blocks, 429765/1048576 bytes, 16.5 s, 25.5 KiB/s
+[   18.543] tester: progress 118/257 blocks, 482974/1048576 bytes, 18.5 s, 25.5 KiB/s
+[   20.548] tester: progress 131/257 blocks, 536183/1048576 bytes, 20.5 s, 25.6 KiB/s
+[   22.648] tester: progress 144/257 blocks, 589392/1048576 bytes, 22.6 s, 25.5 KiB/s
+[   24.820] tester: progress 158/257 blocks, 646694/1048576 bytes, 24.8 s, 25.5 KiB/s
+[   26.833] tester: progress 171/257 blocks, 699903/1048576 bytes, 26.8 s, 25.5 KiB/s
+[   28.850] tester: progress 184/257 blocks, 753112/1048576 bytes, 28.8 s, 25.5 KiB/s
+[   30.854] tester: progress 197/257 blocks, 806321/1048576 bytes, 30.8 s, 25.6 KiB/s
+[   33.010] tester: progress 211/257 blocks, 863623/1048576 bytes, 32.9 s, 25.6 KiB/s
+[   35.084] tester: progress 224/257 blocks, 916832/1048576 bytes, 35.0 s, 25.6 KiB/s
+[   37.126] tester: progress 237/257 blocks, 970041/1048576 bytes, 37.1 s, 25.6 KiB/s
+[   39.265] tester: progress 251/257 blocks, 1027343/1048576 bytes, 39.2 s, 25.6 KiB/s
+[   40.084] tester: progress 257/257 blocks, 1048576/1048576 bytes, 40.0 s, 25.6 KiB/s
+[   40.088] tester: 0x37 transfer exit: ok, ECU reports sha256 d06905c0601edc395169af92f08a86e253992c88186637f2faa930576a0c03cb
+RESULT flash: PASS bytes=1048576 blocks=257 time_s=40.03 kib_s=25.6 block_retries=0 sha256=d06905c0601edc395169af92f08a86e253992c88186637f2faa930576a0c03cb ecu_sha256=d06905c0601edc395169af92f08a86e253992c88186637f2faa930576a0c03cb match=1 frames_tx=16912 frames_rx=1541 client_reopens=0 wrong_sn=0 timeouts=0
+
+=== [2026-12-09 06:58:19] [phoenix] ECU simulator output
+[    0.000] ecu: /dev/can1, rx 0x7E0 tx 0x7E8, offers block length 4095, BS 16, STmin 1 ms, N_Cr 2000 ms
+[    1.363] ecu: 0x10 session 0x02
+[    1.372] ecu: 0x34 download to 0x00080000, 1048576 bytes: accepted, block length 4095
+[   41.386] ecu: 0x37 transfer exit: 1048576 bytes in 257 blocks, 40.01 s
+ECU RESULT: complete bytes=1048576 blocks=257 repeats=0 tp_aborts=0 wrong_sn=0 sha256=d06905c0601edc395169af92f08a86e253992c88186637f2faa930576a0c03cb
+
+=== [2026-12-09 06:58:22] [phoenix] faults injected
+injector done
+
+=== [2026-12-09 06:58:23] [phoenix] unit 0 driver log (tail)
+phoenix-be[1686679568] gen 0: QPLMS watchdog: connected, heartbeat on
+phoenix-be[1686679568] gen 1: CTU CAN FD: BAR1 phys 0xfeb90000 size 0x10000, irq 10
+phoenix-be[1686679568] gen 1: bit timing: the core reads back 0 for BTR/BTR_FD (registers not implemented, as in QEMU): cannot verify
+phoenix-be[1686679568] gen 1: core reset and enabled (RX buffer 2048 words)
+phoenix-be[1686679568] gen 1: bit timing written but unverifiable (core reads back 0): BTR 0x00000000 BTR_FD 0x00000000 = 0 / 0 bit/s at 80000000 Hz (nominal: prescaler 0, TSEG1 0, TSEG2 0, SJW 0)
+phoenix-be[1686679568] gen 1: fault confinement: integrating -> error-active (REC 0 TEC 0)
+phoenix-be[1686679568] gen 1: privilege dropped after set-up (no type change (Not supported): io ability denied and locked; took 0.024 ms): ThreadCtl(IO) now refused
+phoenix-be[1686679568] gen 1: serving, software v1 (recovery took 1.434 ms; started t=5125492.121 ms, serving t=5125493.555 ms)
+
+back end starts: 1
+software v2 starts: 0
+
+=== [2026-12-09 06:58:25] summary (image sha256 d06905c0601edc395169af92f08a86e253992c88186637f2faa930576a0c03cb)
+
+[phoenix] faults injected during the session: 0; wall 39s
+    tester: RESULT flash: PASS bytes=1048576 blocks=257 time_s=40.03 kib_s=25.6 block_retries=0 sha256=d06905c0601edc395169af92f08a86e253992c88186637f2faa930576a0c03cb ecu_sha256=d06905c0601edc395169af92f08a86e253992c88186637f2faa930576a0c03cb match=1 frames_tx=16912 frames_rx=1541 client_reopens=0 wrong_sn=0 timeouts=0
+    ecu:    ECU RESULT: complete bytes=1048576 blocks=257 repeats=0 tp_aborts=0 wrong_sn=0 sha256=d06905c0601edc395169af92f08a86e253992c88186637f2faa930576a0c03cb
+RESULT PASS (reference, no faults injected): Phoenix flash session completed; ECU SHA-256 = image SHA-256
+
+=== [2026-12-09 06:58:25] done (log ~/Manu/github/hackathons/qnx-global/phoenix-can-worktrees/flash-demo/docs/results/flash-20261209-065729.log)
