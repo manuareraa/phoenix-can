@@ -73,7 +73,7 @@ stop_all
 step "per-PC outcome map (PC in phoenix-be, function, source line: kills ok fail)"
 for r in "${runs[@]}"; do
     name="${r%%|*}"
-    grep "^STEP $name " "$LOG" | grep 'ip=exe' | sed -E 's/.* ip=exe\+(0x[0-9a-f]+) .* verdict=([A-Z]+).*/\1 \2/' | sort > "$ROOT/build/stepkill-$name.out"
+    grep "^STEP $name " "$LOG" | grep -v " n=1000000 " | grep "ip=exe" | sed -E 's/.* ip=exe\+(0x[0-9a-f]+) .* verdict=([A-Z]+).*/\1 \2/' | sort > "$ROOT/build/stepkill-$name.out"
     cut -d' ' -f1 "$ROOT/build/stepkill-$name.out" | sort -u > "$ROOT/build/stepkill-$name.killed"
     "$TB-addr2line" -f -e "$BE" $(cat "$ROOT/build/stepkill-$name.killed") 2>/dev/null | paste - - > "$ROOT/build/stepkill-$name.sym"
     paste -d' ' "$ROOT/build/stepkill-$name.killed" "$ROOT/build/stepkill-$name.sym" | while read -r pc fn src; do
@@ -83,18 +83,29 @@ for r in "${runs[@]}"; do
     tpcs=$(wc -l < "$ROOT/build/stepkill-$name.pcs")
     missing=$(sed 's/ip=exe+//' "$ROOT/build/stepkill-$name.pcs" | sort | comm -23 - "$ROOT/build/stepkill-$name.killed" | tr '\n' ' ')
     echo "COVERAGE $name: $(wc -l < "$ROOT/build/stepkill-$name.killed") distinct PCs killed at; the traced path has $tpcs; on the path but never killed at: ${missing:-none}"
+    # Same execution? The trace's PC after k steps against the PC the sweep killed at after n = k steps.
+    # All equal (and K the same) means the sweep killed at every instruction boundary of the traced path.
+    tk=$(grep -c '^TRACE ' "$ROOT/build/stepkill-$name.trace")
+    awk -v name="$name" -v tk="$tk" '
+        NR == FNR { if ($1 == "TRACE") { sub(/^k=/, "", $2); sub(/^ip=/, "", $3); t[$2] = $3 } next }
+        { n = ""; ip = ""
+          for (i = 1; i <= NF; i++) { if ($i ~ /^n=/) n = substr($i, 3); if ($i ~ /^ip=/) ip = substr($i, 4) }
+          if (n == "" || n == 1000000 || !(n in t)) next
+          m++; if (t[n] != ip) { d++; if (d <= 5) ex = ex " n=" n ":" t[n] "/" ip } }
+        END { printf "PATH-MATCH %s: %d of %d traced steps killed at, %d at a different PC than traced%s\n", name, m, tk, d + 0, d ? " (first:" ex ")" : "" }
+    ' "$ROOT/build/stepkill-$name.trace" <(grep "^STEP $name " "$LOG")
 done
 
-step "summary"; grep -E '^(SUMMARY|COVERAGE|K) ' "$LOG" | grep -v '^SUMMARY .* trace '
+step "summary"; grep -E '^(SUMMARY|COVERAGE|PATH-MATCH|K) ' "$LOG" | grep -v '^SUMMARY .* trace '
 # Verdict: every sweep 0 fail, its measuring run OK, 0 post-kill drift, 0 late duplicates, 0 corrupt
 # frames, and at least one kill; every traced PC on the path was killed at (stride 1 only).
-NS=$(grep -cE '^SUMMARY [a-z-]+ scen=' "$LOG")
-BAD=$(grep -E '^SUMMARY [a-z-]+ scen=' "$LOG" | grep -cvE ' fail=0 measuring_fail=0 drift=0 .* late_dups=0 corrupt=0 ')
-NOK=$(grep -E '^SUMMARY [a-z-]+ scen=' "$LOG" | grep -c ' kills=0 ')
-FAILS=$(grep -cE '^STEP .* verdict=FAIL' "$LOG"); KILLS=$(grep -cE '^STEP [a-z-]+ ' "$LOG")
-UNCOV=$(grep -E '^COVERAGE ' "$LOG" | grep -cv 'never killed at: none$')
+NS=$(grep -E '^SUMMARY [a-z-]+ scen=' "$LOG" | sort -u | wc -l)
+BAD=$(grep -E '^SUMMARY [a-z-]+ scen=' "$LOG" | sort -u | grep -cvE ' fail=0 measuring_fail=0 drift=0 .* late_dups=0 corrupt=0 ')
+NOK=$(grep -E '^SUMMARY [a-z-]+ scen=' "$LOG" | sort -u | grep -c ' kills=0 ')
+FAILS=$(grep -cE '^STEP .* verdict=FAIL' "$LOG"); KILLS=$(grep -E "^STEP [a-z-]+ " "$LOG" | grep -cv " n=1000000 ")
+UNCOV=$(grep -E '^PATH-MATCH ' "$LOG" | sort -u | awk '{split($0, a, " traced steps"); split(a[1], b, " "); if (b[3] != b[5] || $0 !~ / 0 at a different PC/) c++} END {print c + 0}')
 if [ "${MUTANT:-0}" = 1 ]; then
     step "RESULT stepkill (mutant): $FAILS of $KILLS kill(s) lost or duplicated the frame (expected: many)"; exit $((FAILS == 0))
 fi
-step "RESULT stepkill: $NS sweep(s), $KILLS kill(s), $FAILS failed, $BAD sweep(s) not clean, $UNCOV sweep(s) with uncovered PCs"
+step "RESULT stepkill: $NS sweep(s), $KILLS kill(s), $FAILS failed, $BAD sweep(s) not clean, $UNCOV sweep(s) whose kills do not match the traced path step for step"
 [ "$NS" -gt 0 ] && [ "$BAD" -eq 0 ] && [ "$NOK" -eq 0 ] && [ "$FAILS" -eq 0 ] && { [ "$STRIDE" != 1 ] || [ "$UNCOV" -eq 0 ]; }

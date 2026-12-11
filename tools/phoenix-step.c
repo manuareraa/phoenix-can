@@ -285,11 +285,14 @@ static void snap_read(struct snap *x)
     x->crx = atomic_load(&G.shm->c_rx); x->ctx = atomic_load(&G.shm->c_tx);
 }
 static unsigned g_drift;
-static int be_kill(void)
+/* SIGKILL goes to the stepped thread itself (SignalKill with its tid). A process-wide kill() is acted
+ * on by whichever thread the kernel picks; with the back end's real-time threads on one core, the
+ * stepped thread could then run on (a whole TX frame was seen) before the process died. */
+static int be_kill(pthread_t tid)
 {
     struct snap a, b;
     snap_read(&a);
-    kill(G.pid, SIGKILL);
+    if (tid <= 0 || SignalKill(0, G.pid, tid, SIGKILL, SI_USER, 0) == -1) kill(G.pid, SIGKILL);
     int how = -1, status;
     for (int i = 0; i < 400; i++) {
         if (waitpid(G.pid, &status, WNOHANG) == G.pid) { how = 1; break; }
@@ -439,7 +442,7 @@ static unsigned step_n(pthread_t tid, unsigned n, uint64_t ret, uint64_t *ip, in
             char w[300];
             where(st.ip, w, sizeof(w));
             uint32_t rp = ctu_rd(G.c0, CTU_RX_POINTERS);
-            usleep(200);   /* let the peer thread pick up a frame the step may have sent */
+            if (trace > 1) usleep(200);   /* -T: let the peer see a frame the step may have sent (slows TX: other path) */
             printf("%s k=%u ip=%s tid=%d flags=0x%x why=%u st_active=%u st_nwords=%u rpp=%u pending=%u rx_head=%llu tx_journal=0x%llx tx_done=%llu wire=%u\n",
                    trace_pre ? "TRACEPRE" : "TRACE", k, w, (int)st.tid, st.flags, st.why, atomic_load(&G.shm->st_active), atomic_load(&G.shm->st_nwords),
                    RPP(rp), ctu_rx_pending(G.c0), (unsigned long long)atomic_load(&G.shm->rx_head),
@@ -458,7 +461,7 @@ static int trial(uint32_t seq, unsigned n, unsigned m, unsigned *k_out)
     struct counters c0, c1;
     pthread_t tid;
     uint64_t ret, ip = 0;
-    int blocked = 0, r;
+    int blocked = 0, r, how1 = 1;
     for (int tries = 0; ; tries++) {
         r = arm_entry(seq, &tid, &ret);
         if (r == 0) break;
@@ -484,7 +487,7 @@ static int trial(uint32_t seq, unsigned n, unsigned m, unsigned *k_out)
         char wi[200];
         where(ip, wi, sizeof(wi));
         snprintf(wrec, sizeof(wrec), "%s@%u:%s", m_name ? m_name : "steps", done1, wi);
-        be_kill();
+        how1 = be_kill(tid);   /* the first kill must be clean too */
         if (be_spawn_held() != 0) return -1;
         uint64_t a = G.base + bp_rec;
         if (brk(a, 1) != EOK) { printf("FAIL: break rec\n"); return -1; }
@@ -500,7 +503,7 @@ static int trial(uint32_t seq, unsigned n, unsigned m, unsigned *k_out)
     done = step_n(tid, n, ret, &ip, &blocked);
     if (blocked) g_blocked++;
     where(ip, w, sizeof(w));
-    int how = be_kill();
+    int how = be_kill(tid);
     *k_out = done;
     if (be_start_free() != 0) return -1;
     /* exactly once: wait for the frame, then a little longer for a duplicate */
@@ -515,11 +518,11 @@ static int trial(uint32_t seq, unsigned n, unsigned m, unsigned *k_out)
     if (c1.resumed != c0.resumed) rec = "resumed";
     else if (c1.tok != c0.tok) rec = "tx_marked_done";
     else if (c1.resent != c0.resent) rec = "tx_resent";
-    int ok = got == 1 && !lossctr && how > 0;
+    int ok = got == 1 && !lossctr && how > 0 && how1 > 0;
     ok ? g_ok++ : g_fail++;
     if (!G.quiet || !ok)
-        printf("STEP %s%s n=%u%s%s%s ip=%s killed=%s delivered=%u lost_ctr=%llu poison=%llu/%llu/%llu overrun=%llu recovery=%s blocked=%d verdict=%s\n",
-               scen_tx ? "tx" : "rx", scen_rec ? "rec" : "", n, scen_rec ? " m=" : "", "", scen_rec ? wrec : "",
+        printf("STEP %s%s n=%u%s%s%s%s ip=%s killed=%s delivered=%u lost_ctr=%llu poison=%llu/%llu/%llu overrun=%llu recovery=%s blocked=%d verdict=%s\n",
+               scen_tx ? "tx" : "rx", scen_rec ? "rec" : "", n, scen_rec ? " m=" : "", "", scen_rec ? wrec : "", how1 > 0 ? "" : " first_kill=DRIFT",
                w, how == 1 ? "while_stopped" : how == 2 ? "on_detach" : how == -2 ? "DRIFT" : "NO", got,
                (unsigned long long)(c1.lost - c0.lost), (unsigned long long)(c1.prx - c0.prx), (unsigned long long)(c1.ptx - c0.ptx),
                (unsigned long long)(c1.pfl - c0.pfl), (unsigned long long)(c1.ovr - c0.ovr), rec, blocked, ok ? "OK" : "FAIL");
@@ -539,7 +542,7 @@ int main(int argc, char **argv)
     unsigned m = 0;
     G.be_path = "/tmp/phoenix-be"; G.be_log = "/tmp/phoenix-step-be.log";
     int opt;
-    while ((opt = getopt(argc, argv, "s:b:B:M:n:m:S:e:u:c:L:tq")) != -1) {
+    while ((opt = getopt(argc, argv, "s:b:B:M:n:m:S:e:u:c:L:tTq")) != -1) {
         switch (opt) {
         case 's': scen = optarg; break;
         case 'b': bp_entry = strtoull(optarg, NULL, 0); break;
@@ -553,6 +556,7 @@ int main(int argc, char **argv)
         case 'c': G.core = (unsigned)strtoul(optarg, NULL, 0); break;
         case 'L': G.be_log = optarg; break;
         case 't': trace = 1; break;
+        case 'T': trace = 2; break;
         case 'q': G.quiet = 1; break;
         default: scen = NULL; optind = argc; break;
         }
