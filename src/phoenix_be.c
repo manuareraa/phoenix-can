@@ -402,7 +402,7 @@ static void rx_flush_finish(struct be *b, int core_reset)
 }
 
 /* At start: finish or account for a frame whose read was cut short by our death. */
-static void rx_recover(struct be *b)
+__attribute__((noinline)) static void rx_recover(struct be *b)   /* noinline: a stable entry for tools/phoenix-step */
 {
     struct ph_shm *s = b->s;
     if (!atomic_load_explicit(&s->st_active, memory_order_acquire)) return;
@@ -488,7 +488,7 @@ static unsigned tx_wait(struct be *b, uint64_t *t0)
     }
 }
 
-static void tx_one(struct be *b, uint64_t seq, const struct ctu_frame *f)
+__attribute__((noinline)) static void tx_one(struct be *b, uint64_t seq, const struct ctu_frame *f)   /* noinline: see rx_recover */
 {
     struct ph_shm *s = b->s;
     atomic_store_explicit(&s->tx_touch_gen, atomic_load_explicit(&s->generation, memory_order_relaxed), memory_order_relaxed);
@@ -517,7 +517,7 @@ static void tx_one(struct be *b, uint64_t seq, const struct ctu_frame *f)
 }
 
 /* At start: was the frame in flight sent? */
-static void tx_recover(struct be *b)
+__attribute__((noinline)) static void tx_recover(struct be *b)   /* noinline: see rx_recover */
 {
     struct ph_shm *s = b->s;
     uint64_t j = atomic_load_explicit(&s->tx_journal, memory_order_acquire);

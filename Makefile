@@ -124,3 +124,8 @@ $(OUT)/rs-client: template/rs_client.c $(RS)
 $(OUT)/phx-isotp: tools/phx-isotp.c
 	@mkdir -p $(OUT)
 	$(CC) $(CFLAGS) -o $@ $<
+
+# Instruction-boundary kill sweep (docs/STEPKILL.md). Test tool: procfs single-step + SIGKILL.
+$(OUT)/phoenix-step: tools/phoenix-step.c $(PH)
+	@mkdir -p $(OUT)
+	$(CC) $(CFLAGS) -o $@ tools/phoenix-step.c src/phoenix_shm.c src/ctucan_hw.c src/ctucan_timing.c -lpci
