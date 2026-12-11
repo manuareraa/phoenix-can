@@ -94,18 +94,26 @@ for r in "${runs[@]}"; do
           m++; if (t[n] != ip) { d++; if (d <= 5) ex = ex " n=" n ":" t[n] "/" ip } }
         END { printf "PATH-MATCH %s: %d of %d traced steps killed at, %d at a different PC than traced%s\n", name, m, tk, d + 0, d ? " (first:" ex ")" : "" }
     ' "$ROOT/build/stepkill-$name.trace" <(grep "^STEP $name " "$LOG")
+    # Same path in every trial? Trial n+1's hash of its first n steps must equal trial n's hash of all n.
+    grep "^STEP $name " "$LOG" | grep -v " n=1000000 " | awk -v name="$name" '
+        { n = ""; p = ""; q = ""
+          for (i = 1; i <= NF; i++) { if ($i ~ /^n=/) n = substr($i, 3); if ($i ~ /^path=/) p = substr($i, 6); if ($i ~ /^prev=/) q = substr($i, 6) }
+          if (n == "" || p == "") next
+          h[n] = p; v[n] = q; c++ }
+        END { for (n in h) if ((n - 1) in h) { m++; if (v[n] != h[n - 1]) { d++; if (d <= 5) ex = ex " n=" n } }
+              printf "PATH-CHAIN %s: %d consecutive trial pairs checked, %d where trial n+1 did not first walk trial n%cs path%s\n", name, m + 0, d + 0, 39, d ? " (first:" ex ")" : "" }'
 done
 
-step "summary"; grep -E '^(SUMMARY|COVERAGE|PATH-MATCH|K) ' "$LOG" | grep -v '^SUMMARY .* trace '
+step "summary"; grep -E '^(SUMMARY|COVERAGE|PATH-MATCH|PATH-CHAIN|K) ' "$LOG" | grep -v '^SUMMARY .* trace '
 # Verdict: every sweep 0 fail, its measuring run OK, 0 post-kill drift, 0 late duplicates, 0 corrupt
 # frames, and at least one kill; every traced PC on the path was killed at (stride 1 only).
 NS=$(grep -E '^SUMMARY [a-z-]+ scen=' "$LOG" | sort -u | wc -l)
 BAD=$(grep -E '^SUMMARY [a-z-]+ scen=' "$LOG" | sort -u | grep -cvE ' fail=0 measuring_fail=0 drift=0 .* late_dups=0 corrupt=0 ')
 NOK=$(grep -E '^SUMMARY [a-z-]+ scen=' "$LOG" | sort -u | grep -c ' kills=0 ')
 FAILS=$(grep -cE '^STEP .* verdict=FAIL' "$LOG"); KILLS=$(grep -E "^STEP [a-z-]+ " "$LOG" | grep -cv " n=1000000 ")
-UNCOV=$(grep -E '^PATH-MATCH ' "$LOG" | sort -u | awk '{split($0, a, " traced steps"); split(a[1], b, " "); if (b[3] != b[5] || $0 !~ / 0 at a different PC/) c++} END {print c + 0}')
+UNCOV=$(grep -E '^PATH-CHAIN ' "$LOG" | sort -u | grep -cv ' checked, 0 where ')
 if [ "${MUTANT:-0}" = 1 ]; then
     step "RESULT stepkill (mutant): $FAILS of $KILLS kill(s) lost or duplicated the frame (expected: many)"; exit $((FAILS == 0))
 fi
-step "RESULT stepkill: $NS sweep(s), $KILLS kill(s), $FAILS failed, $BAD sweep(s) not clean, $UNCOV sweep(s) whose kills do not match the traced path step for step"
+step "RESULT stepkill: $NS sweep(s), $KILLS kill(s), $FAILS failed, $BAD sweep(s) not clean, $UNCOV sweep(s) whose trials did not all walk one path (PATH-CHAIN); PATH-MATCH compares a separate fresh-state trace, info only"
 [ "$NS" -gt 0 ] && [ "$BAD" -eq 0 ] && [ "$NOK" -eq 0 ] && [ "$FAILS" -eq 0 ] && { [ "$STRIDE" != 1 ] || [ "$UNCOV" -eq 0 ]; }

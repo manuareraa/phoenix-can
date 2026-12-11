@@ -413,11 +413,22 @@ static int step_over_lib(pthread_t tid, procfs_status *st)
     return r;
 }
 
+/* Path fingerprint of the last step_n call: FNV-1a over the exe offsets of every step. g_ph is the
+ * hash after the first k-1 steps, g_h after all k. The script checks that trial n+1's g_ph equals
+ * trial n's g_h: then every trial ran the same path and the kills sit on consecutive boundaries of it. */
+static uint32_t g_h, g_ph;
+static void path_add(uint64_t ip)
+{
+    uint64_t v = ip - G.base;
+    g_ph = g_h;
+    for (int i = 0; i < 8; i++) { g_h ^= (uint8_t)(v >> (8 * i)); g_h *= 16777619u; }
+}
 static unsigned step_n(pthread_t tid, unsigned n, uint64_t ret, uint64_t *ip, int *blocked)
 {
     procfs_status st;
     unsigned k = 0;
     *blocked = 0;
+    g_h = g_ph = 2166136261u;
     if (dctl(DCMD_PROC_STATUS, &st, sizeof(st), 0) == EOK) *ip = st.ip;
     while (k < n && *ip != ret) {
         if (run(_DEBUG_RUN_STEP | _DEBUG_RUN_CURTID, tid) != EOK) { *blocked = 2; break; }
@@ -437,6 +448,7 @@ static unsigned step_n(pthread_t tid, unsigned n, uint64_t ret, uint64_t *ip, in
         }
         k++;
         *ip = st.ip;
+        path_add(st.ip);
         if (m_name && n == ~0u && m_reached()) break;
         if (trace) {
             char w[300];
@@ -501,6 +513,7 @@ static int trial(uint32_t seq, unsigned n, unsigned m, unsigned *k_out)
         phase = "recovery";
     }
     done = step_n(tid, n, ret, &ip, &blocked);
+    uint32_t ph = g_h, pph = g_ph;
     if (blocked) g_blocked++;
     where(ip, w, sizeof(w));
     int how = be_kill(tid);
@@ -521,9 +534,9 @@ static int trial(uint32_t seq, unsigned n, unsigned m, unsigned *k_out)
     int ok = got == 1 && !lossctr && how > 0 && how1 > 0;
     ok ? g_ok++ : g_fail++;
     if (!G.quiet || !ok)
-        printf("STEP %s%s n=%u%s%s%s%s ip=%s killed=%s delivered=%u lost_ctr=%llu poison=%llu/%llu/%llu overrun=%llu recovery=%s blocked=%d verdict=%s\n",
+        printf("STEP %s%s n=%u%s%s%s%s ip=%s path=%08x prev=%08x killed=%s delivered=%u lost_ctr=%llu poison=%llu/%llu/%llu overrun=%llu recovery=%s blocked=%d verdict=%s\n",
                scen_tx ? "tx" : "rx", scen_rec ? "rec" : "", n, scen_rec ? " m=" : "", "", scen_rec ? wrec : "", how1 > 0 ? "" : " first_kill=DRIFT",
-               w, how == 1 ? "while_stopped" : how == 2 ? "on_detach" : how == -2 ? "DRIFT" : "NO", got,
+               w, ph, pph, how == 1 ? "while_stopped" : how == 2 ? "on_detach" : how == -2 ? "DRIFT" : "NO", got,
                (unsigned long long)(c1.lost - c0.lost), (unsigned long long)(c1.prx - c0.prx), (unsigned long long)(c1.ptx - c0.ptx),
                (unsigned long long)(c1.pfl - c0.pfl), (unsigned long long)(c1.ovr - c0.ovr), rec, blocked, ok ? "OK" : "FAIL");
     (void)phase; (void)done1;
@@ -628,6 +641,6 @@ int main(int argc, char **argv)
            (double)(ph_now_ns() - t0) / 1e9);
     return g_fail || meas_fail || dups || bad;
 usage:
-    fprintf(stderr, "usage: %s -s rx|tx|rxrec|txrec -b entry_off [-B rec_off] [-M m] [-n from] [-m to] [-S stride] [-e be] [-u unit] [-c core] [-L log] [-t] [-q]\n", argv[0]);
+    fprintf(stderr, "usage: %s -s rx|tx|rxrec|txrec -b entry_off [-B rec_off] [-M m] [-n from] [-m to] [-S stride] [-e be] [-u unit] [-c core] [-L log] [-t|-T] [-q]\n", argv[0]);
     return 2;
 }
