@@ -9,7 +9,8 @@ controller's own state **without resetting it**. Clients that use the supported 
 `canctl` included) see no error, no lost frame and no duplicate, with no reconnect code. If a restart
 can't fix it, Phoenix resets the controller, then raises an alarm. Everything is measured on
 QEMU 8.2.2: x86_64 with KVM (CTU CAN FD and SJA1000 models), plus an aarch64le port under TCG
-emulation ([AARCH64.md](docs/AARCH64.md)). Nothing has run on real silicon yet.
+emulation ([AARCH64.md](docs/AARCH64.md)); every number comes from a log committed in this repo.
+Nothing has run on real silicon yet.
 
 | kill -9 under load, the driver restarted at once | RX lost | TX lost | client errors | RX E2E faults | RX on time ≤ 10 ms |
 |---|---|---|---|---|---|
@@ -164,10 +165,13 @@ unchanged clients: they keep their file descriptors, and every frame in the cont
 flight is delivered exactly once. When a restart can't fix a fault (a wedged controller), it moves up
 to a controller reset and then raises an alarm through QPLMS.
 
-**Other QNX work close to this one [V, public pages read 2026-12-09]:** `NikhilGogu/qnx-ctucanfd`
+**Other QNX work close to this one [V, public pages read 2026-12-09 and 2026-12-11]:** `NikhilGogu/qnx-ctucanfd`
 is a `libcan` driver for the same QEMU CTU CAN FD controller; when it dies, a supervisor starts a new
 one and clients reopen their devices, and its README says frames queued in the dead driver are lost.
-`tpm-tis` keeps a QNX TPM driver restartable without resending a command, a different device.
+IronBus (`dev-can-pci`) is a register-level driver for QEMU's SJA1000 PCI CAN cards; its README
+does not describe keeping state across a restart. `tpm-tis` keeps a QNX TPM driver restartable
+without resending a command, a different device. `qnx-hotswap` upgrades a running driver without
+its clients noticing, and many entries restart or fail over applications.
 Restarting a driver process is common to all of these. Phoenix is about the **controller's own
 state**: the new back end resumes from the RX FIFO pointer and TX status the controller still holds,
 so no CAN frame is lost or repeated and no client reopens.
