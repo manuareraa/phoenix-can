@@ -10,6 +10,12 @@ possible order of steps and kills, for small sizes.
 the C code by reading it. It could differ from the code. The table "Action to code" lists
 every step so you can check the match yourself.
 
+**The C code side** is tested separately: [STEPKILL.md](STEPKILL.md) kills the compiled back end
+after every instruction of the RX, TX and recovery paths this model describes (4,191 kills, 0 lost,
+0 duplicated, 0 corrupt; a build with recovery compiled out fails 816 of 2,027). The model covers
+every order of steps and kills at small sizes; the sweep covers every instruction boundary of the
+real binary, on one path per sweep.
+
 Files:
 
 - `formal/PhoenixCAN.tla`: the model (one file, plain TLA+).
